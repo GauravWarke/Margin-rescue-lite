@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+node tests/v3.mjs
 for name in core.test regression quotes release smoke; do node tests/$name.mjs; done
 node tests/eval.mjs | cmp - data/evaluation.json
 node tests/scenarios.mjs | cmp - data/scenarios.json

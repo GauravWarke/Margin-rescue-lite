@@ -13,12 +13,12 @@
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
 <a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
-<nav><a href="#shelf">Tools</a><a href="#compare">Compare</a><a href="#shift">Today</a></nav>
-<a class="upload" href="#compare">Upload invoices <span>↗</span></a>
+<nav aria-label="Main"><a href="#shift">Business Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a></nav>
+<a class="upload" href="#compare">Compare invoices <span>↗</span></a>
 </header><button type="button" id="motion" aria-label="Pause motion" title="Pause motion">Ⅱ</button>
 <section class="splash" aria-label="Illustrative supplier price changes">
 <div class="intro"><h1>Same price.<br><em>Less</em> coffee<span>.</span></h1>
-<p>Compare two invoices, see what costs you more each week and draft a message to your supplier.</p>
+<p>Use Business Overview to track sales and stock. Compare supplier invoices to see which prices changed.</p>
 <button id="btn-sample">Try an example <span>→</span></button></div>
 <div class="counter" aria-hidden="true"><svg class="aroma" viewBox="0 0 120 110"><path d="M24 107 C-10 68 65 60 25 9"/><path d="M58 107 C20 65 98 47 53 3"/><path d="M94 108 C55 70 128 53 90 18"/></svg><div class="mug"></div></div>
 <div id="products" aria-label="Choose an ingredient"></div>
@@ -27,22 +27,23 @@
 </section><div class="homeRights"><button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button></div><a class="explore" href="#shelf"><span aria-hidden="true"></span>Scroll to explore</a>
 </div>
 <main id="toolHome">
-<div class="toolTop"><a href="#home">Home</a><h2>Café tools</h2><a href="#insights" class="resume">Results</a><a href="#shift" class="noResults">Today</a></div>
+<div class="toolTop"><a href="#home">Home</a><h2>Business Tools</h2></div>
 <div class="shelf" id="shelf">
 <svg class="swirl" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path fill="#cbd7c7" d="M0 0H1440V54Q1100 15 770 39T0 32Z"/><path fill="currentColor" d="M0 35C170 -20 350 116 728 18Q1120 66 1440 49V70H0Z"/></svg>
-<nav class="guide" aria-label="Quick tools"><a href="#compare"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 2h14v19l-3-2-3 2-3-2-3 2-2-2zM10 6h8m-8 4h5m-5 4h8M3 6v16"/></svg><b>Compare invoices</b><span>Check two orders side by side.</span></a><a href="#quotes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h12v11H3zM15 9h4l3 4v4h-7M7 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M3 10h6m-6 3h3"/></svg><b>Check a quote</b><span>Factor in packs and delivery.</span></a><a href="#ledger"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/></svg><b>Price history</b><span>Revisit this session’s prices.</span></a><a href="#study"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10h14v3a7 7 0 0 1-14 0zM17 11h2a3 3 0 0 1-3 5M2 22h18M8 7c-3-3 2-3 0-6m5 6c-3-3 2-3 0-6"/></svg><b>Try a challenge</b><span>Test your eye for price rises.</span></a></nav><section class="drinks" aria-label="Invoice options">
-<div><h2>Start a<br>comparison</h2><p>Choose how to bring in your two invoices.</p><button id="quickDemo">Try an example</button></div><button class="brew" data-start="csv" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:0%"></i><b>Upload CSVs</b><span>Use supplier files</span></button><button class="brew" data-start="hand" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:50%"></i><b>Enter by hand</b><span>Check one product</span></button><button class="brew" data-start="lab" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:100%"></i><b>Invoice lab</b><span>Review a sample</span></button></section></div>
-<section class="shelf" id="extras"><h2><span>More tools for your café</span></h2><div class="bakes"><button data-tool="basketBox" class="bake"><i aria-hidden="true" style="--col:0%"></i><span><b>Plan an order</b>Compare two suppliers</span><em aria-hidden="true">+</em></button><button data-tool="simulate" class="bake"><i aria-hidden="true" style="--col:50%"></i><span><b>Menu margins</b>Cost each serving</span><em aria-hidden="true">+</em></button><button data-tool="auditBox" class="bake"><i aria-hidden="true" style="--col:100%"></i><span><b>Check a credit</b>Verify agreed prices</span><em aria-hidden="true">+</em></button></div><div id="starter" hidden><p id="startText"></p><button class="btn primary" id="startDemo">Use example invoices</button> <button class="btn ghost" data-start="csv">Use my invoices</button></div></section>
-<button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button></main></div>
+<nav class="guide" aria-label="Quick tools"><a href="#shift"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21V3M3 21H22M7 17V12M13 17V5M19 17V9"/></svg><b>Business Overview</b><span>Sales, costs and waste</span></a><a href="#insights"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2H19V22L16 20L12 22L8 20L5 22ZM8 7H16M8 12H16"/></svg><b>Invoice Results</b><span>See supplier price changes</span></a><a href="#simulate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20L20 4M6 3a3 3 0 1 0 .1 0M18 15a3 3 0 1 0 .1 0"/></svg><b>Pricing &amp; Profit</b><span>Set a target selling price</span></a><a href="#quotes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H15V17H3ZM15 9H19L22 13V17H15M7 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4"/></svg><b>Supplier Comparison</b><span>Compare quotes with delivery</span></a></nav><section class="drinks" aria-label="Invoice options">
+<div><h2>Start a<br>comparison</h2><p>Choose how to bring in your two invoices.</p><button id="quickDemo">Try an example</button></div><button class="brew" data-start="csv" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:0%"></i><b>Upload CSVs</b><span>Use supplier files</span></button><button class="brew" data-start="hand" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:50%"></i><b>Enter by hand</b><span>Check one product</span></button><button class="brew" data-start="lab" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:100%"></i><b>Scan or paste</b><span>Photo or pasted rows</span></button></section></div>
+<section class="shelf" id="extras"><h2><span>Orders and credits</span></h2><div class="bakes"><button data-tool="basketBox" class="bake"><i aria-hidden="true" style="--col:0%"></i><span><b>Plan an order</b>Compare two suppliers</span><em aria-hidden="true">+</em></button><button data-tool="auditBox" class="bake"><i aria-hidden="true" style="--col:100%"></i><span><b>Check a credit</b>Verify agreed prices</span><em aria-hidden="true">+</em></button></div><div id="starter" hidden><p id="startText"></p><button class="btn primary" id="startDemo">Use example invoices</button> <button class="btn ghost" data-start="csv">Use my invoices</button></div></section>
+<button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button> <a href="#study">Give feedback</a></main></div>
 <main id="workspace" hidden>
 <header id="pageBar">
 <a href="#home" class="pageBrand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
-<nav aria-label="Workspace"><a href="#shelf">All tools</a><a href="#compare">Invoices</a><a href="#insights" class="resume">Results</a><a href="#buyDesk">Buying</a></nav></header>
+<nav aria-label="Workspace"><a href="#shift">Business Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a><a href="#compare">Compare</a></nav></header>
 <div id="crumbs"><button type="button" id="returnPage">Back</button><span id="pageTitle"></span></div>
+<section id="pricePlan" hidden class="wrap panel"><h2>Pricing &amp; Profit</h2><p>What price covers your costs? Use AUD excluding GST. Enter 0 for fees that don’t apply. Each rate is a percentage of the sale price.</p><button class="btn ghost" id="priceDemo">Try sample numbers</button><div class="deskGrid"><label>Cost per item ($)<input inputmode="decimal" maxlength="9"></label><label>Selling price ($)<input inputmode="decimal" maxlength="9"></label><label>Platform fee (%)<input inputmode="decimal" maxlength="9"></label><label>Shipping (%)<input inputmode="decimal" maxlength="9"></label><label>Payment fee (%)<input inputmode="decimal" maxlength="9"></label><label>Target margin (%)<input inputmode="decimal" maxlength="9"></label><label>Units per week<input inputmode="decimal" maxlength="9"></label></div><p id="planOut" role="status">Enter values to see your minimum price and contribution before overheads.</p></section>
 <section id="emptyPage" class="wrap panel" hidden><h2 id="emptyTitle"></h2><p id="emptyNote"></p><button class="btn primary" id="emptyDemo">Use example invoices</button> <a href="#compare" class="btn ghost" id="emptyLink">Compare invoices</a></section>
 <section hidden id="compare" class="wrap panel" aria-labelledby="h-compare">
   <div class="formHead"><h2 id="h-compare">Compare two invoices</h2><button type="button" aria-label="Close invoice options" id="closeCompare">×</button></div>
-  <div class="choices"><button class="btn primary" id="uploadMode">Upload CSVs</button><button class="btn ghost" id="manualMode">Photo or manual</button><a class="btn ghost" href="#optional">Invoice lab</a></div>
+  <div class="choices"><button class="btn primary" id="uploadMode">Upload CSVs</button><button class="btn ghost" id="manualMode">Manual entry</button><a class="btn ghost" href="#optional">Scan or paste</a></div>
   <div id="manual" hidden><p>Scan or type one product from each invoice. Use the same price basis and GST treatment for both.</p>
   <div class="fields"><label>Price basis<select id="basis"><option value="pack_price">Whole pack</option><option value="unit_price">Per measure</option><option value="line_total">Line total</option></select></label>
   <label>GST<select id="manualTax"><option value="">Choose basis</option><option value="inc">Including GST</option><option value="ex">Excluding GST</option><option value="free">GST-free</option></select></label></div>
@@ -61,18 +62,18 @@
       <input id="file-b" type="file" accept=".csv,text/csv">
     </label>
   </div>
-  <p>Use AUD. Split mixed GST invoices first. <label class="checkline"><input type="checkbox" id="single"> If pack_count is absent, I confirm every affected pack contains one unit.</label></p>
+  <p>Use AUD. Split mixed GST invoices first.</p>
   <div id="tax"></div><div class="desk" id="mapping"><div id="mapa"></div><div id="mapb"></div></div>
-  <details id="optional" class="format"><summary>Invoice lab · Nebius</summary>
-<div class="labInfo"><b id="providerState">Sample mode</b><p id="providerInfo">Practise reviewing two synthetic invoices. No AI request is made.</p></div>
+  <details id="optional" class="format"><summary>Scan or paste an invoice</summary>
+<div class="labInfo" hidden><b id="providerState">Sample mode</b><p id="providerInfo">Practise reviewing two synthetic invoices. No AI request is made.</p></div>
   <p id="localNote" hidden>Local PDF preview. Use synthetic data only. A paid request sends the text below to Nebius. Four attempts per server run, at least five seconds apart.</p>
   <select id="slot" aria-label="Invoice to import"><option value="a">Previous invoice</option><option value="b">Current invoice</option></select>
-  <div id="pdfTools" hidden><input id="pdf" aria-label="Select text PDF" type="file" accept=".pdf"><button class="btn ghost" id="read">Preview PDF text</button></div>
+  <button class="btn primary" id="photoJump">Scan a photo</button><p>For photos, check each field before comparing one product.</p><select id="pasteType" aria-label="Paste format"><option value="sheet">Spreadsheet or CSV with headings</option><option value="lines">Pack price lines · Butter 2 x 500 g $8.00</option></select><textarea id="pasted" aria-label="Paste invoice" placeholder="Paste rows here"></textarea><button id="pasteRun" class="btn ghost">Review pasted rows</button><p id="pasteNote" role="status"></p><details><summary>Practise with sample text</summary><div id="pdfTools" hidden><input id="pdf" aria-label="Select text PDF" type="file" accept=".pdf"><button class="btn ghost" id="read">Preview PDF text</button></div>
   <button class="btn ghost" id="fillDemo">Load sample text</button><textarea id="source" readonly aria-label="Invoice text" placeholder="Paste invoice text or preview a text PDF"></textarea>
   <div id="liveControls" hidden><label class="checkline"><input type="checkbox" id="consent">I checked this synthetic text and approve one paid request.</label>
   <button class="btn primary" id="extract">Extract with Nebius</button></div><button class="btn primary" id="practice">Review sample row</button>
   <button class="btn ghost" id="receipt" hidden>Download usage details</button>
-  <p id="timing"></p><p id="msg" role="status"></p>
+  </details><p id="timing"></p><p id="msg" role="status"></p>
   <div id="review" hidden><p>Check each line against its original text. Complete every field and confirm each row.</p><div id="proof"></div><button id="accept" class="btn primary">I checked every row · use this invoice</button></div></details>
   <button class="btn ghost" onclick="location.reload()">Reset view</button>
   <div class="row-actions">
@@ -81,7 +82,7 @@
   </div>
   <details class="format">
     <summary>What columns do I need?</summary>
-    <p>Required: <code>item</code>, <code>pack_size</code>, <code>unit</code>, <code>pack_price</code>. Include <code>pack_count</code> for multipacks. Enter 1 for individual packs. If omitted, confirm single packs above. Replace pack_price with unit_price plus price_unit (e.g. kg) or line_total plus packs_ordered. Use one price column per file. Optional gst_basis must match the invoice setting (inc, ex or free).</p>
+    <p>Required: <code>item</code>, <code>pack_size</code>, <code>unit</code>, <code>pack_price</code>. Use <code>pack_count</code> for units per pack. You can fill in missing counts during preview. Replace pack_price with unit_price plus price_unit (e.g. kg) or line_total plus packs_ordered. Use one price column per file. Optional gst_basis must match the invoice setting (inc, ex or free).</p>
     <p>Units understood: kg, g, L, mL, each, dozen. A container such as "carton" is not a measure, so the app will ask you to add the contents instead of guessing.</p>
   </details>
   </div><div id="errors" class="errors" role="alert" hidden></div>
@@ -89,7 +90,7 @@
 
 <section id="results" class="wrap" hidden aria-live="polite">
   <div id="banner" class="banner" hidden>Demo · Clear matches pre-confirmed. Weekly example uses 10 kg of coffee, $5,000 sales and $2,000 costs.</div>
-<div hidden id="taskLine"><b>Timed example</b> · Find the annual coffee increase and supplier draft. <a href="#study">Answer questions</a></div><div class="jump"><button data-pane="reviewPane">Review</button><button data-pane="insights">Insights</button><button data-pane="simulate">Simulator</button><button data-pane="actions">Actions</button></div>
+<div hidden id="taskLine"><b>Timed example</b> · Find the annual coffee increase and supplier draft. <a href="#study">Answer questions</a></div><div class="jump"><button data-pane="reviewPane">Review</button><button data-pane="insights">Results</button><button data-pane="simulate">Pricing</button><button data-pane="actions">Actions</button></div>
 <div class="pane" id="reviewPane">
 <h2>Review your matches</h2><p>Open a row, check both invoice lines and confirm the product. Enter weekly use to see its cost impact.</p><div id="needs" class="notice" hidden></div>
 
@@ -106,8 +107,8 @@
 <div class="fields"><label>Previous row<select id="linkOld"></select></label><label>Current row<select id="linkNew"></select></label><button class="btn ghost" id="linkPair">Pair rows</button></div><p id="linkStatus" role="status"></p></details>
 <div id="unmatched" class="two"></div>
 
-<button class="btn primary" data-pane="insights">See insights →</button></div>
-<div class="pane" id="insights"><div class="costbox"><div><small id="estimate"></small><strong id="annual"></strong></div><button class="btn ghost" data-pane="reviewPane">Review items ↗</button></div><h2 class="res-h">What changed</h2>
+<button class="btn primary" data-pane="insights">See results →</button></div>
+<div class="pane" id="insights"><a href="#ledger" class="btn ghost">Price history ↗</a><div class="costbox"><div><small id="estimate"></small><strong id="annual"></strong></div><button class="btn ghost" data-pane="reviewPane">Review items ↗</button></div><h2 class="res-h">What changed</h2>
   <div id="cards" class="cards"></div>
 <div id="bars" aria-label="Largest unit price rises"></div>  <div class="panel inner">
     <h3 id="weekly">Cost priorities and estimated impact</h3>
@@ -195,7 +196,7 @@
 </details>
 </section>
 </section>
-<section class="wrap panel inner" id="shift" hidden></section>
+<section id="shift" hidden></section>
 <section class="wrap panel inner" id="study">
 <div class="studyIntro"><div><small>THE CAFÉ CHALLENGE</small>
 <h2>Could you spot the change?</h2>
@@ -253,10 +254,10 @@
 </main>
 
 <article id="paper" hidden></article><footer class="wrap foot">
-  <p>Margin Rescue Lite™ v2.1 is a comparison aid, not accounting or legal advice. Unit prices are calculated by code from the numbers on your invoices; check the evidence on each row.</p>
+  <p>Margin Rescue Lite™ V3 preview is a comparison aid, not accounting or legal advice. Unit prices are calculated by code from the numbers on your invoices; check the evidence on each row.</p>
   <p>AUD · Estimates assume 52 weeks at constant usage.</p>
 <button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button></footer>
 <button type="button" id="askGuide" aria-label="Ask Rescue" aria-haspopup="dialog" aria-controls="coach"><span>Ask</span><em>Rescue</em><i aria-hidden="true">✦</i></button>
-<dialog id="coach" aria-label="Rescue chat"><form method="dialog"><button class="btn ghost">Close</button></form><small>RESCUE CHAT · ON DEVICE</small><h2>What can I help with?</h2><div id="topics"></div><form id="question"><input aria-label="Ask a question" placeholder="How do I log waste?" maxlength="200" required><button class="btn primary">Ask</button></form><div id="coachReply" role="log" aria-live="polite">Ask for a shift summary or an example. I can read this shift on request, but cannot see invoices. Local chat uses topic matching or an installed browser model.</div><a id="goTopic" hidden></a><div id="nebHelp" hidden><p id="nebNote"></p><button type="button" class="btn ghost" id="nebAsk">Send topic to Nebius</button></div></dialog>
-<dialog id="rights" aria-label="Terms and licence"><form method="dialog"><button class="btn ghost">Close</button></form><h2>Margin Rescue Lite™ • Terms of use</h2><p>Effective 15 December 2026</p><h3>Free use</h3><p>You may use the app free of charge for personal or business comparisons and edit, print and share your own reports and supplier messages. Use only information you are authorised to process. Check prices, pack sizes, GST and supplier terms before acting. Estimates do not guarantee savings.</p><h3>Original work and brand</h3><p>© 2026. All rights reserved in original protected software, writing and artwork. No permission is granted to reproduce or redistribute protected source code or artwork outside ordinary use of the app, sell copies or present the app as your own. Independent implementations of ideas and uses permitted by law remain unaffected.</p><p>Margin Rescue Lite™ is used as a trade mark. No registration is claimed. Do not imply endorsement or affiliation without permission. Rights in your data remain with their respective owners.</p><h3>Other licences</h3><p>DM Sans and Fraunces are covered by the SIL Open Font License. Tesseract.js, its core and English recognition data are supplied under Apache 2.0. Third-party terms govern those components. Nothing here limits rights that cannot be excluded by law.</p><a href="/licences">Third-party licence texts</a></dialog><script type="module" src="app.js"></script>
+<dialog id="coach" aria-label="Rescue chat"><form method="dialog"><button class="btn ghost">Close</button></form><small>RESCUE CHAT · ON DEVICE</small><h2>What can I help with?</h2><label><input type="checkbox" id="enableAI"> Allow browser AI model download (may be several GB)</label><label hidden id="cloudChoice"><input type="checkbox" id="cloudChat"> Use Cloudflare AI for chat. Sends up to four recent questions and the page name. Keep private details out of chat. Numbers and shift summaries stay local.</label><div id="topics"></div><form id="question"><input aria-label="Ask a question" placeholder="How do I log waste?" maxlength="200" required><button class="btn primary">Ask</button></form><div id="coachReply" role="log" aria-live="polite">Ask where to go or what to do next. By default, your questions stay on this device. I can show you where to go and explain the next step.</div><a id="goTopic" hidden></a><div id="nebHelp" hidden><p id="nebNote"></p><button type="button" class="btn ghost" id="nebAsk">Send topic to Nebius</button></div></dialog>
+<dialog id="rights" aria-label="Terms and licence"><form method="dialog"><button class="btn ghost">Close</button></form><h2>Margin Rescue Lite™ • Terms of use</h2><p>Effective 15 December 2026</p><h3>Free use</h3><p>You may use the app free of charge for personal or business comparisons and edit, print and share your own reports and supplier messages. Use only information you are authorised to process. Check prices, pack sizes, GST and supplier terms before acting. Estimates do not guarantee savings.</p><h3>Original work and brand</h3><p>© 2026. All rights reserved in original protected software, writing and artwork. No permission is granted to reproduce or redistribute protected source code or artwork outside ordinary use of the app, sell copies or present the app as your own. Independent implementations of ideas and uses permitted by law remain unaffected.</p><p>Margin Rescue Lite™ is used as a trade mark. No registration is claimed. Do not imply endorsement or affiliation without permission. Rights in your data remain with their respective owners.</p><h3>Other licences</h3><p>DM Sans and Fraunces are covered by the SIL Open Font License. Tesseract.js, its core and English recognition data are supplied under Apache 2.0. Third-party terms govern those components. Nothing here limits rights that cannot be excluded by law.</p><a href="/licences.txt">Third-party licence texts</a></dialog><script type="module" src="app.js"></script>
 </body></html>
