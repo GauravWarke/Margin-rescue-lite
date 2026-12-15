@@ -1,0 +1,1575 @@
+import { offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
+import { SAMPLE_OLD, SAMPLE_NEW } from "./samples.js";
+
+const $ = (id) => document.getElementById(id);
+const reportMark="Margin Rescue Lite™ · © 2026 report design";
+const state = { texts: { a: null, b: null }, result: null, decisions: {}, usage: {}, filter: "all", open: new Set(), sample: false };
+
+const TEMPLATE = "item,pack_size,unit,pack_count,pack_price\nButter unsalted,5,kg,1,50.00\nMilk full cream,2,L,6,19.80\nFree range eggs,15,dozen,1,66.00\n";
+$("dl-template").href = "data:text/csv;charset=utf-8," + encodeURIComponent(TEMPLATE);
+
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) n.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return n;
+}
+
+const reads={a:0,b:0};
+function readFile(file, slot) {
+  resetSlot(slot);$("single").checked=false;
+  const token=reads[slot];
+  if(!/\.csv$/i.test(file.name)||file.size>1000000){$("name-"+slot).textContent="Choose a CSV under 1 MB";return} 
+  const rd = new FileReader();
+  rd.onload = () => {
+    if(token!==reads[slot])return;
+    state.texts[slot] = null;
+    mapFile(slot,String(rd.result));
+    $("name-" + slot).textContent = file.name;
+    $("file-" + slot).closest(".drop").classList.add("has");
+    $("btn-compare").disabled = !(state.texts.a && state.texts.b);
+  };
+  rd.onerror=()=>{if(token===reads[slot])$("name-"+slot).textContent="Could not read file. Choose again."};
+  rd.readAsText(file);
+}
+$("file-a").addEventListener("change", (e) => e.target.files[0] && readFile(e.target.files[0], "a"));
+$("file-b").addEventListener("change", (e) => e.target.files[0] && readFile(e.target.files[0], "b"));
+
+function run(a, b, sample, jump=true, manualTax=null) {
+  clearQuote();
+  for(const id of ['sale','other','serves','linkStatus']){$(id).value='';$(id).textContent=''}
+  $("draft").value="";
+  if(globalThis.matchMedia&&sample)trackOnce('example');
+  state.sample = sample; state.decisions = {}; state.usage = {}; state.open = new Set(); state.filter = "all";
+  const tax=sample?"example":manualTax??$("gst-a").value;state.tax=tax;
+  if(!sample&&(!tax||tax!==(manualTax??$("gst-b").value))){
+    $("results").hidden=true;clearQuote();$("errors").hidden=false;
+    $("errors").textContent="Verify both GST settings. Use the same basis on both invoices.";return;
+  }
+  const res = compareInvoices(a,b,sample?null:[tax,tax],!sample&&manualTax===null&&$("single").checked);
+  if(!sample) for(const [invoice,k] of [[res.A,"a"],[res.B,"b"]])invoice.lines.forEach((line,i)=>{
+    line.raw=(manualTax!==null&&$(k+"_scan").dataset.line?"Photo OCR: "+$(k+"_scan").dataset.line+" | Reviewed: ":manualTax===null&&evidence[k][i]?evidence[k][i]+" | Reviewed: ":"")+line.raw+" | "+line.kind+" | GST "+tax+(manualTax===null&&$("single").checked?" | Single packs confirmed where count omitted":"");
+  });
+  const errs = $("errors");
+  if (res.errors.length) { errs.hidden = false; errs.replaceChildren(...res.errors.map((e) => el("div", { text: e }))); }
+  else errs.hidden = true;
+  if (!res.rows.length && !res.onlyA.length && !res.onlyB.length) { $("results").hidden = true; return; }
+  state.result = res; state.byCost=true; state.notes=new Map(); $('focusItem').value='';
+  $("sales").value=sample?"5000":"";$("cost").value=sample?"2000":"";$("reverse").value="0";
+  if(sample){for(const invoice of [res.A,res.B])for(const l of invoice.lines)l.raw="DEMO · "+l.raw;for(const r of res.rows)if(r.status==="auto"&&r.reliable)state.decisions[rowKey(r)]="confirmed";const c=res.rows.find(x=>/coffee/i.test(x.b.item));if(c)state.usage[rowKey(c)]=10;}
+  $("results").hidden = false;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.f === "all"));
+  render();
+  if(globalThis.matchMedia&&jump)stage(sample?"insights":"reviewPane");
+  
+  animateGroup("#cards .card");
+}
+
+$("btn-sample").addEventListener("click", () => run(SAMPLE_OLD, SAMPLE_NEW, true));
+$("btn-compare").addEventListener("click", () => run(state.texts.a, state.texts.b, false));
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+  state.filter = t.dataset.f;
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
+  renderTable(); animateGroup("#table .item");
+}));
+
+function statusOf(r) {
+  if(!r.reliable)return "unrel";
+  if (state.decisions[rowKey(r)] === undefined) return "check";
+  if (!isCounted(r, state.decisions)) return "rejected";
+  if (!r.reliable) return "unrel";
+  return r.direction;
+}
+
+function render() {
+  $("banner").hidden = !state.sample;
+  renderSummary();
+  renderTable();
+  renderUnmatched();
+  renderOutputs();
+  syncQuotes();
+  if(globalThis.matchMedia)refreshTools();
+}
+
+function renderSummary() {
+  const s = summarise(state.result.rows, state.decisions, state.usage);
+  const card = (cls, n, l) => el("div", { class: "card " + cls }, el("span", { class: "n", text: n }), el("span", { class: "l", text: l }));
+  $("cards").replaceChildren(
+    card("", String(s.compared), "items compared reliably"),
+    card("up", String(s.up), "went up"),
+    card("down", String(s.down), "went down"),
+    card("", s.compared ? pctText(s.avgPct) : "n/a", "average change (unweighted)"),
+  );
+  const nb = $("needs");
+  const parts = [];
+  if (s.needsCheck) parts.push(`${s.needsCheck} possible match${s.needsCheck > 1 ? "es need" : " needs"} your check before they are counted.`);
+  if (s.unreliable) parts.push(`${s.unreliable} item${s.unreliable > 1 ? "s" : ""} cannot be compared reliably and ${s.unreliable > 1 ? "are" : "is"} left out of the totals.`);
+  nb.hidden = !parts.length;
+  nb.textContent = parts.join(" ");
+}
+
+function matchesFilter(r) {
+  const st = statusOf(r);
+  if (state.filter === "all") return true;
+  if (state.filter === "check") return st === "check" || st === "unrel";
+  return st === state.filter;
+}
+
+function renderTable() {
+  const rows = state.result.rows.filter(matchesFilter).sort((x, y) => {
+    const ax = x.reliable && isCounted(x, state.decisions) ? Math.abs(x.pct) : -1;
+    const ay = y.reliable && isCounted(y, state.decisions) ? Math.abs(y.pct) : -1;
+    return ay - ax;
+  });
+  const box = $("table");
+  if (!rows.length) { box.replaceChildren(el("div", { class: "empty", text: "Nothing in this view." })); return; }
+  const head = el("div", { class: "thead" }, ...["Item", "Old unit price", "New unit price", "Change", "Weekly impact"].map((t) => el("span", { text: t })));
+  box.replaceChildren(head, ...rows.map(buildRow));
+}
+
+function buildRow(r) {
+  const key = rowKey(r), st = statusOf(r), open = state.open.has(key);
+  const w = isCounted(r,state.decisions) ? weeklyImpact(r, state.usage) : null;
+  let chip;
+  if (st === "check") chip = el("span", { class: "chip warn", text: "Check match" });
+  else if (st === "rejected") chip = el("span", { class: "chip same", text: "Rejected" });
+  else if (st === "unrel") chip = el("span", { class: "chip warn", text: "Cannot compare" });
+  else chip = el("span", { class: "chip " + (r.direction === "same" ? "same" : r.direction), text: r.direction === "same" ? "No change" : pctText(r.pct) });
+  const showNums = r.reliable && (st === "up" || st === "down" || st === "same");
+  const sameName = r.a.item.toLowerCase() === r.b.item.toLowerCase();
+  const trow = el("button", { class: "trow", "aria-expanded": String(open), onclick: () => toggleEvidence(trow,r,st) },
+    el("span", { class: "name" }, r.b.item, el("small", { text: sameName ? `${r.a.size}${r.a.count > 1 ? " x" + r.a.count : ""} ${r.a.unit}` : `was: ${r.a.item}` })),
+    el("span", { class: "num", text: showNums ? `${unitMoney(r.unitA)} / ${r.displayUnit}` : "-" }),
+    el("span", { class: "num", text: showNums ? `${unitMoney(r.unitB)} / ${r.displayUnit}` : "-" }),
+    chip,
+    el("span", { class: "num impact-cell", text: w === null ? "-" : (w >= 0 ? "+" : "") + money(w) + "/wk" }),
+  );
+  trow.dataset.key = key;
+  const item = el("div", { class: "item " + (st === "check" ? "check" : st) }, trow);
+  if (open) item.append(buildDetail(r, st));
+  return item;
+}
+
+function buildDetail(r, st) {
+  const d = el("div", { class: "detail" });
+  d.append(el("div", { class: "ev" },
+    el("div", {}, el("b", { text: `Old invoice, row ${r.a.row}` }), r.a.raw),
+    el("div", {}, el("b", { text: `New invoice, row ${r.b.row}` }), r.b.raw)));
+  if (r.reliable) {
+    const f = (x) => `${money(x.price)} for ${x.size}${x.count > 1 ? " x " + x.count : ""} ${x.unit}`;
+    d.append(el("p", { class: "maths", text: `Old: ${f(r.a)} = ${unitMoney(r.unitA)} per ${r.displayUnit}. New: ${f(r.b)} = ${unitMoney(r.unitB)} per ${r.displayUnit}. Change: ${pctText(r.pct)}.` }));
+    if (r.flags.length) d.append(el("div", { class: "flags" }, ...r.flags.map((x) => el("span", { class: "chip warn", text: x }))));
+  } else {
+    d.append(el("p", { class: "maths", text: "Not compared: " + r.reason }));
+  }
+  if (!r.reliable)return d;
+  if (r.reliable) {
+    d.append(el("p", { class: "maths", text: `${r.status==="auto"?"Matching product names.":"Similar wording. Check the variant."} Verify the amounts and pack contents. Are these the same product?` }));
+    const dec = state.decisions[rowKey(r)];
+    d.append(el("div", { class: "decide" },
+      el("button", { class: "btn sm primary", onclick: () => decide(r, "confirmed"), text: dec === "confirmed" ? "Confirmed" : "Yes, same product" }),
+      el("button", { class: "btn sm ghost", onclick: () => decide(r, "rejected"), text: dec === "rejected" ? "Rejected" : "No, different" })));
+  }
+  if (r.reliable && isCounted(r, state.decisions)) {
+    const inp = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": `Weekly usage of ${r.b.item} in ${r.displayUnit}`, value: state.usage[rowKey(r)] ?? "" });
+    inp.addEventListener("input", () => {
+      const v = /^\d{1,9}(?:\.\d{1,6})?$/.test(inp.value)?Number(inp.value):NaN;
+      inp.setCustomValidity(inp.value&&!(v>0)?"Enter a positive decimal quantity.":"");
+      if(!inp.validity.valid)inp.reportValidity();
+      if (Number.isFinite(v) && v > 0 && v <= 1e9) state.usage[rowKey(r)] = v; else delete state.usage[rowKey(r)];
+      renderImpactOnly();
+      if($("qItem").value===key){$("qUse").value=state.usage[key]??"";$("qOutput").hidden=true;$("qVerify").checked=false}
+      const cell = inp.closest(".item").querySelector(".impact-cell");
+      const wv = weeklyImpact(r, state.usage);
+      cell.textContent = wv === null ? "-" : (wv >= 0 ? "+" : "") + money(wv) + "/wk";
+    });
+    d.append(el("label", { class: "use" }, "I use about", inp, `${r.displayUnit} per week`));
+  }
+  return d;
+}
+
+function decide(r,v){
+  if(v==='confirmed')trackOnce('review');state.decisions[rowKey(r)]=v;
+  if(v==="rejected")delete state.usage[rowKey(r)];
+  render();
+  animateGroup("#cards .n");
+  (document.querySelector('[data-key="'+rowKey(r)+'"]')||$("cards")).focus();
+}
+
+function renderUnmatched() {
+  if(globalThis.matchMedia)for(const [k,rows] of [['Old',state.result.A.lines],['New',state.result.B.lines]]){
+    $('link'+k).replaceChildren(new Option('Choose row',''),...rows.map(l=>new Option(l.row+' · '+l.item,l.id)));
+  }
+  const mk = (title, list, note) => el("div", { class: "panel" }, el("h3", { text: title }),
+    list.length ? el("ul", {}, ...list.map((l) => el("li", { text: `Row ${l.row} · ${l.raw}` }))) : el("p", { class: "muted", text: note }));
+  $("unmatched").replaceChildren(
+    mk("Only on the old invoice", state.result.onlyA, "Everything on the old invoice was matched."),
+    mk("Only on the new invoice", state.result.onlyB, "Everything on the new invoice was matched."));
+}
+
+function renderImpactOnly() {
+  const s = summarise(state.result.rows, state.decisions, state.usage);
+  const box = $("impact");
+  $("annual").textContent=s.impactRows?money(s.weeklyImpact*52):"—";
+  $("estimate").textContent=s.impactRows?"Estimated annual change · "+s.impactRows+" item(s) with weekly use":"Confirm an item and enter weekly use to estimate costs.";
+  rankActions();
+  scenario();
+  if (!s.impactRows) { box.textContent = "Enter usage in the table to see an estimate."; return; }
+  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `Based on ${s.impactRows} item${s.impactRows > 1 ? "s" : ""} where you entered usage. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
+}
+
+function renderOutputs() {
+  renderImpactOnly();
+  $("draft").value = supplierDraft(state.result.rows, state.decisions);
+}
+
+$("btn-copy").addEventListener("click", async () => {
+  const b = $("btn-copy");
+  try { await navigator.clipboard.writeText($("draft").value); b.textContent = "Copied"; }
+  catch { $("draft").select(); b.textContent = "Select and copy"; }
+  setTimeout(() => (b.textContent = "Copy message"), 1800);
+});
+$("btn-export").addEventListener("click", () => {
+  const csv = toCSV(state.result, state.decisions, state.usage);
+  const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "margin-rescue-report.csv" });
+  trackOnce("report");document.body.append(a); a.click(); a.remove();
+  const exportBtn=$('btn-export');
+  exportBtn.textContent='CSV prepared';enter(exportBtn,0,3);
+  clearTimeout(exportBtn.resetTimer);
+  exportBtn.resetTimer=setTimeout(()=>{exportBtn.textContent='Download report (CSV)'},1800); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+
+const evidence={a:[],b:[]};
+function resetSlot(k){
+  $("map"+k).replaceChildren();
+  reads[k]++;
+  state.texts[k]=null;
+  evidence[k]=[];
+  $("gst-"+k).value="";
+  $("results").hidden=true;clearQuote();
+  $("btn-compare").disabled=true;
+}
+for(const k of ["a","b"]){
+  const label=document.createElement("label");
+  label.textContent=k==="a"?"Previous GST ":"Current GST ";
+  const select=document.createElement("select");
+  select.id="gst-"+k;
+  for(const [v,t] of [["","Verify basis"],["inc","Including GST"],["ex","Excluding GST"],["free","GST-free"]])select.add(new Option(t,v));
+  label.append(select);$("tax").append(label);
+  select.onchange=()=>{$("results").hidden=true;clearQuote()};
+}
+function rankActions(){
+  const list=$("priority");list.replaceChildren();
+  const increases=rankedRises(state.result.rows,state.decisions,state.usage);
+  const impact=r=>weeklyImpact(r,state.usage);
+
+  for(const r of increases.slice(0,3))list.append(el("li",{text:r.b.item+" · "+(impact(r)===null?"enter usage":money(impact(r))+"/week")+" · "+(r.sizeChanged?"Verify pack contents":"Check agreed pricing")}));
+}
+const hosted=false;
+async function request(endpoint,body){
+  if(hosted&&endpoint==="extract")body=$("slot").value;
+  const response=await fetch("/api/"+endpoint,{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Review":"1","X-Consent":"yes"},body});
+  if(response.status===429)throw Error("Requests limited. Allow five seconds between attempts. After four attempts use CSV or manual entry.");
+  if(!response.ok)throw Error(response.status===422?"No usable text or rows. Try a text PDF or CSV.":"Service unavailable. Check the companion server and model configuration or use CSV.");
+  return response.json();
+}
+let version=0, raw=[], fields=[];
+const keys=["item","pack_size","unit","pack_count","pack_price"];
+let receipt=null;
+$("fillDemo").onclick=()=>{
+  invalidate();
+  const pack=$("slot").value==='a'?'1 kg':'900 g';
+  $("source").value='Espresso beans | '+pack+' | pack count 1 | pack price AUD 34.00';
+};
+$("receipt").onclick=()=>{
+ if(!receipt)return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify({...receipt,reportMark},null,2)],{type:'application/json'}));
+ el('a',{href:url,download:'nebius-usage.json'}).click();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+function invalidate(){$("consent").checked=false;$("receipt").hidden=true;receipt=null;$("timing").textContent="";version++;fields=[];$("proof").replaceChildren();$("review").hidden=true;$("msg").textContent="";raw=[]}
+$("slot").onchange=()=>{invalidate();$("source").value="";$("pdf").value=""};
+$("pdf").onchange=()=>{invalidate();$("source").value=""};
+$("source").oninput=invalidate;
+for(const id of ["read","extract","practice"])$(id).onclick=async()=>{
+  const practice=id==="practice";
+  if(practice)$("fillDemo").click();
+  if(id==="extract"&&!$("consent").checked){$("msg").textContent="Review the text and approve one request first.";return}
+  if(id==="extract"&&new TextEncoder().encode($("source").value.trim()).length>6000){$("msg").textContent="Limit the request to 6,000 bytes.";return}
+  invalidate();const current=version;
+  const pdf=id==="read",body=pdf?$("pdf").files[0]:$("source").value.trim();
+  if(!body||body.size>4000000){$("msg").textContent="Provide text or select a PDF up to 4 MB.";return}
+  $("msg").textContent="Processing…";
+  try{
+    const old=$("slot").value==="a";
+    const data=practice?{lines:[{item:"Espresso beans",unit:old?"kg":"g",pack_size:old?1:900,pack_count:1,pack_price:34,raw:body}]}:await request(pdf?"pdf":"extract",body);
+    if(current!==version)return;
+    if(pdf){$("source").value=data.text;$("msg").textContent="Check page coverage and remove private details.";return}
+    $("timing").textContent=practice?"Synthetic example · No model or tokens used":data.model+" · "+data.elapsed_ms+" ms · "+(data.tokens??"Unknown")+" tokens";
+    receipt=Object.fromEntries(['model','elapsed_ms','tokens','prompt_tokens','completion_tokens','received_utc','usd_per_million'].map(k=>[k,data[k]]));
+    $("receipt").hidden=practice;
+    raw=data.lines.map(x=>(practice?"SAMPLE · ":hosted?"SYNTHETIC · Nebius · ":"Nebius · ")+x.raw);
+    fields=data.lines.map((row,i)=>{
+      const group=el("fieldset",{},el("legend",{text:"Line "+(i+1)}),el("p",{text:row.raw}));
+      const confirm=el("input",{type:"checkbox"});
+      const inputs=keys.map(key=>{
+        const input=el("input",{type:"text",value:row[key]??""});
+        input.oninput=()=>{confirm.checked=false};
+        group.append(el("label",{},key.replace("_"," ")+" ",input));
+        return input;
+      });
+      group.append(el("label",{},confirm," Verified against invoice"));
+      $("proof").append(group);
+      return {inputs,confirm};
+    });
+    $("review").hidden=false;$("msg").textContent="Check for missing rows and wrong prices.";
+  }catch(e){if(current===version)$("msg").textContent=e.message}
+};
+$("accept").onclick=()=>{
+  if(!fields.length||fields.some(f=>!f.confirm.checked)){
+    $("msg").textContent="Confirm every row after editing.";return;
+  }
+  const quote=x=>'"'+x.value.trim().replaceAll('"','""')+'"';
+  const t=[keys.join(","),...fields.map(f=>f.inputs.map(quote).join(","))].join("\n");
+  const k=$("slot").value,p=parseInvoice(t);
+  if(p.errors.length||p.lines.length!==raw.length){
+    $("msg").textContent=p.errors.join(" ")||"Review incomplete fields.";return;
+  }
+  resetSlot(k);state.texts[k]=t;evidence[k]=raw;
+  $("file-"+k).value="";$("name-"+k).textContent="Reviewed import";
+  $("btn-compare").disabled=!(state.texts.a&&state.texts.b);
+  invalidate();
+  if(k==='a'&&!state.texts.b){$("slot").value='b';$("fillDemo").click();$("msg").textContent="Previous row accepted. Review the current invoice next."}
+  else $("msg").textContent="Accepted. Choose matching GST settings above, then compare.";
+};
+
+function eligible(){return state.result.rows.filter(r=>r.reliable&&isCounted(r,state.decisions))}
+function scenario(){
+ if(!state.result)return;
+ const rows=eligible(), impacts=rows.map(r=>weeklyImpact(r,state.usage)).filter(v=>v!==null);
+ const numeric=id=>/^\d{1,9}(?:\.\d{1,6})?$/.test($(id).value)?Number($(id).value):NaN;
+ const sales=numeric('sales'),cost=numeric('cost'),p=numeric('reverse');
+ const diff=impacts.reduce((a,v)=>a+v-Math.max(v,0)*p/100,0);
+ $('forecast').textContent=!impacts.length?'Enter weekly usage below.':!(sales>0&&cost>=0&&p>=0&&p<=100&&Number.isFinite(diff)&&cost+diff>=0)?'Check sales, costs and percentage (0 to 100).':
+ 'Estimated weekly cost change '+money(diff)+' · Gross margin '+((sales-cost)*100/sales).toFixed(2)+'% → '+((sales-cost-diff)*100/sales).toFixed(2)+'% · Annual change '+money(diff*52)+' at constant volume.';
+ const rises=rows.filter(r=>r.pct>0).sort((a,b)=>b.pct-a.pct).slice(0,4);
+ const label=Number.isFinite(p)&&p>=0&&p<=100?p:null;
+ $('negotiated').textContent=label===null?'—':label+'%';
+ if(label!==null)$('slider').value=label;
+ const spend=impacts.reduce((a,v)=>a+Math.max(v,0),0);
+ $('recovery').hidden=!(label!==null&&spend>0);
+ if(!$('recovery').hidden){
+   $('remaining').style && ($('remaining').style.transform='scaleX('+(1-p/100)+')');
+   $('recoverText').textContent=money(spend*(1-p/100))+' of '+money(spend)+' in weekly increases remaining before any price decreases.';
+ }
+ const bars=$('bars'),signature=JSON.stringify(rises.map(r=>[rowKey(r),r.b.item,r.pct]));
+ if(bars.dataset.signature!==signature){
+  bars.dataset.signature=signature;
+  bars.replaceChildren(...rises.map(r=>el('button',{class:'barlink',onclick:()=>showEvidence(r)},r.b.item+' · '+pctText(r.pct),el('i',{style:'width:'+100*r.pct/rises[0].pct+'%'}))));
+ }
+
+}
+for(const id of ['sales','cost','reverse'])$(id).oninput=scenario;
+const local=location.origin==='http://127.0.0.1:8765';
+let records=[];
+const note=t=>$('notice').textContent=t;
+const scope=()=>[$('venue').value.trim(),$('vendor').value.trim()];
+function historyView(){
+ const [v,s]=scope(),limit=$('threshold').valueAsNumber;
+ const visible=records.filter(x=>(!v||x.venue===v)&&(!s||x.vendor===s)).sort((a,b)=>b.date.localeCompare(a.date));
+ $('history').replaceChildren(...visible.map(rec=>{
+   const lines=rec.lines.map(l=>{
+     const rise=(l.current/l.previous-1)*100;
+     return el('p',{text:(rise>0&&rise>=limit?'▲ Review · ':'')+l.item+' · '+unitMoney(l.previous)+' → '+unitMoney(l.current)+' / '+l.unit+' · '+pctText(rise)})
+   });
+   const status=el('select',{'aria-label':'Supplier follow-up'});
+   for(const x of ['Open','Enquiry drafted','Awaiting reply','Resolved'])status.add(new Option(x,x,false,rec.status===x));
+   status.onchange=()=>update('status',{id:rec.id,status:status.value});
+   return el('article',{},el('details',{},el('summary',{text:rec.date+' · '+rec.venue+' / '+rec.vendor+' · '+rec.lines.length+' items · '+rec.status+(rec.sample?' · Example':'')}),...lines,status));
+ }));
+ if(!visible.length)$('history').textContent='No comparisons in this view.';
+}
+async function update(action,payload={}){
+ try{
+  if(action==='save'){
+   if(records.some(r=>r.vendor===payload.vendor&&r.venue===payload.venue&&r.date===payload.date&&r.sample===payload.sample))throw Error('Already saved for this supplier, venue and date.');
+   records.push({...payload,id:crypto.randomUUID(),status:'Open'});
+  }else if(action==='erase')records=[];
+  else if(action==='status')records.find(r=>r.id===payload.id).status=payload.status;
+  note(action==='save'?'Saved comparison.':action==='erase'?'History deleted.':'Updated.');
+ }catch(e){note(e.message)}
+ historyView();
+}
+$('save').onclick=()=>{
+ const [venue,vendor]=scope(),date=$('when').value;
+ if($('results').hidden||!state.result||!eligible().length)return note('Complete a comparison first.');
+ if(!date||!venue||!vendor)return note('Enter venue, supplier and date.');
+ update('save',{venue,vendor,date,sample:state.sample,lines:eligible().map(r=>({item:r.b.item,previous:r.unitA,current:r.unitB,unit:r.displayUnit}))});
+};
+$('erase').onclick=()=>{if(confirm('Delete all saved comparisons across all venues in this workspace?'))update('erase')};
+$('exportLog').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(records.map(r=>({...r,reportMark})),null,2)],{type:'application/json'}));
+ el('a',{download:'price-history.json',href:url}).click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+for(const id of ['vendor','venue','threshold'])$(id).oninput=historyView;
+if(local){
+ $('mode').textContent='Session only · PDF text is processed on this computer. Only use synthetic text for optional Nebius extraction.';
+ $('localNote').hidden=$('pdfTools').hidden=$('liveControls').hidden=false;
+ $('source').readOnly=false;
+ $('providerState').textContent='Local server · Live extraction requires a key';
+}
+historyView();
+
+const showcase=compareInvoices(SAMPLE_OLD,SAMPLE_NEW);
+const pantry=[['Coffee beans','coffee','Same $34 pack, now 900 g instead of 1 kg.'],['Full cream milk','milk','Six 2 L bottles rose from $19.80 to $21.00.'],['Butter','butter','A 5 kg pack rose from $50 to $55.'],['Plain flour','flour','The 25 kg bag stayed at $32.50.']].map(([name,key,detail])=>({name,key,detail,row:showcase.rows.find(r=>r.b.item.toLowerCase().includes(key))}));
+let focusIndex=0;
+function pantrySlide(index){
+ focusIndex=(index+4)%4;
+ const cards=[],dots=[];
+ pantry.forEach(({name,key,row},i)=>{
+  const card=el('button',{class:'pack pos'+((i-focusIndex+4)%4),'aria-label':'View '+name+' example details',onclick:()=>{
+   run(SAMPLE_OLD,SAMPLE_NEW,true,false);
+   const item=state.result.rows.find(x=>x.b.item===row.b.item);
+   showEvidence(item);
+  }},el('span',{class:'packtitle'},name,el('span',{},'↗')),el('span',{class:'art '+key}),el('span',{class:'price'},unitMoney(row.unitB)+' / '+row.displayUnit),el('span',{class:'trend '+row.direction},row.direction==='same'?'Unchanged':('↑ '+row.pct.toFixed(2)+'%')));
+  cards.push(card);
+  dots.push(el('button',{'aria-label':'Show '+name,'aria-pressed':String(i===focusIndex),onclick:()=>pantrySlide(i)}));
+ });
+ if(!$('products').children.length){
+   $('products').replaceChildren(...cards);$('dots').replaceChildren(...dots);
+ }else{
+   Array.from($('products').children).forEach((node,i)=>{
+    node.className='pack pos'+((i-focusIndex+4)%4);
+    $('dots').children[i].setAttribute('aria-pressed',String(i===focusIndex));
+   });
+   enter($('caption'),0,6);
+ }
+ $('caption').textContent='Example · '+pantry[focusIndex].detail;
+}
+$('backward').onclick=()=>pantrySlide(focusIndex-1);
+$('forward').onclick=()=>pantrySlide(focusIndex+1);
+pantrySlide(0);
+$('slider').oninput=()=>{$('reverse').value=$('slider').value;scenario()};
+
+
+// Motion is presentation-only. Values and decisions update immediately.
+const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const moving=()=>!!reduce&&!reduce.matches&&!document.documentElement.classList.contains('still');
+const easing='cubic-bezier(.2,.75,.2,1)';
+function enter(node,delay=0,offset=14){
+ if(!moving()||!node?.animate)return;
+ node.animate([{opacity:0,translate:'0 '+offset+'px'},{opacity:1,translate:'0 0'}],{duration:360,easing,delay,fill:'backwards'});
+}
+function animateGroup(selector){
+ if(!moving())return;
+ Array.from(document.querySelectorAll(selector)).slice(0,9).forEach((node,i)=>enter(node,i*36,9));
+}
+function showEvidence(row){
+ stage("reviewPane");
+ state.filter='all';
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.f==='all'));
+ state.open.add(rowKey(row));renderTable();
+ const target=document.querySelector('[data-key="'+rowKey(row)+'"]');
+ target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
+ if(moving())target.animate([{backgroundColor:'#f2c69f'},{backgroundColor:'#fff4e9'}],{duration:1150,easing});
+}
+function toggleEvidence(button,row,status){
+ const key=rowKey(row),box=button.parentElement;
+ const start=box.getBoundingClientRect().height;
+ box.getAnimations().forEach(a=>{if(a.id==='fold')a.cancel()});
+ const expanding=!state.open.has(key);
+ if(expanding)state.open.add(key);else state.open.delete(key);
+ button.setAttribute('aria-expanded',String(expanding));
+ let detail=box.querySelector('.detail');
+ if(!detail){detail=buildDetail(row,status);box.append(detail)}
+ detail.inert=!expanding;
+ const end=expanding?box.offsetHeight:button.offsetHeight+2;
+ const finish=()=>{if(!state.open.has(key))detail.remove()};
+ if(!moving()){finish();return}
+ const transition=box.animate([{height:start+'px'},{height:end+'px'}],{id:'fold',duration:240,easing});
+ transition.onfinish=finish;
+ if(expanding)enter(detail,20,5);
+}
+function wireMotion(){
+ const root=document.documentElement,control=$('motion');
+ let paused=false;
+ function sync(){
+  root.classList.toggle('still',paused||reduce.matches);
+  control.hidden=reduce.matches;
+  control.textContent=paused?'▷':'Ⅱ';
+  control.title=paused?'Enable motion':'Pause motion';
+  control.setAttribute('aria-label',control.title);
+  if(!moving())document.getAnimations().forEach(a=>{if(a.effect?.getTiming().iterations!==Infinity)a.finish()});
+ }
+ control.onclick=()=>{paused=!paused;sync()};
+ reduce.addEventListener('change',sync);sync();
+ const sections=document.querySelectorAll('#mode,.panel,#unmatched,#matches,footer');
+ const view=new IntersectionObserver(entries=>{
+   for(const e of entries)if(e.isIntersecting){
+    view.unobserve(e.target);enter(e.target);
+    if(e.target.id==='compare')animateGroup('.drop');
+   }
+ },{threshold:0});
+ sections.forEach(n=>view.observe(n));
+ const nav=[];
+ let pending=false;
+ function track(){
+  pending=false;
+  const progress=scrollY/Math.max(1,root.scrollHeight-innerHeight);
+  $('reading').style.transform='scaleX('+Math.min(1,progress)+')';
+  const current=nav.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.36).pop()||nav[0];
+  nav.forEach(a=>a.classList.toggle('active',a===current));
+ }
+ addEventListener('scroll',()=>{if(!pending){pending=true;requestAnimationFrame(track)}},{passive:true});
+ addEventListener('resize',track);track();
+ const splash=document.querySelector('.splash');
+ new IntersectionObserver(([entry])=>splash.classList.toggle('away',!entry.isIntersecting)).observe(splash);
+ let gesture;
+ splash.addEventListener('touchstart',e=>{gesture=e.touches.length===1?e.touches[0]:null},{passive:true});
+ splash.addEventListener('touchend',e=>{
+  if(!gesture)return;
+  const x=gesture.clientX-e.changedTouches[0].clientX,y=gesture.clientY-e.changedTouches[0].clientY;
+  gesture=null;
+  if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y))pantrySlide(focusIndex+Math.sign(x));
+ },{passive:true});
+ splash.addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();pantrySlide(focusIndex+(e.key==='ArrowRight'?1:-1));
+  $('dots').children[focusIndex].focus({preventScroll:true});
+ });
+ document.addEventListener('toggle',e=>{
+  if(e.target.matches('details[open]'))[...e.target.children].slice(1,10).forEach((n,i)=>enter(n,i*20,5));
+ },true);
+ const feedback=new MutationObserver(entries=>{
+  for(const node of new Set(entries.map(m=>m.target))){
+   if(node.id==='history'){animateGroup('#history article');continue}
+   if(node.textContent.trim())enter(node,0,4);
+  }
+ });
+ for(const id of ['msg','notice','errors','name-a','name-b','history','review'])feedback.observe($(id),{childList:true,attributes:true,attributeFilter:['hidden']});
+ const bars=new IntersectionObserver(entries=>{
+  if(!moving())return;
+  for(const entry of entries)if(entry.isIntersecting)entry.target.querySelectorAll('i').forEach((bar,i)=>{
+   if(bar.dataset.drawn)return;bar.dataset.drawn='1';
+   bar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:540,easing,delay:i*70,fill:'backwards'});
+  });
+ });
+ bars.observe($('bars'));
+ new MutationObserver(()=>{bars.unobserve($('bars'));bars.observe($('bars'))}).observe($('bars'),{childList:true});
+}
+if(reduce)wireMotion();
+
+function clearQuote(){
+ if(!globalThis.matchMedia)return;
+ $('qForm').hidden=true;
+ $('qEmpty').hidden=false;
+ $('qItem').replaceChildren();
+ resetQuoteFields();
+}
+function setOrderMode(){
+ const active=$('orderMode').checked;
+ $('orderFields').hidden=!active;
+ $('qTerms').textContent=active?'I checked the product, variant, GST, minimums and separate delivery fees for both suppliers.':'Same product, variant, GST and delivery terms.';
+ $('qVerify').checked=false;
+ $('qOutput').hidden=true;
+}
+function resetQuoteFields(){
+ $('orderMode').checked=false;
+ $('tryOrder').hidden=true;
+ for(const id of ['currentFee','currentMin','offerFee','offerMin'])$(id).value='';
+ setOrderMode();
+ for(const id of ['qCount','qSize','qPrice','qUnit','qUse']) $(id).value='';
+ $('qVerify').checked=false;
+ $('qOutput').hidden=true;
+ $('qOutput').replaceChildren();
+}
+function selectedQuote(){
+ return eligible().find(r=>rowKey(r)===$('qItem').value);
+}
+function selectQuote(){
+ resetQuoteFields();
+ const row=selectedQuote();
+ if(!row)return;
+ const b=row.b;
+ $('tryOrder').hidden=!(state.sample&&/coffee/i.test(b.item));
+ $('qBase').textContent=(state.sample?'Example · ':'')+'Current invoice · '+b.count+' × '+b.size+' '+b.unit+' for '+unitMoney(b.price)+' · '+unitMoney(row.unitB)+' / '+row.displayUnit+(state.sample?'':' · '+state.tax);
+ $('qUse').value=state.usage[rowKey(row)]??'';
+ $('qLabel').textContent='Weekly use ('+row.displayUnit+')';
+ enter($('qBase'),0,4);
+}
+function syncQuotes(){
+ if(!globalThis.matchMedia)return;
+ const rows=eligible(),item=$('qItem'),old=item.value;
+ if(!rows.length)return clearQuote();
+ item.replaceChildren(...rows.map(r=>new Option(r.b.item,rowKey(r))));
+ $('qForm').hidden=false;
+ $('qEmpty').hidden=true;
+ if(rows.some(r=>rowKey(r)===old)){item.value=old;return}
+ if(state.sample)item.value=rowKey(rows.find(r=>/coffee/i.test(r.b.item))||rows[0]);
+ selectQuote();
+}
+$('qItem').addEventListener('change',selectQuote);
+$('orderMode').addEventListener('change',setOrderMode);
+$('tryOrder').onclick=()=>{
+ if(!state.sample||!selectedQuote()||!/coffee/i.test(selectedQuote().b.item))return;
+ for(const [key,v] of Object.entries({qCount:'1',qSize:'1',qUnit:'kg',qPrice:'37',qUse:'10',currentFee:'0',currentMin:'0',offerFee:'45',offerMin:'0'}))$(key).value=v;
+ $('orderMode').checked=true;setOrderMode();$('qPrice').focus();
+};
+function showOrder(row,offer,out){
+ const terms={confirmed:$('qVerify').checked};
+ for(const k of ['currentFee','currentMin','offerFee','offerMin'])terms[k]=$(k).value;
+ const result=orderCheck(row,offer,terms);
+ out.hidden=false;
+ if(result.error){out.textContent=result.error;return}
+ trackOnce('quote');
+ const {current,quote,difference,limit}=result;
+ const cash=c=>money(c/100);
+ const line=text=>el('div',{text});
+ const card=(title,p,pack)=>el('section',{},el('b',{text:title}),line(pack.count+' × '+pack.size+' '+pack.unit+' per pack'),
+ line(p.packs+' packs × '+unitMoney(+pack.price)+' = '+cash(p.goods)),
+ line('Delivery '+cash(p.fee)+' · Minimum '+cash(p.minimum)),
+ line('Left over '+Number(p.extra.toFixed(9))+' '+row.displayUnit),
+ el('b',{text:p.gap?'Below minimum by '+cash(p.gap):'Delivered '+cash(p.total)}));
+ const title=difference===null?'Minimum spend not met':difference===0?'Same cash outlay':cash(Math.abs(difference))+(difference>0?' more':' less')+' upfront with the quote';
+ const rate=checkQuote(row,offer).rate;
+ const action=difference===null?'Ask for a minimum waiver or check a combined order. No extra purchases assumed.':
+ limit===null?'No positive whole-cent pack price meets the minimum and matches the current bill. Ask about fees or order terms.':
+ 'To match or beat the current bill, pay at most '+cash(limit)+' per quoted pack with these terms. Check the minimum again after any discount.';
+ const note=el('div',{},el('strong',{text:title}),line((state.sample?'Synthetic example · ':'')+row.b.item+' · Current row '+row.b.row+' · '+offer.usage+' '+row.displayUnit+' needed · AUD · '+(row.b.basis||state.tax||'matching GST')),
+ line('Before delivery, '+unitMoney(row.unitB)+' current vs '+unitMoney(rate)+' quoted per '+row.displayUnit+'.'),
+ el('div',{class:'billGrid'},card('Current supplier',current,row.b),card('New quote',quote,offer)),
+ line(action),el('small',{text:'One order only. Extra stock may carry over. This is an estimate and stays separate from invoice totals.'}));
+ const save=el('button',{type:'button',class:'btn',text:'Download order check',onclick:()=>{
+ const url=URL.createObjectURL(new Blob([note.innerText,'\n\n',reportMark],{type:'text/plain;charset=utf-8'}));
+ el('a',{href:url,download:'order-check.txt'}).click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ }});
+ out.replaceChildren(note,save);enter(out,0,7);
+}
+$('qForm').addEventListener('input',e=>{
+ $('qOutput').hidden=true;
+ if(e.target.id!=='qVerify')$('qVerify').checked=false;
+});
+$('qForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ if($('results').hidden)return clearQuote();
+ const row=selectedQuote(), out=$('qOutput');
+ const offer={price:$('qPrice').value,count:$('qCount').value,size:$('qSize').value,unit:$('qUnit').value,usage:$('qUse').value,verified:$('qVerify').checked};
+ if($('orderMode').checked)return showOrder(row,offer,out);
+ const q=checkQuote(row,offer);
+ out.hidden=false;
+ if(q.error)out.textContent=q.error;
+ else {
+  trackOnce('quote');const delta=v=>Math.abs(v)<0.005?'No change to the cent':money(Math.abs(v))+(v<0?' lower':' higher');
+  out.replaceChildren(el('strong',{text:delta(q.weekly)+' per week'}),
+    el('div',{text:delta(q.annual)+' over 52 weeks at this usage.'}),
+    el('div',{text:'Quote '+unitMoney(q.rate)+' / '+row.displayUnit+' · Break-even pack price ≈ '+unitMoney(q.threshold)}),
+    el('small',{text:'Estimate only. Assumes constant prices and usage. Excluded from invoice totals and reports.'}));
+ }
+ enter(out,0,7);
+});
+
+function stage(name){visit(name)}
+function showPane(name){
+ for(const n of document.querySelectorAll('.pane'))n.hidden=n.id!==name;
+ for(const b of document.querySelectorAll('.jump button'))b.setAttribute('aria-pressed',String(b.dataset.pane===name));
+ enter($(name),0,8);
+}
+function addIngredient(){
+ const rowBox=el('div',{class:'ingredient fields'});
+ const select=el('select',{'aria-label':'Confirmed ingredient'});
+ select.add(new Option('Select ingredient',''));
+ for(const r of eligible())select.add(new Option(r.b.item,rowKey(r)));
+ const qty=el('input',{inputmode:'decimal','aria-label':'Amount per serving'});
+ const unit=el('span',{text:'Amount'});
+ select.onchange=()=>{
+   const r=eligible().find(x=>rowKey(x)===select.value);
+   unit.textContent=({kg:'Grams',L:'Millilitres',each:'Items'})[r?.displayUnit]||'Amount';
+   qty.value='';$('recipe').textContent='';
+ };
+ rowBox.append(el('label',{},'Product',select),el('label',{},unit,qty),el('button',{class:'btn ghost',text:'Remove',onclick:()=>{rowBox.remove();$('recipe').textContent=''}}));
+ $('ingredients').append(rowBox);
+}
+function setupOffer(items){
+ const pick=$('offerPick'), price=$('replyPrice'),use=$('replyUse'),verify=$('termsMatch'),result=$('replyResult');
+ $('reply').hidden=!items.length;
+ $('reply').open=false;
+ pick.replaceChildren(...items.map(r=>new Option(r.b.item,rowKey(r))));
+ const current=()=>items.find(r=>rowKey(r)===pick.value);
+ function clear(){result.replaceChildren();verify.checked=false}
+ pick.onchange=()=>{
+   clear();price.value='';
+   const r=current();if(!r)return;
+   use.value=state.usage[rowKey(r)]??'';
+   $('useLabel').textContent='Weekly use ('+r.displayUnit+')';
+   $('packNote').textContent='Current pack · '+r.b.count+' × '+r.b.size+' '+r.b.unit+' for '+unitMoney(r.b.price);
+ };
+ pick.onchange();
+ price.oninput=use.oninput=clear;
+ verify.onchange=()=>result.replaceChildren();
+ $('replyForm').onsubmit=e=>{
+   e.preventDefault();const r=current();
+   try{
+     const v=offerCheck(r,state.decisions,price.value,use.value,verify.checked);
+     const diff=x=>Math.abs(x)<0.005?'Within 1¢':money(Math.abs(x))+(x>0?' more':' less');
+     result.replaceChildren(el('strong',{text:unitMoney(v.rate)+' / '+r.displayUnit+' · Target '+unitMoney(v.target)+' per pack'}),
+       el('p',{text:'Against today’s rate · '+diff(v.now)+' per year'}),
+       el('p',{text:'Against the earlier rate · '+diff(v.old)+' per year'}),
+       el('small',{text:'Estimate at 52 weeks of constant use. Excludes delivery and whole-pack rounding.'}),
+       el('button',{type:'button',class:'btn ghost',text:'Review counteroffer',onclick:()=>{
+        $('focusItem').value=rowKey(r);$('focusItem').onchange();$('compose').open=true;$('draft').focus();
+       }}));
+   }catch(err){result.textContent=err.message}
+ };
+}
+let scanLib,scanning=false;
+async function scanImage(image){
+ if(!scanLib)scanLib=new Promise((resolve,reject)=>{
+   const tag=el('script',{src:'/ocr/tesseract.min.js'});tag.onload=resolve;tag.onerror=reject;document.head.append(tag);
+ });
+ await scanLib;
+ const base=location.origin+'/ocr/';
+ const worker=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base+'tesseract-core-lstm.wasm.js',langPath:base.slice(0,-1),cacheMethod:'none',workerBlobURL:false});
+ try{return (await worker.recognize(image)).data.text}finally{await worker.terminate()}
+}
+function photoPanel(k,box){
+ const panel=el('details',{class:'scan'}),file=el('input',{type:'file',accept:'image/jpeg,image/png,image/webp','aria-label':'Invoice photo '+(k==='a'?'previous':'current')});
+ const note=el('p',{role:'status'}),preview=el('img',{alt:'Selected invoice',hidden:''}),lines=el('div',{class:'readLines'});
+ const check=el('input',{type:'checkbox',id:k+'_checked'}),label=el('label',{hidden:''},check,' I checked all fields against this photo, including price basis and GST.');
+ const remove=el('button',{type:'button',class:'btn ghost',text:'Remove photo',hidden:''});
+ let seq=0,url;
+ function clear(){
+   seq++;if(url)URL.revokeObjectURL(url);
+   preview.removeAttribute('src');preview.hidden=remove.hidden=label.hidden=true;check.checked=false;
+   lines.replaceChildren();note.textContent='';panel.dataset.line='';
+   if(panel.dataset.filled)for(const key of ['item','pack_count','pack_size','unit','price','extra'])$(k+'_'+key).value='';
+   panel.dataset.filled='';file.value='';file.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ remove.onclick=clear;
+ panel.id=k+'_scan';
+ panel.append(el('summary',{text:'Scan invoice photo'}),el('p',{text:'Choose a clear JPEG, PNG or WebP up to 10 MB. English text recognition runs on this device. Check every field.'}),file,preview,remove,note,lines,label);
+ box.append(panel);
+ file.onchange=async()=>{
+   const img=file.files[0];if(!img)return;clear();
+   if(!['image/jpeg','image/png','image/webp'].includes(img.type)||img.size>10000000){note.textContent='Choose a supported photo up to 10 MB.';return}
+   const id=seq;preview.src=url=URL.createObjectURL(img);
+   try{
+     await preview.decode();if(id!==seq)return;
+     preview.hidden=remove.hidden=label.hidden=false;
+     if(scanning){note.textContent='Another scan is running. Enter this line by hand or select the photo again later.';return}
+     scanning=true;note.textContent='Reading photo on your device…';
+     let text;
+     try{
+       const scale=Math.min(1,2200/Math.max(preview.naturalWidth,preview.naturalHeight));
+       const canvas=document.createElement('canvas');canvas.width=preview.naturalWidth*scale;canvas.height=preview.naturalHeight*scale;
+       canvas.getContext('2d').drawImage(preview,0,0,canvas.width,canvas.height);
+       text=await scanImage(canvas);
+     }finally{scanning=false}
+     if(id!==seq)return;
+     let found=0;
+     for(const line of text.split('\n').filter(x=>x.trim()).slice(0,100)){
+       const fields=photoLine(line);
+       if(!fields){lines.append(el('p',{text:line}));continue}
+       found++;
+       lines.append(el('button',{type:'button',class:'btn ghost',text:'Use line · '+line,onclick:()=>{
+         if($('basis').value!=='pack_price'){note.textContent='Only use this suggestion for whole-pack prices. Otherwise enter the fields manually.';return}
+         for(const [key,v] of Object.entries(fields))$(k+'_'+key).value=v;
+         panel.dataset.filled='yes';panel.dataset.line=line;check.checked=false;
+         file.dispatchEvent(new Event('input',{bubbles:true}));note.textContent='Verify the suggested values below before checking the box.';
+       }}));
+     }
+     note.textContent=found?'Select a whole-pack line or enter the values yourself.':'No clear pack line. Check the photo and type the values below.';
+   }catch{if(id===seq){if(preview.hidden)clear();note.textContent='Scan unavailable. Enter the values manually.';scanLib=null}}
+ };
+}
+
+function refreshTools(){
+ initDesk();
+ const picks=eligible().filter(r=>r.direction==='up');
+ const select=$('focusItem');
+ const old=select.value;
+ const valid=new Set(picks.map(rowKey));
+ for(const k of state.notes.keys())if(!valid.has(k))state.notes.delete(k);
+ const group='group:'+JSON.stringify([...valid]);
+ select.replaceChildren(new Option('All confirmed rises ('+picks.length+')',''),...picks.map(r=>new Option(r.b.item,rowKey(r))));
+ select.value=valid.has(old)?old:'';
+ const field=$('draft');
+ const key=()=>select.value||group;
+ select.onchange=()=>{
+   const item=picks.find(r=>rowKey(r)===select.value);
+   field.value=state.notes.get(key())??(item?focusDraft(item,state.decisions):supplierDraft(picks,state.decisions));
+ };
+ field.oninput=()=>state.notes.set(key(),field.value);
+ select.onchange();
+ $('compose').open=$('downloads').open=false;
+ $('compose').hidden=!picks.length;
+ drawPrices();
+ $('ingredients').replaceChildren();$('recipe').textContent='';
+ if(eligible().length)addIngredient();
+ else $('recipe').textContent='Confirm a product in Review first.';
+}
+function drawPrices(){
+ const items=rankedRises(state.result.rows,state.decisions,state.usage,state.byCost);
+ const measured=items.filter(r=>weeklyImpact(r,state.usage)!==null).length;
+ $('sortCosts').hidden=!items.length;
+ $('byCost').setAttribute('aria-pressed',String(state.byCost));
+ $('byRise').setAttribute('aria-pressed',String(!state.byCost));
+ $('byCost').onclick=()=>{state.byCost=true;drawPrices()};
+ $('byRise').onclick=()=>{state.byCost=false;drawPrices()};
+ $('targetHint').textContent=(state.byCost?'Weekly estimates for '+measured+' of '+items.length+' rises. ':'Largest percentage first. ')+'Targets match the previous rate per current pack.';
+ 
+ const more=$('morePrices'),box=$('targets');
+ box.replaceChildren();
+
+ $('targetHint').hidden=!items.length;
+ more.hidden=items.length<=3;
+ if(!items.length){
+   box.append(el('p',{text:'No confirmed price increases.'}),el('a',{href:'#reviewPane',text:'Review matches'}));
+ }else{
+   const rows=el('tbody',{id:'targetRows'});
+   const header=el('tr',{},...['Product','Now','Target'].map(text=>el('th',{scope:'col',text})));
+   box.append(el('table',{'aria-label':'Prices per current pack'},el('thead',{},header),rows));
+   const draw=expanded=>{
+     rows.replaceChildren(...items.slice(0,expanded?items.length:3).map(r=>
+       el('tr',{},el('th',{scope:'row'},el('button',{class:'inspectRise',onclick:()=>showEvidence(r),'aria-label':'Review '+r.b.item+' and weekly use'},r.b.item),
+       el('small',{text:state.byCost?(weeklyImpact(r,state.usage)===null?'Add weekly use':'+'+money(weeklyImpact(r,state.usage))+'/wk'):pctText(r.pct)})),
+       el('td',{text:unitMoney(r.b.price)}),el('td',{text:unitMoney(r.a.price*r.baseQtyB/r.baseQtyA)}))));
+     more.textContent=expanded?'Show top 3':'Show all '+items.length+' targets';
+     more.setAttribute('aria-expanded',String(expanded));
+   };
+   draw(false);
+   more.onclick=()=>draw(more.getAttribute('aria-expanded')!=='true');
+ }
+}
+function releaseUI(){
+ $('wasteOn').onchange=()=>{$('wasteBox').hidden=!$('wasteOn').checked;$('recipe').textContent=''};
+ 
+ if(!local){
+   $('fillDemo').click();
+   $('slot').onchange=()=>$('fillDemo').click();
+   if(hosted)fetch('/api/status').then(r=>r.json()).then(config=>{
+     $('providerState').textContent=config.live?'Nebius available · '+config.model:'Sample mode · Nebius key missing';
+     if(config.live){
+       $('liveControls').hidden=false;
+       $('providerInfo').textContent='Only the selected synthetic row is sent. Limit of four paid attempts per UTC day. Review sample row runs offline.';
+     }
+   }).catch(()=>{});
+ }
+ $('linkPair').onclick=()=>{
+   const result=state.result,a=result.A.lines.find(l=>l.id===$('linkOld').value),b=result.B.lines.find(l=>l.id===$('linkNew').value);
+   if(!a||!b){$('linkStatus').textContent='Select both rows.';return}
+   const pair=compareMatch({a,b,status:'needs_check',score:0});
+   if(!pair.reliable){$('linkStatus').textContent=pair.reason;return}
+   result.rows=result.rows.filter(r=>{
+      if(r.a!==a&&r.b!==b)return true;
+      delete state.decisions[rowKey(r)];delete state.usage[rowKey(r)];return false;
+   });
+   result.rows.push(pair);
+   result.onlyA=result.A.lines.filter(l=>!result.rows.some(r=>r.a===l));
+   result.onlyB=result.B.lines.filter(l=>!result.rows.some(r=>r.b===l));
+   $('linkStatus').textContent='Paired for review.';render();showEvidence(pair);
+ };
+
+ for(const b of document.querySelectorAll('[data-pane]'))b.onclick=()=>{stage(b.dataset.pane)};
+ $('more').onclick=()=>{if(eligible().length){addIngredient();$('recipe').textContent=''}};
+ $('simulate').addEventListener('input',e=>{if(e.target.closest('#ingredients')||['sale','other','serves','waste','wasteOn','dishTarget','dishName'].includes(e.target.id))$('recipe').textContent=''});
+ $('calculate').onclick=()=>{
+   const ingredients=Array.from(document.querySelectorAll('.ingredient'),n=>({row:eligible().find(x=>rowKey(x)===n.querySelector('select').value),qty:n.querySelector('input').value}));
+   const x=recipeCost(ingredients,$('sale').value,$('other').value,$('serves').value,$('wasteOn').checked?$('waste').value:null);
+   if($('wasteOn').checked&&!/^\d{1,2}(?:\.\d{1,6})?$/.test($('waste').value)){$('recipe').textContent='Enter waste from 0% to below 100%.';return}
+   $('recipe').textContent=x?'Cost per serving '+money(x.before)+' → '+money(x.after)+' · Contribution '+money(x.contribution)+' · Estimated cost change '+money(x.weekly)+'/week or '+money(x.annual)+'/year · Menu price to maintain previous contribution '+money(x.target):'Choose distinct confirmed ingredients and enter positive amounts, menu price and whole weekly servings. Include other costs or enter 0.';
+   if(x){
+     trackOnce('recipe');
+     if($('dishTarget').value){
+       try{const d=dishMargin(x,$('sale').value,$('serves').value,$('dishTarget').value);
+         const report=$('recipe');
+         report.textContent+=' · Weekly contribution '+money(d.weekly);
+         report.prepend(el('div',{class:'marginGap'},deskText(marginLabel(d,$('dishTarget').value),'span'),deskText('Minimum price per serving '+money(d.floor),'strong')));
+       }catch(e){$('recipe').textContent=e.message}
+     }
+   }enter($('recipe'));
+ };
+ function reset(){
+   $('results').hidden=true;clearQuote();$('errors').hidden=true;
+   for(const id of ['sale','other','serves'])$(id).value='';
+ }
+ $('single').onchange=reset;
+ for(const id of ['upload','manual'])$(id+'Mode').onclick=()=>{
+   visit(id==='manual'?'manual':'compare');
+
+ };
+ const cols=['item','pack_size','unit','pack_count','price','extra'];
+ for(const k of ['a','b']){
+   const box=el('fieldset',{},el('legend',{text:k==='a'?'Previous invoice':'Current invoice'}));
+   const grid=el('div',{class:'fields'});
+   for(const [i,key] of cols.entries()){
+     const field=el('input',{id:k+'_'+key,inputmode:[1,3,4].includes(i)?'decimal':'text',maxlength:100});
+     grid.append(el('label',{},el('span',{id:k+'_'+key+'Label',text:['Product & variant','Size per unit','Unit (kg, g, L, mL, each, dozen)','Units per pack','Price (AUD)',''][i]}),field));
+   }
+   photoPanel(k,box);box.append(grid);$('pair').append(box);
+ }
+ $('manual').addEventListener('input',reset);
+ $('basis').onchange=()=>{
+   for(const k of ['a','b']){
+     $(k+'_extraLabel').textContent=$('basis').value==='line_total'?'Packs ordered':'Rate unit (e.g. kg)';
+     $(k+'_extra').parentElement.hidden=$('basis').value==='pack_price';
+     $(k+'_price').value=$(k+'_extra').value='';
+   }
+ };
+ $('basis').onchange();
+ $('manual').addEventListener('input',e=>{
+   if(e.target.type==='checkbox')return;
+   for(const k of ['a','b'])if(!e.target.id.startsWith((k==='a'?'b':'a')+'_'))$(k+'_checked').checked=false;
+ });
+ $('runManual').onclick=()=>{
+   for(const k of ['a','b']){
+     const check=$(k+'_checked');
+     if(!check.parentElement.hidden&&!check.checked){$(k+'_scan').open=true;check.focus();$('errors').hidden=false;$('errors').textContent='Verify each photo before continuing.';return}
+   }
+   const kind=$('basis').value;
+   const n=kind==='pack_price'?5:6;
+   const csv=k=>['item','pack_size','unit','pack_count',kind,kind==='line_total'?'packs_ordered':'price_unit'].slice(0,n).join(',')+'\n'+cols.slice(0,n).map(c=>'"'+$(k+'_'+c).value.replaceAll('"','""')+'"').join(',');
+   run(csv('a'),csv('b'),false,true,$('manualTax').value);
+   if(!$('errors').hidden)$('errors').scrollIntoView({block:'center'});
+ };
+ $('print').onclick=()=>{
+   const p=$('paper');
+   p.replaceChildren(el('h1',{text:reportMark}),el('p',{text:(state.sample?'Synthetic example · ':'')+'AUD · '+$('estimate').textContent+' '+$('annual').textContent+' · 52 weeks at constant volume'}));
+   for(const r of state.result.rows){
+     const w=weeklyImpact(r,state.usage);
+     p.append(el('section',{},el('h3',{text:r.b.item}),el('p',{text:isCounted(r,state.decisions)?unitMoney(r.unitA)+' → '+unitMoney(r.unitB)+' / '+r.displayUnit+' · '+pctText(r.pct)+(w===null?' · Usage unknown':' · '+state.usage[rowKey(r)]+' '+r.displayUnit+'/week · '+money(w)+'/week'):'Excluded · '+(r.reason||statusOf(r))}),el('small',{text:'Old '+r.a.row+' · '+r.a.raw+' | New '+r.b.row+' · '+r.b.raw})));
+   }
+   for(const l of [...state.result.onlyA,...state.result.onlyB])p.append(el('p',{text:'Unmatched '+l.id+' · '+l.raw}));
+   window.print();
+ };
+}
+if(globalThis.matchMedia)releaseUI();
+
+const countedEvents=new Set();
+let totals={},remoteReady=false,startedAt=null,finishedAt=null,completed=false;
+function showTotals(){
+ let replies=0,correct=0,independent=0,fast=0;
+ const blockers=[0,0,0,0];
+ for(const [key,n] of Object.entries(totals)){
+   if(!key.startsWith('answer:'))continue;
+   const [,answer,help,hard,period]=key.split(':');
+   replies+=n;if(answer==='1')correct+=n;if(help==='0')independent+=n;
+   blockers[Number(hard)]+=n;if(period==='0')fast+=n;
+ }
+ const metrics={'Page loads':totals.visit||0,'Examples':totals.example||0,'Confirmations':totals.review||0,'CSV exports':totals.report||0,'Quotes':totals.quote||0,'Recipes':totals.recipe||0,'Responses':replies,'Correct answers':correct,'Found unaided':independent,'Under 30s':fast,'Review difficult':blockers[0],'Costs difficult':blockers[1],'Actions difficult':blockers[2],'No difficulty':blockers[3]};
+ $('scores').replaceChildren(...Object.entries(metrics).slice(0,8).map(([k,n])=>el('div',{},el('strong',{text:String(n)}),el('small',{text:k}))));
+ $('findings').textContent=replies?correct+' of '+replies+' answered correctly · '+independent+' found the draft unaided · '+fast+' answered within 30 seconds. Difficulty by step — Review '+blockers[0]+', costs '+blockers[1]+', actions '+blockers[2]+', none '+blockers[3]+'.':'No responses recorded. A page load does not establish a user test.';
+ $('countNote').textContent=(remoteReady?'Demo totals. ':'This tab only. ')+'Each action counts once per page load. Includes internal checks and repeat visits. Separate from the competition counter.';
+ return metrics;
+}
+async function recordEvent(kind){
+ if(!hosted){if(kind)totals[kind]=(totals[kind]||0)+1;showTotals();return}
+ const response=await fetch('/api/review',kind?{method:'POST',headers:{'X-Review':'1'},body:kind}:{cache:'no-store'});
+ if(!response.ok)throw Error();
+ const data=await response.json();
+ for(const [k,v] of Object.entries(data.counts))totals[k]=Math.max(v,totals[k]||0);
+ remoteReady=true;showTotals();
+}
+function trackOnce(k){
+ if(countedEvents.has(k))return;
+ countedEvents.add(k);recordEvent(k).catch(()=>{$('countNote').textContent='Review service unavailable. Invoice tools still work.'});
+}
+function setupReview(){
+ showTotals();trackOnce('visit');
+ $('getStats').onclick=()=>recordEvent().catch(()=>{$('countNote').textContent='Unable to refresh totals.'});
+ $('downloadStats').onclick=()=>{
+   const text=['Scope,Metric,Count,Report',...Object.entries(showTotals()).map(([k,v])=>(remoteReady?'Demo':'Tab')+','+k+','+v+','+reportMark)].join('\n');
+   const url=URL.createObjectURL(new Blob([text],{type:'text/csv'}));
+   el('a',{href:url,download:'review-totals.csv'}).click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ };
+ $('taskStart').onclick=()=>{
+   if(completed)return;
+   startedAt=performance.now();finishedAt=null;
+   $('feedback').reset();$('feedback').hidden=$('taskLink').hidden=$('taskLine').hidden=false;
+   $('taskStart').hidden=true; $('btn-sample').click();
+ };
+ $('answer').onchange=()=>{if($('answer').value&&!finishedAt)finishedAt=performance.now()};
+ $('feedback').onsubmit=async e=>{
+   e.preventDefault();
+   if(completed||startedAt===null||!$('agree').checked||$('sendReview').disabled||!$('feedback').checkValidity())return;
+   const seconds=((finishedAt??performance.now())-startedAt)/1000;
+   const event=['answer',$('answer').value,$('help').value,$('friction').value,seconds<30?0:seconds<60?1:2].join(':');
+   $('sendReview').disabled=true;
+   try{
+     await recordEvent(event);completed=true;
+     $('feedback').hidden=$('taskLink').hidden=$('taskLine').hidden=true;
+     $('feedbackStatus').textContent='Response recorded'+(remoteReady?' in aggregate.':' for this tab only.')+' The estimate is $1,964.44 a year at 10 kg per week. The supplier draft is in Actions.';
+   }catch{$('feedbackStatus').textContent='Could not confirm submission. Check the totals before retrying.';$('sendReview').disabled=false}
+ };
+}
+if(globalThis.matchMedia)setupReview();
+
+// Buying tools use confirmed matches only. No browser persistence or network requests.
+const deskText=(s,tag='p')=>el(tag,{text:s});
+const deskBtn=(label,onclick)=>el('button',{type:'button',class:'btn ghost',text:label,onclick});
+const cashCents=n=>money(n/100);
+function deskDownload(name,text){
+ const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+ el('a',{href:url,download:name}).click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function marginLabel(d,target){
+ const gap=Math.abs(+target-d.margin);
+ const diff=gap>0.000000001&&gap<0.005?'<0.01':gap.toFixed(2);
+ return d.margin.toFixed(2)+'% margin · '+target+'% target · '+(d.below?'Below target by '+diff+' percentage points':'Meets target');
+}
+function mapFile(k,text){
+ const rows=parseCSV(text),host=$('map'+k);
+ if(!rows.length||rows[0].length>60){host.textContent='Check CSV format. The mapper supports up to 60 columns.';return}
+ const names=rows[0],roles=suggestRoles(names);
+ if(names.some(n=>n.length>150)){host.textContent='Shorten column names to 150 characters before mapping.';return}
+ const grid=el('div',{class:'deskGrid'}),msg=el('p',{role:'status'});
+ const controls=names.map((n,i)=>{
+   const select=el('select');
+   select.add(new Option('Ignore column',''));
+   for(const f of csvRoles)select.add(new Option(f.replaceAll('_',' '),f,false,f===roles[i]));
+   grid.append(el('label',{},(i+1)+'. '+n,select,deskText('Sample · '+rows.slice(1,4).map(r=>(r[i]||'blank').slice(0,60)).join(' / '),'small')));
+   return select;
+ });
+ function invalidate(){
+   state.texts[k]=null;evidence[k]=[];$('btn-compare').disabled=true;
+   $('results').hidden=true;clearQuote();msg.textContent='Review these suggestions and apply the mapping.';
+ }
+ grid.onchange=invalidate;
+ invalidate();
+ const apply=deskBtn('Apply mapping',()=>{
+   invalidate();
+   try{
+     const fields=controls.map(c=>c.value);
+     const mapped=translateCSV(rows,fields);
+     state.texts[k]=mapped;
+     const trace=names.map((name,i)=>name+' → '+(fields[i]||'ignored')).join(' · ');
+     evidence[k]=rows.slice(1).map(()=>trace);
+     $('btn-compare').disabled=!(state.texts.a&&state.texts.b);
+     msg.textContent='Mapping applied. Check GST and any missing pack counts before comparing.';
+   }catch(e){msg.textContent=e.message}
+ });
+ const details=el('details',{},deskText((k==='a'?'Previous':'Current')+' CSV · Preview and confirm columns','summary'),
+ deskText('Preview up to three rows on this device. Confirm each column before comparing. A pack price covers the whole pack. A unit price needs a price unit. A line total needs packs ordered. Only ignore unrelated columns.'),grid,apply,msg);
+ details.open=true;host.replaceChildren(details);
+}
+const checks=new Map(),menu=new Map();
+const getRow=id=>eligible().find(r=>rowKey(r)===id);
+const rowLabel=r=>r.b.item+' · Row '+r.b.row+' · '+r.b.count+' × '+r.b.size+' '+r.b.unit+' at '+unitMoney(r.b.price);
+function itemOptions(control){
+ control.replaceChildren(new Option('Choose a product',''),...eligible().map(r=>new Option(r.b.item,rowKey(r))));
+}
+function invalidateDesk(which){
+ $(which+'Result').hidden=true;$(which+'Result').replaceChildren();$(which+'OK').checked=false;
+}
+function addBasketLine(row=null,demo={}){
+ if($('basketRows').children.length>=10)return;
+ const box=el('fieldset',{class:'basketLine'}),select=el('select',{name:'product'}),source=el('p'),grid=el('div',{class:'deskGrid'});
+ itemOptions(select);if(row)select.value=rowKey(row);
+ function setup(){
+   invalidateDesk('basket');
+   const r=getRow(select.value);grid.replaceChildren();source.textContent=r?rowLabel(r):'';
+   if(!r)return;
+   for(const [key,title] of [['demand','Demand ('+r.displayUnit+')'],['stock','On hand ('+r.displayUnit+')'],['expiry','Usable through'],['count','Units per quoted pack'],['size','Size per unit'],['unit','Quoted measure'],['price','Quoted pack ($)']]){
+     const input=key==='unit'?el('select',{name:key}):el('input',{name:key,type:key==='expiry'?'date':'text',inputmode:key==='count'?'numeric':'decimal'});
+     if(key==='unit')for(const u of ['','kg','g','L','mL','each','dozen'])input.add(new Option(u||'Choose unit',u));
+     if(r===row&&demo[key]!==undefined)input.value=demo[key];
+     grid.append(el('label',{},title,input));
+   }
+ }
+ select.onchange=setup;
+ box.append(el('label',{},'Invoice product',select),source,grid,deskBtn('Remove product',()=>{box.remove();invalidateDesk('basket');$('addBasket').disabled=false}));
+ $('basketRows').append(box);setup();$('addBasket').disabled=$('basketRows').children.length>=10;
+}
+function calculateBasket(){
+ const terms={verified:$('basketOK').checked};
+ for(const id of ['f0','m0','f1','m1','through'])terms[id]=$(id).value;
+ const lines=Array.from($('basketRows').children,box=>{
+   const val=k=>box.querySelector('[name='+k+']')?.value;
+   return {row:getRow(val('product')),demand:val('demand'),stock:val('stock'),expiry:val('expiry'),offer:{price:val('price'),size:val('size'),unit:val('unit'),count:val('count')}};
+ });
+ const result=basketPlan(lines,terms),out=$('basketResult');
+ const {best,current,alternative}=result;
+ const panel=el('div',{},deskText(best?'Lowest eligible bill · '+cashCents(best.total):'Neither supplier arrangement meets the minimums','h3'),
+ deskText((state.sample?'Synthetic · ':'')+'AUD · GST '+state.tax+' · '+result.evaluated+' allocations checked · Last use '+(terms.through||'no opening stock')));
+ function cost(r){return r.total===null?'Below minimum by '+cashCents(r.gap[0]+r.gap[1]):cashCents(r.total)}
+ panel.append(deskText('Current only · '+cost(current)+'   |   Alternative only · '+cost(alternative)));
+ if(best){
+   for(const i of [0,1]){
+     if(!best.goods[i])continue;
+     panel.append(deskText((i?'Alternative':'Current')+' · Goods '+cashCents(best.goods[i])+' + delivery '+cashCents(best.delivery[i]),'b'));
+     for(const p of best.items.filter(x=>x.supplier===i))panel.append(deskText(p.item+' · '+p.packs+' packs for '+cashCents(p.cost)+' · '+Number(p.extra.toFixed(9))+' '+p.unit+' extra'));
+   }
+   if(!best.items.length)panel.append(deskText('Usable stock covers this basket.'));
+   if(current.total!==null&&current.total>best.total)panel.append(deskText('Estimated upfront difference from current only · '+cashCents(current.total-best.total)+' lower.'));
+ }
+ panel.append(deskText('Order assumptions','h4'),deskText('Current fee / minimum '+terms.f0+' / '+terms.m0+' · Alternative '+terms.f1+' / '+terms.m1));
+ result.purchases.forEach((p,i)=>{
+   const {row,offer}=lines[i];
+   panel.append(deskText(rowLabel(row)+' · Demand '+p.demand+' '+p.unit+' · Stock '+p.stock+' '+p.unit+(+p.stock?' through '+p.expiry:'')+(p.excluded?' · '+p.excluded+' excluded due to date':'')+' · To buy '+p.net+' '+p.unit+(p.net?' · Quote '+offer.count+' × '+offer.size+' '+offer.unit+' at $'+offer.price:'')));
+ });
+ panel.append(deskText('One order only. No extra purchases to meet minimums. Check shelf life of new stock before ordering.','small'));
+ out.replaceChildren(panel,deskBtn('Download basket',()=>deskDownload('basket.txt',panel.innerText+'\n\n'+reportMark)));
+}
+const packKey=r=>[r.b.count,r.b.size,r.b.unit.toLowerCase()].join('|');
+function previousChoices(){
+ const select=$('priorCheck'),r=getRow($('auditItem').value);
+ select.replaceChildren(new Option('New agreement check',''));
+ if(!r)return;
+ for(const [key,x] of checks)if(x.sample===state.sample&&x.gst===state.tax&&x.pack===packKey(r)&&x.product.toLowerCase()===r.b.item.toLowerCase())
+   select.add(new Option(x.supplier+' · '+x.invoice+' · '+x.agreement+' · '+cashCents(x.agreed),key));
+}
+function auditSource(){
+ previousChoices();
+ const r=getRow($('auditItem').value);
+ $('auditSource').textContent=r?rowLabel(r)+' · '+(state.sample?'Example':state.tax):'';
+ for(const id of ['agreed','invoiced','credit','creditRef','dealRef'])$(id).value='';
+ if(r?.b.ordered)$('invoiced').value=r.b.ordered;
+ invalidateDesk('audit');
+}
+function auditNow(){
+ const row=getRow($('auditItem').value);
+ const input={verified:$('auditOK').checked,packs:$('invoiced').value};
+ for(const id of ['auditSupplier','invoiceRef','dealRef','creditRef','credit','agreed'])input[id]=$(id).value;
+ if(![input.auditSupplier,input.invoiceRef,input.dealRef].every(v=>v.trim()))throw Error('Supply a supplier, invoice and agreement reference.');
+ const result=agreementCheck(row,input);
+ const entry={pack:packKey(row),sample:state.sample,gst:state.tax,supplier:input.auditSupplier.trim(),invoice:input.invoiceRef.trim(),agreement:input.dealRef.trim(),creditRef:input.creditRef.trim(),product:row.b.item,source:rowLabel(row),...result};
+ const previous=checks.get($('priorCheck').value);
+ if(previous)entry.followup=followupRate(previous,entry);
+ const issue=result.gap>0?'Above agreement by ':result.gap<0?'Below agreement by ':'Matches agreement · ';
+ const summary=el('div',{},deskText(issue+cashCents(Math.abs(result.gap)),'h3'),
+ deskText(entry.source+' · Agreed '+cashCents(result.agreed)+' × '+result.packs+' packs'),
+ deskText('Reported posted credit '+cashCents(result.credit)+' · Unresolved '+cashCents(result.outstanding)));
+ if(entry.followup){
+   const f=entry.followup;
+   summary.append(deskText((f.met?'Agreed price met':'Still above agreement')+' · '+f.previousInvoice+' to '+entry.invoice+' · '+cashCents(f.previousRate)+' to '+cashCents(entry.actual)+' per pack · Change '+cashCents(f.change)+'. Based on invoices you confirmed. No savings counted.'));
+ }
+ if(result.outstanding)summary.append(deskText('Supplier draft'),el('textarea',{'aria-label':'Agreement enquiry',readonly:'',rows:5,text:'Could you check '+entry.invoice+' against '+entry.agreement+' for '+entry.product+'? We were billed '+cashCents(result.actual)+' per pack for '+result.packs+' packs. The agreed rate was '+cashCents(result.agreed)+'. After recorded credits, '+cashCents(result.outstanding)+' remains to clarify.'}));
+ const save=deskBtn('Record check',()=>{
+   if(!$('auditOK').checked||$('results').hidden)return;
+   const key=JSON.stringify([entry.sample,...[entry.supplier,entry.invoice,entry.product].map(s=>s.toLowerCase())]);
+   if(entry.creditRef&&[...checks].some(([k,x])=>k!==key&&entry.sample===x.sample&&entry.supplier.toLowerCase()===x.supplier.toLowerCase()&&entry.creditRef.toLowerCase()===x.creditRef.toLowerCase())){
+     save.textContent='Credit already used on another line';return;
+   }
+   if(checks.has(key)&&!confirm('Replace this product check for the same supplier and invoice?'))return;
+   checks.set(key,entry);renderChecks();previousChoices();save.textContent='Recorded';save.disabled=true;save.after(el('a',{href:'#scoresBox',class:'btn ghost',text:'View scorecard'}));
+ });
+ $('auditResult').replaceChildren(summary,save);
+}
+function renderChecks(){
+ const groups=new Map();
+ for(const x of checks.values()){
+   const k=JSON.stringify([x.sample,x.supplier.toLowerCase(),x.gst]);
+   if(!groups.has(k))groups.set(k,[]);
+   groups.get(k).push(x);
+ }
+ const box=$('performance');box.replaceChildren();
+ for(const list of groups.values()){
+   const first=list[0],total=k=>list.reduce((a,v)=>a+v[k],0);
+   const card=el('article',{},deskText((first.sample?'Example · ':'')+first.supplier+' · '+first.gst,'h3'),
+   deskText(list.filter(x=>x.gap<=0).length+' of '+list.length+' checked lines at or below agreement'),
+   deskText('Reported posted credits '+cashCents(total('credit'))+' · Unresolved '+cashCents(total('outstanding'))));
+   const later=list.filter(x=>x.followup);
+   if(later.length)card.append(deskText(later.filter(x=>x.followup.met).length+' of '+later.length+' follow-up lines met the agreed price.'));
+   for(const x of list)card.append(deskText(x.invoice+' · '+x.product+' · '+x.agreement+' · Billed minus agreed '+cashCents(x.gap)+(x.followup?' · Compared with '+x.followup.previousInvoice+' · '+cashCents(x.followup.change)+'/pack':'')+(x.creditRef?' · Credit '+x.creditRef+' '+cashCents(x.credit):'')));
+   box.append(card);
+ }
+ if(!checks.size)box.textContent='No checks recorded yet.';
+ $('saveChecks').disabled=$('clearChecks').disabled=!checks.size;
+}
+function menuView(){
+ const board=$('dishBoard');board.replaceChildren();
+ if(!menu.size)return;
+ board.append(deskText('Menu comparison','h3'),deskText('Lowest contribution margin first. Excludes labour and overhead. Updating a dish name replaces its prior calculation.'));
+ for(const [key,d] of [...menu].sort((a,b)=>a[1].margin-b[1].margin)){
+   board.append(el('article',{},deskText(d.name+' · '+d.margin.toFixed(2)+'%','h4'),
+     el('div',{class:'marginGap'},deskText(marginLabel(d,d.target),'span'),deskText('Minimum price per serving '+money(d.floor),'strong')),
+     deskText('Weekly contribution '+money(d.weekly)+' · Price '+money(+d.price)+' · Cost per serve '+money(d.cost)+' · '+d.volume+' serves'),
+     deskText(d.source,'small'),deskBtn('Remove dish',()=>{menu.delete(key);menuView()})));
+ }
+}
+function saveDish(){
+ const name=$('dishName').value.trim(),volume=$('serves').value,price=$('sale').value,target=$('dishTarget').value;
+ const rows=Array.from(document.querySelectorAll('.ingredient'),n=>({row:getRow(n.querySelector('select').value),qty:n.querySelector('input').value}));
+ $('calculate').click();
+ if(!name){$('recipe').textContent='Name the dish before adding it.';return}
+ const waste=$('wasteOn').checked?$('waste').value:null;
+ if(waste!==null&&!/^\d{1,2}(?:\.\d{1,6})?$/.test(waste))return;
+ const calc=recipeCost(rows,price,$('other').value,volume,waste);
+ if(!calc)return;
+ try{
+   const data=dishMargin(calc,price,volume,target);
+   const source=rows.map(({row,qty})=>rowLabel(row)+' · '+qty+' '+({kg:'g',L:'mL',each:'each'})[row.displayUnit]).join(' / ')+' · Other $'+$('other').value+' · Waste '+(waste===null?'off':waste+'%');
+   menu.set(name.toLowerCase(),{...data,source,name,price,target,volume,cost:calc.after});menuView();
+ }catch(e){$('recipe').textContent=e.message}
+}
+function initDesk(){
+ menu.clear();menuView();
+ for(const id of ['dishName','dishTarget'])$(id).value='';
+ const items=eligible();
+ $('deskNote').textContent=items.length?(state.sample?'Synthetic example · ':'')+items.length+' confirmed items available. Drafts reset when you update invoice matches.':'Confirm a comparable item in Review to unlock order checks.';
+ for(const id of ['basketBox','auditBox']){$(id).hidden=!items.length;$(id).open=false}
+ for(const id of ['basket','audit']){$(id+'Form').reset();invalidateDesk(id);$(id+'Demo').hidden=!state.sample}
+ itemOptions($('auditItem'));auditSource();$('basketRows').replaceChildren();
+ if(items.length)addBasketLine();
+ renderChecks();
+}
+if(globalThis.matchMedia){
+ $('dishSave').onclick=saveDish;
+ $('auditItem').onchange=auditSource;
+ $('priorCheck').onchange=()=>{
+   const prior=checks.get($('priorCheck').value);
+   invalidateDesk('audit');
+   for(const id of ['invoiceRef','credit','creditRef'])$(id).value='';
+   $('auditSupplier').value=prior?.supplier||'';
+   $('dealRef').value=prior?.agreement||'';
+   $('agreed').value=prior?(prior.agreed/100).toFixed(2):'';
+   $('invoiced').value=getRow($('auditItem').value)?.b.ordered||'';
+ };
+ $('addBasket').onclick=()=>addBasketLine();
+ $('basketDemo').onclick=()=>{
+   if(!state.sample)return;
+   const coffee=eligible().find(r=>/coffee/i.test(r.b.item)),milk=eligible().find(r=>/milk/i.test(r.b.item));
+   if(!coffee||!milk){$('deskNote').textContent='Reload the example to restore coffee and milk.';return}
+   $('basketRows').replaceChildren();
+   for(const [id,v] of Object.entries({f0:'5',m0:'30',f1:'8',m1:'100',through:'2027-01-15'}))$(id).value=v;
+   addBasketLine(coffee,{demand:'10',stock:'1',expiry:'2027-01-20',count:'1',size:'1',unit:'kg',price:'32'});
+   addBasketLine(milk,{demand:'24',stock:'6',expiry:'2027-01-13',count:'6',size:'2',unit:'L',price:'30'});
+ };
+ $('auditDemo').onclick=()=>{
+   if(!state.sample)return;
+   const coffee=eligible().find(r=>/coffee/i.test(r.b.item));if(!coffee){$('deskNote').textContent='Reload the example to restore coffee.';return}
+   $('auditItem').value=rowKey(coffee);auditSource();
+   for(const [id,value] of Object.entries({auditSupplier:'Sample Roasters',invoiceRef:'DEMO-12',dealRef:'OFFER-01',agreed:'32',invoiced:'10',credit:'8',creditRef:'CR-7'}))$(id).value=value;
+ };
+ for(const [key,fn] of [['basket',calculateBasket],['audit',auditNow]]){
+   const form=$(key+'Form'),out=$(key+'Result');
+   form.oninput=e=>{if(e.target!==$(key+'OK'))invalidateDesk(key);else out.hidden=true};
+   form.onsubmit=e=>{
+     e.preventDefault();if($('results').hidden)return;
+     out.hidden=false;
+     try{fn()}catch(err){out.textContent=err.message}
+     enter(out,0,5);
+   };
+ }
+ $('saveChecks').onclick=()=>deskDownload('supplier-checks.json',JSON.stringify({reportMark,amounts:'AUD cents',checks:[...checks.values()]},null,2));
+ $('clearChecks').onclick=()=>{if(confirm('Clear all recorded supplier checks from this tab?')){checks.clear();renderChecks();previousChoices();invalidateDesk('audit')}};
+}
+
+// Routes refer only to screens. Invoice data stays in the live tab.
+const routes={
+ shift:'Daily tracker',home:'Home',shelf:'Café tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Invoice lab',
+ reviewPane:'Review',insights:'Insights',simulate:'Menu margins',actions:'Supplier actions',
+ buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Agreements and credits',scoresBox:'Supplier scorecard',
+ study:'Café challenge',quotes:'Supplier quote',ledger:'Price history'
+};
+const resultScreens=['reviewPane','insights','simulate','actions'];
+const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
+const inputScreens=['compare','manual','optional'];
+let screenName='',distance=1,lead=0,resizePending=false;
+const validRoute=s=>Object.hasOwn(routes,s)?s:'home';
+function glide(){
+ if($('journey').hidden||!moving())return;
+ const p=Math.max(0,Math.min(1,(scrollY-lead)/distance));
+ const t=p*p*(3-2*p);
+ $('home').style.translate=(-t*100)+'% 0';
+ $('toolHome').style.translate=((1-t)*100)+'% 0';
+ $('home').style.setProperty('--drift',(-t*9)+'vw');
+}
+function measureJourney(){
+ const journey=$('journey'),home=$('home'),tools=$('toolHome');
+ if(journey.hidden)return;
+ const height=home.offsetHeight;
+ lead=Math.max(height-innerHeight,0);
+ distance=Math.max(320,Math.round(innerHeight*.75));
+ journey.style.setProperty('--homeHeight',height+'px');
+ journey.style.setProperty('--pin',-lead+'px');
+ journey.style.setProperty('--track',(lead+distance+Math.max(innerHeight,tools.offsetHeight))+'px');
+ glide();
+}
+function endOfSlide(){return moving()?lead+distance:$('home').offsetHeight}
+function focusPage(node){
+ node.tabIndex=-1;
+ node.focus({preventScroll:true});
+}
+function visit(next,restore=false){
+ next=validRoute(next);
+ const leaving=screenName;
+ const front=next==='home'||next==='shelf';
+ const wasFront=leaving==='home'||leaving==='shelf';
+ const backed=history.state?.marginPage===true;
+ if(!restore&&next!==leaving){
+   if(wasFront&&scrollY>lead+distance/2&&leaving!=='shelf'){
+     history.replaceState({...history.state,marginPage:true},'','#shelf');
+   }
+   history.pushState({marginPage:true,previous:true},'','#'+next);
+ }else if(!backed)history.replaceState({marginPage:true,previous:false},'','#'+next);
+ screenName=next;
+ document.title=routes[next]+' · Margin Rescue Lite™';
+ document.body.dataset.screen=next;
+ $('journey').hidden=!front;$('workspace').hidden=front;
+ document.querySelector('.foot').hidden=front;
+ if(front){
+   measureJourney();
+   const dest=next==='shelf'?endOfSlide():0;
+   scrollTo({top:dest,behavior:wasFront&&moving()&&!restore?'smooth':'instant'});
+   if(leaving)focusPage($(next==='shelf'?'toolHome':'home'));
+   return;
+ }
+ const data=!$('results').hidden;
+ const result=resultScreens.includes(next),buy=buyingScreens.includes(next),input=inputScreens.includes(next);
+ const missing=(result||buy)&&!data;
+ $('pageTitle').textContent=routes[next];
+ for(const a of document.querySelectorAll('#pageBar nav a,.deskTabs a')){
+   const current=a.hash.slice(1)===next||a.hash==='#insights'&&result||a.hash==='#compare'&&input||a.hash==='#buyDesk'&&buy;
+   if(current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+ }
+ for(const id of ['study','quotes','ledger','shift']){
+   $(id).hidden=next!==id;
+   $(id).classList.toggle('revealed',next===id);
+ }
+ $('emptyPage').hidden=!missing;
+ if(missing){
+   $('emptyTitle').textContent=routes[next];
+   $('emptyNote').textContent='Start with two invoices to use this tool. You can also explore it with synthetic café data.';
+ }
+ $('compare').hidden=!input;
+ if(input){
+   const hand=next==='manual',lab=next==='optional';
+   $('manual').hidden=!hand;$('uploadsPane').hidden=hand;
+   $('optional').open=lab;
+   $('optional').hidden=!lab;
+   $('optional').parentElement.classList.toggle('labFirst',lab);
+   $('h-compare').textContent=hand?'Compare one product':lab?'Review invoice text':'Compare two invoices';
+   for(const k of ['manual','upload'])$(k+'Mode').className='btn '+((k==='manual'?hand:!hand&&!lab)?'primary':'ghost');
+   document.querySelector('.choices a').className='btn '+(lab?'primary':'ghost');
+   if(leaving!==next)$('errors').hidden=true;
+ }
+ $('results').classList.toggle('offPage',!result&&!buy);
+ $('results').classList.toggle('purchasing',buy);
+ $('buyDesk').classList.toggle('offPage',!buy);
+ if(buy&&data){
+   for(const id of buyingScreens.slice(1)){
+     const box=$(id);
+     box.classList.toggle('offPage',next!=='buyDesk'&&id!==next);
+     box.open=next===id&&!box.hidden;
+   }
+   $('deskNote').textContent=eligible().length?(state.sample?'Synthetic example · ':'')+eligible().length+' confirmed products available.':'Confirm a product in Review to use purchasing tools.';
+   if(!eligible().length)$('deskNote').append(' ',el('a',{href:'#reviewPane',text:'Review matches'}));
+ }
+ if(result&&data)showPane(next);
+ if(data&&next==='actions'){drawPrices();setupOffer(rankedRises(state.result.rows,state.decisions,state.usage));}
+ const panel=missing?$('emptyPage'):input?$('compare'):buy?$('buyDesk'):result?$('results'):$(next);
+ scrollTo({top:0,behavior:'instant'});
+ focusPage($('pageTitle'));
+ if(moving()&&leaving!==next)panel.animate([{opacity:.25,transform:'translateX('+(restore?-24:24)+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:330,easing});
+}
+if(globalThis.matchMedia){
+ history.scrollRestoration='manual';
+ const back=()=>{if(history.state?.previous)history.back();else visit('shelf')};
+ $('returnPage').onclick=back;$('closeCompare').onclick=()=>visit('shelf');
+ document.addEventListener('click',event=>{
+   const a=event.target.closest('a[href^="#"]');
+   if(!a||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||a.hasAttribute('download'))return;
+   const target=a.getAttribute('href').slice(1)||'home';
+   if(Object.hasOwn(routes,target)){event.preventDefault();visit(target)}
+ });
+ for(const b of document.querySelectorAll('[data-start]')){
+   b.removeAttribute('aria-expanded');
+   b.onclick=()=>visit(({csv:'compare',hand:'manual',lab:'optional'})[b.dataset.start]);
+ }
+ for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>visit(b.dataset.tool);
+ $('quickDemo').onclick=()=>$('btn-sample').click();
+ $('emptyDemo').onclick=()=>{
+   const dest=screenName;
+   run(SAMPLE_OLD,SAMPLE_NEW,true,false);
+   visit(dest);
+ };
+ const loadRoute=()=>visit(location.hash.slice(1),true);
+ addEventListener('popstate',loadRoute);
+ addEventListener('hashchange',()=>{if(validRoute(location.hash.slice(1))!==screenName)loadRoute()});
+ let frame=0;
+ addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;glide()})},{passive:true});
+ function resizeJourney(){
+   if(resizePending||$('journey').hidden)return;
+   resizePending=true;
+   requestAnimationFrame(()=>{
+     resizePending=false;
+     if($('journey').hidden)return;
+     const point=scrollY,wasTools=point>=lead+distance-2;
+     measureJourney();
+     if(wasTools&&moving()&&point<endOfSlide())scrollTo({top:endOfSlide(),behavior:'instant'});
+   });
+ }
+ new ResizeObserver(resizeJourney).observe($('toolHome'));
+ new ResizeObserver(resizeJourney).observe($('home'));
+ addEventListener('resize',resizeJourney);
+ reduce.addEventListener('change',resizeJourney);
+ $('motion').addEventListener('click',resizeJourney);
+ $('journey').addEventListener('focusin',e=>{
+   if(!moving()||!e.target.matches(':focus-visible')||e.target.tabIndex<0)return;
+   if($('toolHome').contains(e.target)&&scrollY<endOfSlide()-1)scrollTo({top:endOfSlide(),behavior:'instant'});
+   if($('home').contains(e.target)&&scrollY>lead)scrollTo({top:0,behavior:'instant'});
+ });
+ loadRoute();
+}
+
+for(const button of document.querySelectorAll('.legalLink'))button.onclick=()=>$('rights').showModal();
+
+;(()=>{
+if(!globalThis.matchMedia)return;
+const el=id=>document.getElementById(id), root=el('shift');
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const price=c=>'$'+(c/100).toFixed(2);
+const check=(b,msg)=>{if(!b)throw Error(msg)};
+function num(v,money=false,zero=false){
+ check((money?/^\d{1,7}(\.\d{1,2})?$/:/^\d{1,7}$/).test(v)&&(zero||+v>0),money?'Enter a valid AUD amount, up to two decimal places.':'Use whole quantities up to seven digits. Use grams or mL for smaller amounts.');
+ return money?Math.round(Number(v)*100):Number(v)
+}
+const kinds=['Café','Bakery','Grocery brand'];
+const samples=[['Coffee beans','g',10000,30000,2000,'Espresso',18,400],['Flour','g',20000,4000,3000,'Bread roll',80,120],['Granola','g',12000,9600,1500,'Retail pouch',300,850]];
+let kind=0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
+function example(){
+ const [name,unit,q,c,min,title,use,p]=samples[kind];
+ stock=[{name,unit,q,c,min}];items=[{name:title,p,parts:[[0,use]]}];demo=true;
+ events=[{text:'Opening · '+name+' '+q+' '+unit+' · '+price(c)}];tab=2;draw()
+}
+function log(text,sale=0,cost=0,waste=0){
+ events.push({text:new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'})+' · '+text,sale,cost,waste})
+}
+const value=(s,q)=>Number((BigInt(s.c)*BigInt(q)+BigInt(Math.floor(s.q/2)))/BigInt(s.q));
+function remove(parts,n,p,name){
+ const lines=parts.map(([i,u])=>{
+ const s=stock[i],q=n*u;
+ check(q<=s.q,'Insufficient '+s.name+'. Available '+s.q+' '+s.unit+'. No changes made.');
+ return {s,q,c:value(s,q)}
+ });
+ const cost=lines.reduce((a,b)=>a+b.c,0),sale=p*n;
+ check(Number.isSafeInteger(sale+events.reduce((a,e)=>a+(e.sale||0),0)),'Sales total exceeds the supported range.');
+ for(const {s,q,c} of lines){s.q-=q;s.c-=c}
+ log((p?'Sold '+n+' × '+name+' · '+price(sale):'Waste · '+name)+' · '+lines.map(({s,q})=>q+' '+s.unit+' '+s.name).join(', ')+' · cost '+price(cost),sale,p?cost:0,p?0:cost)
+}
+const field=(label,key,mode='numeric')=>'<label>'+label+'<input name="'+key+'" required maxlength="65" inputmode="'+mode+'"></label>';
+const pick=(label,arr)=>'<label>'+label+'<select name="index">'+arr.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+'</option>').join('')+'</select></label>';
+const btn=t=>'<button class="btn primary">'+t+'</button>';
+const form=(id,body,t)=>'<form class="dailyRow" data-op="'+id+'">'+body+btn(t)+'</form>';
+const list=()=>stock.map(s=>({name:s.name+' ('+s.unit+')'}));
+function draw(note=''){
+ const sum=k=>events.reduce((a,b)=>a+(b[k]||0),0),rev=sum('sale'),cost=sum('cost'),loss=sum('waste');
+ const tabs=['Stock',kind===2?'Products':'Recipes','Sales','Waste','Log'];
+ const pills=(a,attr,selected)=>'<div class="dailyRow">'+a.map((v,i)=>'<button class="pill" data-'+attr+'="'+i+'" aria-pressed="'+(i===selected)+'">'+v+'</button>').join('')+'</div>';
+ const stats=[['Sales',price(rev)],['Ingredient / stock cost',price(cost)],['Waste',price(loss)],['After stock & waste',price(rev-cost-loss)]];
+ root.innerHTML='<small>V2.2 · '+(demo?'SYNTHETIC EXAMPLE':'CURRENT SESSION')+'</small><h2>Today’s shift</h2>'+pills(kinds,'kind',kind)+
+ '<p>One shared stock list across business views. AUD excluding GST. Download before refreshing — this session stays in this tab only.</p>'+
+ '<div class="metric">'+stats.map(([l,v])=>'<div>'+l+'<strong>'+v+'</strong></div>').join('')+'</div>'+
+ '<p>Estimated gross margin before waste: '+(rev?((rev-cost)*100/rev).toFixed(1)+'%':'—')+'. Based on listed inputs only. Excludes labour and overheads.</p>'+
+ (!stock.length?'<button id="tryShift" class="btn primary">Try a '+['café','bakery','grocery'][kind]+' example →</button>':'')+
+ stock.map(s=>'<div class="stockLine"><b>'+esc(s.name)+'</b><span>'+s.q+' '+s.unit+' · '+price(s.c)+(s.q<=s.min?' · <b>Reorder now</b>':'')+'</span></div>').join('')+
+ pills(tabs,'tab',tab)+'<div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div><h3>'+tabs[tab]+'</h3>'+
+ (tab===0?form('add',field('New stock item','title','text')+'<label>Unit<select name="unit"><option>g</option><option>mL</option><option>each</option></select></label>'+field('Starting quantity','qty')+field('Total cost ($)','cost','decimal')+field('Reorder at','min'),'Add stock')+
+ (stock.length?form('refill',pick('Delivery',list())+field('Quantity added','qty')+field('Total paid ($)','cost','decimal'),'Receive'):''):
+ tab===4?events.slice().reverse().map(e=>'<p>'+esc(e.text)+'</p>').join('')||'No activity yet.':
+ !stock.length?'Add opening stock first.':
+ tab===1?'<p>Enter consumption per sale in the units shown. Leave unused inputs blank. For batches, divide input by actual yield. For packaged goods include packaging.</p>'+
+ form('recipe',field(kind===2?'Product & channel':'Item name','title','text')+field('Sale price ($)','price','decimal')+stock.map((s,i)=>field(esc(s.name)+' ('+s.unit+')','u'+i).replace(' required','')).join(''),'Save')+
+ items.map(a=>'<p><b>'+esc(a.name)+'</b> · '+price(a.p)+' · '+a.parts.map(([i,u])=>u+' '+stock[i].unit+' '+esc(stock[i].name)).join(', ')+'</p>').join(''):
+ tab===2?items.length?form('sell',pick('Product',items)+field('Units sold','qty'),'Record sale'):'Save a product in '+tabs[1]+' first.':
+ form('waste',pick('Stock',list())+field('Quantity lost','qty')+field('Reason','title','text'),'Record waste'))+
+ '<div class="dailyRow">'+(historyDay.length?'<button class="btn ghost" id="undoDay">Undo last entry</button>':'')+(stock.length?'<button class="btn ghost" id="saveDay">Download shift</button><button class="btn ghost" id="resetDay">Clear shift</button>':'')+'</div><p>Sales deduct standard recipe quantities. Record extra losses separately. Costs use the weighted average of remaining stock, rounded to cents per entry.</p>'
+}
+root.onclick=e=>{
+ const b=e.target.closest('button');if(!b||b.form)return;
+ if(b.dataset.kind!==undefined)kind=+b.dataset.kind;
+ if(b.dataset.tab!==undefined)tab=+b.dataset.tab;
+ if(b.id==='tryShift')return example();
+ if(b.id==='resetDay'){if(!confirm('Clear this shift including all entries?'))return;stock=[];items=[];events=[];historyDay=[];demo=false;tab=0}
+ if(b.id==='undoDay')[stock,items,events]=historyDay.pop();
+ if(b.id==='saveDay'){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'Margin Rescue Lite™',time:new Date(),demo,basis:'AUD ex GST, cents',stock,items,events},null,2)],{type:'application/json'}));a.download='margin-shift.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return}
+ draw();if(b.dataset.tab)root.querySelector('[data-tab="'+tab+'"]').focus({preventScroll:true})
+};
+root.onsubmit=e=>{
+ e.preventDefault();const f=e.target,x=Object.fromEntries(new FormData(f)),op=f.dataset.op;
+ try{
+ const prev=structuredClone([stock,items,events]),name=x.title?.trim(),s=stock[x.index];
+ if('title'in x)check(name,'Enter a name or reason.');
+ if(op==='add'||op==='recipe')check(!(op==='add'?stock:items).some(t=>t.name.toLowerCase()===name.toLowerCase()),'Name already exists. Use Receive for deliveries.');
+ if(op==='add'){
+ const q=num(x.qty),c=num(x.cost,true),unit=x.unit;stock.push({name,unit,q,c,min:num(x.min,false,true)});log('Opening · '+name+' '+q+' '+unit+' · '+price(c))
+ }else if(op==='refill'){
+ const q=num(x.qty),c=num(x.cost,true);s.q+=q;s.c+=c;log('Delivery · '+s.name+' '+q+' '+s.unit+' · '+price(c))
+ }else if(op==='recipe'){
+ const parts=stock.flatMap((s,i)=>x['u'+i]?[[i,num(x['u'+i])]]:[]);check(parts.length,'Enter at least one input per sale.');
+ items.push({name,p:num(x.price,true),parts});log('Saved '+name)
+ }else if(op==='sell'){const a=items[x.index];remove(a.parts,num(x.qty),a.p,a.name)}
+ else remove([[+x.index,1]],num(x.qty),0,name);
+ historyDay.push(prev);if(historyDay.length>30)historyDay.shift();draw(events.at(-1).text)
+ }catch(err){el('alertDay').textContent=err.message}
+};
+draw();
+const intents=[
+ ['Start a shift','start today daily track inventory stock delivery receive reorder low purchase supplies opening add quantity ingredient replenish restock','shift','Choose a business in Today. Add each stock item in grams, mL or pieces with its total cost and reorder point. Receive adds deliveries.'],
+ ['Record sales','sell sold sales selling revenue transaction till pos register checkout','shift','Save a recipe or product first. In Sales, choose it and enter the number sold. This deducts its inputs immediately. There is no automatic till connection.'],
+ ['Log waste','waste wastage spill spilled spoilage expire expired damaged loss losses shrinkage discard throw away','shift','In Waste, choose stock, enter the lost amount in its displayed unit and give a reason. Avoid counting ingredients already deducted by sales.'],
+ ['Compare invoices','invoice compare supplier prices higher increase upload csv files bills gst','compare','Upload an older and a newer CSV. Check pack sizes and GST, then confirm matches. Only confirmed comparisons count toward totals.'],
+ ['Costs & margin','cost margin profit recipe ingredients servings calculate profitability gross formula','shift','In Recipes, list inputs per sale and the selling price excluding GST. Gross margin is sales less input costs, divided by sales. Waste is deducted separately.'],
+ ['Privacy','private safe security store saved persist storage privacy login account refresh data download export history','shift','The shift lives in one tab. Download it before refreshing. Chat runs locally and does not read invoices. Keep downloaded reports private.'],
+ ['Café','coffee cafe café latte espresso cappuccino barista beans milk drink','shift','For a café, add beans in grams and milk in mL. Save a drink recipe using your measured portions. Record sales and log spills separately.'],
+ ['Bakery','bakery bake bread pastry flour dough batch rolls yield croissant','shift','In Bakery, divide each batch input by the actual number made. Record whole units per sale. Unsold finished goods are not tracked automatically.'],
+ ['Grocery','grocery brand retail wholesale package packaging pouch supermarket packaged shop retailer','shift','In Grocery brand, add stock and packaging. Create a product per channel with its own price, then record units sold.'],
+ ['Scan invoice','photo image scan camera ocr picture lab extraction','optional','Open Invoice lab, review the recognised text against the original and correct any uncertain values.'],
+ ['Manual entry','manual manually hand type single one product','manual','Enter the previous and current pack details for one product. Check that the units and GST basis match.'],
+ ['Supplier message','negotiate negotiation email supplier message contact action report','actions','Compare invoices and confirm the matches first. Open Actions to review and edit a supplier message before sharing it.']
+];
+const words=t=>t.toLowerCase().match(/[a-zé]+/g)?.map(w=>w.replace(/s$/,''))||[];
+// Multinomial naive Bayes, uniform priors and add-one smoothing.
+const docs=intents.map(([label,text])=>words(label+' '+text)),vocab=new Set(docs.flat());
+let last=-1,model=null;
+function classify(t){
+ const tokens=words(t).filter(w=>vocab.has(w));
+ if(!tokens.length)return /more|that|again|next|how so|it\b/i.test(t)?last:-1;
+ const scores=docs.map(d=>tokens.reduce((a,w)=>a+Math.log((1+d.filter(z=>z===w).length)/(d.length+vocab.size)),0));
+ return scores.indexOf(Math.max(...scores))
+}
+const chat=el('coach'),reply=el('coachReply'),ask=el('question'),go=el('goTopic'),topics=el('topics');
+const status=chat.querySelector('small');
+status.textContent='LOCAL CHAT · TOPIC MATCHING';
+function say(t){const p=document.createElement('p');p.textContent=t;reply.append(p);reply.scrollTop=reply.scrollHeight}
+el('askGuide').onclick=e=>{e.preventDefault();chat.showModal();ask.querySelector('input').focus()};
+go.onclick=()=>{chat.close();if(go.dataset.example&&!stock.length){kind=Number(go.dataset.example);example();return}if(last>=0&&intents[last][2]==='shift'){if(last>=6&&last<=8)kind=last-6;tab=({1:2,2:3,4:1})[last]||0;draw()}};
+async function respond(t){
+ if(ask.dataset.busy)return;
+ ask.dataset.busy='yes';go.hidden=true;say('You · '+t);
+ const prev=last;
+ const live=/\b(my|current|today|today's|left|remaining|summary|reorder|running low|so far)\b/i.test(t)&&/stock|inventory|summary|sales|profit|margin|reorder|running low|left|waste/i.test(t);
+ const sample=/\b(demo|sample|example)\b/i.test(t)&&!stock.length&&!/invoice/i.test(t);
+ const idx=live?0:classify(t);
+ if(live||sample){
+   const target=/bakery|bread|bake/i.test(t)?1:/grocery|retail/i.test(t)?2:/caf|coffee/i.test(t)?0:prev>=6&&prev<=8?prev-6:kind;
+   const total=k=>events.reduce((n,a)=>n+(a[k]||0),0);
+   const summary=stock.length?(demo?'Example':'Current shift')+' · Sales '+price(total('sale'))+', waste '+price(total('waste'))+', after listed costs and waste '+price(total('sale')-total('cost')-total('waste'))+'. '+stock.map(s=>s.name+' '+s.q+' '+s.unit+(s.q<=s.min?' (reorder)':'')).join(' · '):'No stock entered yet. Open Today to add it or ask for a café, bakery or grocery example.';
+   say('Rescue · '+(live?summary:'I can start a synthetic '+kinds[target]+' shift. Choose the button below to load it.'));
+   status.textContent='LOCAL SHIFT ASSISTANT';last=live?0:target+6;go.href='#shift';go.hidden=false;
+   go.textContent=live?'Open Daily tracker →':'Start '+kinds[target]+' example →';go.dataset.example=live?'':String(target);
+   delete ask.dataset.busy;return
+ }
+ go.dataset.example='';
+ let answer=idx<0?'I can help with stock, recipes, sales, waste and invoices. Which one would you like to work on?':intents[idx][3];
+ status.textContent='CHECKING LOCAL AI…';
+ try{
+ const lm=globalThis.LanguageModel;
+ if(!lm||await lm.availability()!=='available')throw Error();
+ model??=await lm.create({initialPrompts:[{role:'system',content:'You are Rescue, a friendly food business app assistant. Answer in plain English in at most 45 words. Use only these app facts: '+intents.map(i=>i[3]).join(' ')+' Never invent numbers or perform calculations. Never claim actions were taken. Decline unrelated questions. No markdown.'}]});
+ const result=await model.prompt('Previous topic: '+(intents[prev]?.[0]||'none')+'. Question: '+t,{signal:AbortSignal.timeout(15000)});
+ if(!result.trim())throw Error();answer=result;status.textContent='ON-DEVICE GENERATIVE AI'
+ }catch{model=null;status.textContent='LOCAL TOPIC MATCHING · PREWRITTEN REPLIES'}
+ finally{delete ask.dataset.busy}
+ say('Rescue · '+answer);last=idx;
+ if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
+}
+for(const label of ['Start a shift','My shift summary','Bakery example','Compare invoices']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
+ask.onsubmit=e=>{e.preventDefault();const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};
+})();

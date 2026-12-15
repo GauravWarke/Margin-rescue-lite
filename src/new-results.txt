@@ -1,0 +1,48 @@
+all core tests passed; 13 matched, 2 only old, 1 only new
+auto        1.00 Butter unsalted                 +10.0% per kg
+auto        1.00 Plain flour                       0.0% per kg
+auto        1.00 Caster sugar                      0.0% per kg
+auto        1.00 Free range eggs                  +3.6% per each
+auto        1.00 Full cream milk                  +6.1% per L
+auto        1.00 Thickened cream              UNRELIABLE: New invoice: Unit "carton" is a container, not a measure. Add the contents (for example 1 L x 12) to compare it.
+auto        1.00 Pouring cream                     0.0% per L
+auto        1.00 Coffee beans espresso blend     +11.1% per kg
+auto        1.00 Almond meal                     +15.9% per kg
+auto        1.00 Vanilla extract                  +8.3% per L
+auto        1.00 Paper cups 8oz                   +7.4% per each
+needs_check 1.00 Dark chocolate chips              0.0% per kg
+needs_check 0.42 Olive oil extra virgin          -18.4% per L
+Regression suite passed
+16 quote assertions passed
+19 release assertions passed
+3 adversarial product strings excluded pending confirmation
+Sample rendering logic passed with simulated DOM
+60 matching labels and 250 invoice scenarios matched stored results
+7 service checks passed
+5 extraction rejection tests passed
+test_bad_responses (__main__.TestProvider.test_bad_responses) ... ok
+test_limits (__main__.TestProvider.test_limits) ... ok
+test_missing_values (__main__.TestProvider.test_missing_values) ... ok
+test_price (__main__.TestProvider.test_price) ... ok
+test_size (__main__.TestProvider.test_size) ... ok
+test_success (__main__.TestProvider.test_success) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+OK
+9 waste checks passed
+Worker contract passed using in-memory SQLite and simulated provider responses
+On-device OCR dependencies served intact
+Order tests passed including fee reversal, minimums, exact pack multiples, units and invalid inputs
+Roadmap checks passed for mapping, basket allocations, expiry, agreements, credits and dish targets
+Follow-up checks passed, including product, GST, pack, invoice, agreement and sample separation
+Hi,
+
+I noticed the price of Espresso blend coffee beans went from $34.00 to $37.78 per kg (+11.1%).
+
+The current pack (1 × 900 g) costs $34.00. Could you offer $30.60 per pack to match the previous unit rate, or let me know your best price?
+
+Please confirm the pack size and any conditions. Thanks. 
+V2 checks passed
+Offer and photo parser tests passed

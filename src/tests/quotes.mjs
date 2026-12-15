@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {checkQuote} from '../core.js';
+const row={reliable:true,unitB:34/.9,dimension:'mass',displayUnit:'kg'};
+const run=(options={},r=row)=>checkQuote(r,{price:'32',size:'500',count:'2',unit:'g',usage:'10',verified:true,...options});
+assert.equal(run().weekly.toFixed(2),'-57.78');
+assert.equal(run().annual.toFixed(2),'-3004.44');
+assert.equal(run().threshold.toFixed(2),'37.78');
+assert.ok(run({price:'40'}).weekly>0);
+assert.equal(run({size:'1',unit:'kg',count:'1'}).rate,32);
+for(const value of [{price:'32x'},{price:'0'},{size:''},{count:'1.5'},{usage:'-1'},{usage:'1e3'},{verified:false},{unit:'L'},{unit:'carton'}])assert.ok(run(value).error);
+assert.equal(run({unit:'dozen',size:'1',price:'24'},{...row,dimension:'count'}).rate,1);
+assert.equal(run({unit:'mL'},{...row,dimension:'volume'}).rate,32);
+console.log("16 quote assertions passed");

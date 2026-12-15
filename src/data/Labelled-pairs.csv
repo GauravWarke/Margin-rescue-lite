@@ -1,0 +1,61 @@
+Previous,Current,Expected,Actual,Outcome
+Paper cups,Paper cups,auto,auto,Pass
+Paper cups,cups Paper,auto,auto,Pass
+Paper cups 8oz,Paper cups 12oz,review,review,Pass
+Paper cups premium,Paper cups standard,review,review,Pass
+Paper cups,Paper cups organic,review,review,Pass
+Paper cups,Zebra napkins,unmatched,unmatched,Pass
+Coffee beans,Coffee beans,auto,auto,Pass
+Coffee beans,beans Coffee,auto,auto,Pass
+Coffee beans 8oz,Coffee beans 12oz,review,review,Pass
+Coffee beans premium,Coffee beans standard,review,review,Pass
+Coffee beans,Coffee beans organic,review,review,Pass
+Coffee beans,Zebra napkins,unmatched,unmatched,Pass
+Oat milk,Oat milk,auto,auto,Pass
+Oat milk,milk Oat,auto,auto,Pass
+Oat milk 8oz,Oat milk 12oz,review,review,Pass
+Oat milk premium,Oat milk standard,review,review,Pass
+Oat milk,Oat milk organic,review,review,Pass
+Oat milk,Zebra napkins,unmatched,unmatched,Pass
+Olive oil,Olive oil,auto,auto,Pass
+Olive oil,oil Olive,auto,auto,Pass
+Olive oil 8oz,Olive oil 12oz,review,review,Pass
+Olive oil premium,Olive oil standard,review,review,Pass
+Olive oil,Olive oil organic,review,review,Pass
+Olive oil,Zebra napkins,unmatched,unmatched,Pass
+Bread flour,Bread flour,auto,auto,Pass
+Bread flour,flour Bread,auto,auto,Pass
+Bread flour 8oz,Bread flour 12oz,review,review,Pass
+Bread flour premium,Bread flour standard,review,review,Pass
+Bread flour,Bread flour organic,review,review,Pass
+Bread flour,Zebra napkins,unmatched,unmatched,Pass
+Dark chocolate,Dark chocolate,auto,auto,Pass
+Dark chocolate,chocolate Dark,auto,auto,Pass
+Dark chocolate 8oz,Dark chocolate 12oz,review,review,Pass
+Dark chocolate premium,Dark chocolate standard,review,review,Pass
+Dark chocolate,Dark chocolate organic,review,review,Pass
+Dark chocolate,Zebra napkins,unmatched,unmatched,Pass
+Green tea,Green tea,auto,auto,Pass
+Green tea,tea Green,auto,auto,Pass
+Green tea 8oz,Green tea 12oz,review,review,Pass
+Green tea premium,Green tea standard,review,review,Pass
+Green tea,Green tea organic,review,review,Pass
+Green tea,Zebra napkins,unmatched,unmatched,Pass
+Brown sugar,Brown sugar,auto,auto,Pass
+Brown sugar,sugar Brown,auto,auto,Pass
+Brown sugar 8oz,Brown sugar 12oz,review,review,Pass
+Brown sugar premium,Brown sugar standard,review,review,Pass
+Brown sugar,Brown sugar organic,review,review,Pass
+Brown sugar,Zebra napkins,unmatched,unmatched,Pass
+Ground almonds,Ground almonds,auto,auto,Pass
+Ground almonds,almonds Ground,auto,auto,Pass
+Ground almonds 8oz,Ground almonds 12oz,review,review,Pass
+Ground almonds premium,Ground almonds standard,review,review,Pass
+Ground almonds,Ground almonds organic,review,review,Pass
+Ground almonds,Zebra napkins,unmatched,unmatched,Pass
+Cream cheese,Cream cheese,auto,auto,Pass
+Cream cheese,cheese Cream,auto,auto,Pass
+Cream cheese 8oz,Cream cheese 12oz,review,review,Pass
+Cream cheese premium,Cream cheese standard,review,review,Pass
+Cream cheese,Cream cheese organic,review,review,Pass
+Cream cheese,Zebra napkins,unmatched,unmatched,Pass

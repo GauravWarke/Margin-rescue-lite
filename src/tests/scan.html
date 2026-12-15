@@ -1,0 +1,22 @@
+<!doctype html><pre id="status">Starting</pre><iframe src="index.html#manual" width="375" height="740"></iframe><script>
+const f=document.querySelector('iframe'),log=t=>document.getElementById('status').textContent+=' | '+t;
+f.onload=async()=>{
+ const d=f.contentDocument,q=s=>d.querySelector(s),file=q('#a_scan input');
+ q('#a_scan').open=true;
+ async function send(blob){
+ const dt=new DataTransfer();dt.items.add(new File([blob],'pack.png',{type:'image/png'}));file.files=dt.files;file.dispatchEvent(new Event('change'));
+ }
+ await send(new Blob(['broken']));await new Promise(r=>setTimeout(r,350));log(q('#a_scan p[role]').textContent);
+ const c=document.createElement('canvas');c.width=1150;c.height=320;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,1150,320);ctx.font='52px Arial';ctx.fillStyle='black';ctx.fillText('Coffee beans 1 x 900 g $34.00',40,130);ctx.fillText('Butter $55.00',40,225);
+ await send(await new Promise(r=>c.toBlob(r)));
+ const timer=setInterval(()=>{
+ const msg=q('#a_scan p[role]').textContent;
+ if(!msg||msg.includes('Reading'))return;
+ clearInterval(timer);log(msg);log(q('.readLines').textContent);
+ if(q('.readLines button')){
+ q('.readLines button').click();q('#runManual').click();
+ log(q('#a_price').value==='34.00'&&q('#errors').textContent.includes('Verify each')&&d.querySelectorAll('.readLines button').length===1?'PASS':'FAIL');
+ }
+ },250)
+}
+</script>

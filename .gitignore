@@ -1,0 +1,11 @@
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+*.pyc
+node_modules/
+dist/
+worker/
+.openai/
+src/Margin-Rescue-Review.html

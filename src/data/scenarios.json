@@ -1,0 +1,2752 @@
+[
+  {
+    "kind": "increase",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,1,kg,1,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,1000,g,1,1",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,250,g,4,1",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,800,g,1,1",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1 organic,1,kg,1,1",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 1,1,kg,1,1\nBlend 1,1,kg,1,1",
+    "current": "Blend 1,1,kg,1,1",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,1,kg,1,1",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,1,kg,1,1oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,1,L,1,1",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 1,1,kg,1,1",
+    "current": "Blend 1,1,kg,,1",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,1,kg,1,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,1000,g,1,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,250,g,4,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,800,g,1,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2 organic,1,kg,1,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 2,1,kg,1,2\nBlend 2,1,kg,1,2",
+    "current": "Blend 2,1,kg,1,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,1,kg,1,2",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,1,kg,1,2oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,1,L,1,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 2,1,kg,1,2",
+    "current": "Blend 2,1,kg,,2",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,1,kg,1,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,1000,g,1,3",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,250,g,4,3",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,800,g,1,3",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3 organic,1,kg,1,3",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 3,1,kg,1,3\nBlend 3,1,kg,1,3",
+    "current": "Blend 3,1,kg,1,3",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,1,kg,1,3",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,1,kg,1,3oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,1,L,1,3",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 3,1,kg,1,3",
+    "current": "Blend 3,1,kg,,3",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,1,kg,1,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,1000,g,1,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,250,g,4,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,800,g,1,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4 organic,1,kg,1,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 4,1,kg,1,4\nBlend 4,1,kg,1,4",
+    "current": "Blend 4,1,kg,1,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,1,kg,1,4",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,1,kg,1,4oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,1,L,1,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 4,1,kg,1,4",
+    "current": "Blend 4,1,kg,,4",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,1,kg,1,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,1000,g,1,5",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,250,g,4,5",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,800,g,1,5",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5 organic,1,kg,1,5",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 5,1,kg,1,5\nBlend 5,1,kg,1,5",
+    "current": "Blend 5,1,kg,1,5",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,1,kg,1,5",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,1,kg,1,5oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,1,L,1,5",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 5,1,kg,1,5",
+    "current": "Blend 5,1,kg,,5",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,1,kg,1,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,1000,g,1,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,250,g,4,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,800,g,1,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6 organic,1,kg,1,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 6,1,kg,1,6\nBlend 6,1,kg,1,6",
+    "current": "Blend 6,1,kg,1,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,1,kg,1,6",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,1,kg,1,6oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,1,L,1,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 6,1,kg,1,6",
+    "current": "Blend 6,1,kg,,6",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,1,kg,1,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,1000,g,1,7",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,250,g,4,7",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,800,g,1,7",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7 organic,1,kg,1,7",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 7,1,kg,1,7\nBlend 7,1,kg,1,7",
+    "current": "Blend 7,1,kg,1,7",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,1,kg,1,7",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,1,kg,1,7oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,1,L,1,7",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 7,1,kg,1,7",
+    "current": "Blend 7,1,kg,,7",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,1,kg,1,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,1000,g,1,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,250,g,4,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,800,g,1,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8 organic,1,kg,1,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 8,1,kg,1,8\nBlend 8,1,kg,1,8",
+    "current": "Blend 8,1,kg,1,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,1,kg,1,8",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,1,kg,1,8oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,1,L,1,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 8,1,kg,1,8",
+    "current": "Blend 8,1,kg,,8",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,1,kg,1,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,1000,g,1,9",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,250,g,4,9",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,800,g,1,9",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9 organic,1,kg,1,9",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 9,1,kg,1,9\nBlend 9,1,kg,1,9",
+    "current": "Blend 9,1,kg,1,9",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,1,kg,1,9",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,1,kg,1,9oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,1,L,1,9",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 9,1,kg,1,9",
+    "current": "Blend 9,1,kg,,9",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,1,kg,1,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,1000,g,1,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,250,g,4,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,800,g,1,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10 organic,1,kg,1,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 10,1,kg,1,10\nBlend 10,1,kg,1,10",
+    "current": "Blend 10,1,kg,1,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,1,kg,1,10",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,1,kg,1,10oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,1,L,1,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 10,1,kg,1,10",
+    "current": "Blend 10,1,kg,,10",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,1,kg,1,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,1000,g,1,11",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,250,g,4,11",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,800,g,1,11",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11 organic,1,kg,1,11",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 11,1,kg,1,11\nBlend 11,1,kg,1,11",
+    "current": "Blend 11,1,kg,1,11",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,1,kg,1,11",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,1,kg,1,11oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,1,L,1,11",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 11,1,kg,1,11",
+    "current": "Blend 11,1,kg,,11",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,1,kg,1,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,1000,g,1,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,250,g,4,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,800,g,1,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12 organic,1,kg,1,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 12,1,kg,1,12\nBlend 12,1,kg,1,12",
+    "current": "Blend 12,1,kg,1,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,1,kg,1,12",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,1,kg,1,12oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,1,L,1,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 12,1,kg,1,12",
+    "current": "Blend 12,1,kg,,12",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,1,kg,1,26",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,1000,g,1,13",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,250,g,4,13",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,800,g,1,13",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13 organic,1,kg,1,13",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 13,1,kg,1,13\nBlend 13,1,kg,1,13",
+    "current": "Blend 13,1,kg,1,13",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,1,kg,1,13",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,1,kg,1,13oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,1,L,1,13",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 13,1,kg,1,13",
+    "current": "Blend 13,1,kg,,13",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,1,kg,1,28",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,1000,g,1,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,250,g,4,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,800,g,1,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14 organic,1,kg,1,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 14,1,kg,1,14\nBlend 14,1,kg,1,14",
+    "current": "Blend 14,1,kg,1,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,1,kg,1,14",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,1,kg,1,14oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,1,L,1,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 14,1,kg,1,14",
+    "current": "Blend 14,1,kg,,14",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,1,kg,1,30",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,1000,g,1,15",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,250,g,4,15",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,800,g,1,15",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15 organic,1,kg,1,15",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 15,1,kg,1,15\nBlend 15,1,kg,1,15",
+    "current": "Blend 15,1,kg,1,15",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,1,kg,1,15",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,1,kg,1,15oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,1,L,1,15",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 15,1,kg,1,15",
+    "current": "Blend 15,1,kg,,15",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,1,kg,1,32",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,1000,g,1,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,250,g,4,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,800,g,1,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16 organic,1,kg,1,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 16,1,kg,1,16\nBlend 16,1,kg,1,16",
+    "current": "Blend 16,1,kg,1,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,1,kg,1,16",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,1,kg,1,16oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,1,L,1,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 16,1,kg,1,16",
+    "current": "Blend 16,1,kg,,16",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,1,kg,1,34",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,1000,g,1,17",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,250,g,4,17",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,800,g,1,17",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17 organic,1,kg,1,17",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 17,1,kg,1,17\nBlend 17,1,kg,1,17",
+    "current": "Blend 17,1,kg,1,17",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,1,kg,1,17",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,1,kg,1,17oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,1,L,1,17",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 17,1,kg,1,17",
+    "current": "Blend 17,1,kg,,17",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,1,kg,1,36",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,1000,g,1,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,250,g,4,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,800,g,1,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18 organic,1,kg,1,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 18,1,kg,1,18\nBlend 18,1,kg,1,18",
+    "current": "Blend 18,1,kg,1,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,1,kg,1,18",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,1,kg,1,18oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,1,L,1,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 18,1,kg,1,18",
+    "current": "Blend 18,1,kg,,18",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,1,kg,1,38",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,1000,g,1,19",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,250,g,4,19",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,800,g,1,19",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19 organic,1,kg,1,19",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 19,1,kg,1,19\nBlend 19,1,kg,1,19",
+    "current": "Blend 19,1,kg,1,19",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,1,kg,1,19",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,1,kg,1,19oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,1,L,1,19",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 19,1,kg,1,19",
+    "current": "Blend 19,1,kg,,19",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,1,kg,1,40",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,1000,g,1,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,250,g,4,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,800,g,1,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20 organic,1,kg,1,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 20,1,kg,1,20\nBlend 20,1,kg,1,20",
+    "current": "Blend 20,1,kg,1,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,1,kg,1,20",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,1,kg,1,20oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,1,L,1,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 20,1,kg,1,20",
+    "current": "Blend 20,1,kg,,20",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,1,kg,1,42",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,1000,g,1,21",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,250,g,4,21",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,800,g,1,21",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21 organic,1,kg,1,21",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 21,1,kg,1,21\nBlend 21,1,kg,1,21",
+    "current": "Blend 21,1,kg,1,21",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,1,kg,1,21",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,1,kg,1,21oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,1,L,1,21",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 21,1,kg,1,21",
+    "current": "Blend 21,1,kg,,21",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,1,kg,1,44",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,1000,g,1,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,250,g,4,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,800,g,1,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22 organic,1,kg,1,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 22,1,kg,1,22\nBlend 22,1,kg,1,22",
+    "current": "Blend 22,1,kg,1,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,1,kg,1,22",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,1,kg,1,22oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,1,L,1,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 22,1,kg,1,22",
+    "current": "Blend 22,1,kg,,22",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,1,kg,1,46",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,1000,g,1,23",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,250,g,4,23",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,800,g,1,23",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23 organic,1,kg,1,23",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 23,1,kg,1,23\nBlend 23,1,kg,1,23",
+    "current": "Blend 23,1,kg,1,23",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,1,kg,1,23",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,1,kg,1,23oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,1,L,1,23",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 23,1,kg,1,23",
+    "current": "Blend 23,1,kg,,23",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,1,kg,1,48",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,1000,g,1,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,250,g,4,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,800,g,1,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24 organic,1,kg,1,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 24,1,kg,1,24\nBlend 24,1,kg,1,24",
+    "current": "Blend 24,1,kg,1,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,1,kg,1,24",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,1,kg,1,24oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,1,L,1,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 24,1,kg,1,24",
+    "current": "Blend 24,1,kg,,24",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "increase",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,1,kg,1,50",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 100,
+    "actual": 100
+  },
+  {
+    "kind": "conversion",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,1000,g,1,25",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "multipack",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,250,g,4,25",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 0,
+    "actual": 0
+  },
+  {
+    "kind": "smaller pack",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,800,g,1,25",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": 25,
+    "actual": 25
+  },
+  {
+    "kind": "variant",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25 organic,1,kg,1,25",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "review",
+    "actual": "review"
+  },
+  {
+    "kind": "duplicate",
+    "old": "Blend 25,1,kg,1,25\nBlend 25,1,kg,1,25",
+    "current": "Blend 25,1,kg,1,25",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "blocked",
+    "actual": "blocked"
+  },
+  {
+    "kind": "GST",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,1,kg,1,25",
+    "gst": [
+      "inc",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "bad amount",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,1,kg,1,25oops",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  },
+  {
+    "kind": "incompatible",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,1,L,1,25",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "incompatible",
+    "actual": "incompatible"
+  },
+  {
+    "kind": "missing count",
+    "old": "Blend 25,1,kg,1,25",
+    "current": "Blend 25,1,kg,,25",
+    "gst": [
+      "ex",
+      "ex"
+    ],
+    "expected": "invalid",
+    "actual": "invalid"
+  }
+]

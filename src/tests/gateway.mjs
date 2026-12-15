@@ -1,0 +1,43 @@
+import {DatabaseSync} from 'node:sqlite';
+import worker from '../worker/index.js';
+import assert from 'node:assert/strict';
+const db=new DatabaseSync(':memory:');
+const env={DB:{prepare(sql){let values=[];const stmt=db.prepare(sql);return {bind(...v){values=v;return this},run(){return stmt.run(...values)},first(){return stmt.get(...values)},all(){return {results:stmt.all(...values)}}}}}};
+const site='https://preview.invalid';
+const call=(p,body,origin=site)=>worker.fetch(new Request(site+p,body?{method:'POST',headers:{origin,'X-Review':'1','X-Consent':'yes'},body}:{}),env);
+const status=async(p,b,code,o)=>assert.equal((await call('/api/'+p,b,o)).status,code);
+assert.equal((await (await call('/api/status')).json()).live,false);
+await status('extract','a',503);
+await status('extract','invoice text',400);
+await status('review','visit',403,'https://example.org');
+await status('review','Sensitive test input',400);
+await status('review','answer:1:0:3:0',200);
+await status('review','visit',200);
+await status('review','visit',200);
+assert.deepEqual((await (await call('/api/review')).json()).counts,{visit:2,'answer:1:0:3:0':1});
+const page=await (await call('/')).text();
+assert.ok(page.includes('const hosted=true;')&&!page.includes('NEBIUS_API_KEY'));
+const model='Qwen/Qwen3-30B-A3B-Instruct-2507';
+let rate=.1,bad=false,paid=0;
+env.NEBIUS_API_KEY='placeholder';
+globalThis.fetch=async(url,opts)=>{
+ if(url.includes('models_info'))return Response.json([{status:'active',flavors:[{model_id:model,input_price_per_million_tokens:rate,output_price_per_million_tokens:.3}]}]);
+ const raw=JSON.parse(opts.body).messages[1].content;
+ assert.ok(raw.startsWith('Espresso beans | '));paid++;
+ return Response.json({model,choices:[{finish_reason:'stop',message:{content:JSON.stringify({lines:[{raw:bad?'made up':raw}]})}}],usage:{total_tokens:60}});
+};
+rate=1;await status('extract','a',503);assert.equal(paid,0);rate=.1;
+const out=await (await call('/api/extract','a')).json();
+assert.equal(out.model,model);assert.equal(out.tokens,60);assert.ok(!JSON.stringify(out).includes(env.NEBIUS_API_KEY));
+await status('extract','a',429);
+db.exec('UPDATE limits_daily SET last=0');bad=true;
+await status('extract','a',503);
+db.exec('UPDATE limits_daily SET last=0,n=4');await status('extract','b',429);assert.equal(paid,2);
+console.log('Worker contract passed using in-memory SQLite and simulated provider responses');
+for(const asset of ['worker.min.js','tesseract.min.js','eng.traineddata.gz','tesseract-core-lstm.wasm.js']){
+ const response=await call('/ocr/'+asset);
+ assert.equal(response.status,200);
+ const {readFileSync}=await import('node:fs');
+ assert.ok(readFileSync('ocr/'+asset).equals(Buffer.from(await response.arrayBuffer())));
+}
+console.log('On-device OCR dependencies served intact');

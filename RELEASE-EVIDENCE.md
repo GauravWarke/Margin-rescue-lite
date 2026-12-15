@@ -1,0 +1,13 @@
+# Prior revisions and current file fingerprints
+2026-12-15 4e77625e4c28c1b5f2bdc0a8c4ef7547fce4de04
+2026-12-15 0ae20cd4b99943b8180b9bc796cacb04c6289ecd
+2026-12-15 c5940ba3960a6409335c7274c794ad3e88f92329
+2026-12-15 f8fcaaff3bea8fe91c2b9b164563e780370ca6cb
+2026-12-15 1adc796c3fe79503ab814555fa5ee805bac15b2b
+These dates and hashes identify versions. They do not establish legal authorship or registration.
+515a282362dae52aa6e7d8b2a5b8457ff800ae2200c38cff897e6ef19357cce4  src/app.js
+5f4344c18b5d063a560881af6e6fb79138dcbb99f5a375027fc0912f5c0601d5  src/core.js
+5c2a05131ab3da7ad3394c08848fe731d4b0f3e124095fca39b4b45bd3662e23  src/index.html
+822948061d23aa72b686627b5bc78bb83acfe86f9afb7f8b62ce51e36ec34833  src/style.css
+e5cb716109f105f2ae399f56208c8a87650a7f0c6799ee8012f63412ecddabea  src/LICENSE.md
+c5c3720dafec0439566991ac0a52c4a09f103623389d39343436fa2df6974ff0  worker/index.js
