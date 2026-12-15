@@ -1698,16 +1698,27 @@ function classify(t){
 }
 const chat=el('coach'),reply=el('coachReply'),ask=el('question'),go=el('goTopic'),topics=el('topics');
 const status=chat.querySelector('small');
-status.textContent='LOCAL GUIDE';if(!globalThis.LanguageModel)el('enableAI').parentElement.hidden=true;
+status.textContent='CHECKING GEMINI…';
 const cloud=el('cloudChat');
 let questions=[],flight=null;
-fetch('/api/ready',{cache:'no-store',credentials:'omit'}).then(r=>r.json()).then(v=>{if(v.enabled===true)el('cloudChoice').hidden=false}).catch(()=>{});
+const cloudNote=el('cloudStatus');
+fetch('/api/ready',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)})
+ .then(async response=>{
+   if(!response.ok)throw new Error();
+   const ready=(await response.json()).enabled===true;
+   el('cloudChoice').hidden=!ready;
+   cloudNote.textContent=ready?'Gemini is available. Enable it for conversational replies.':'Gemini is unavailable on this deployment. You can still ask for directions.';
+   status.textContent=ready?'GEMINI AVAILABLE':'LOCAL GUIDE';
+ }).catch(()=>{
+   cloudNote.textContent='Could not reach Gemini settings. You can still use the local guide.';
+   status.textContent='LOCAL GUIDE';
+ });
 cloud.onchange=()=>{questions=[];flight?.abort();status.textContent=cloud.checked?'GEMINI':'LOCAL GUIDE'};
 async function cloudReply(question){
  const next=[...questions,question].slice(-4);
  const control=flight=new AbortController(),timer=setTimeout(()=>control.abort(),15000);
  try{
- const r=await fetch('/api/guide',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:control.signal,headers:{'Content-Type':'application/json','X-Rescue':'consent'},body:JSON.stringify({questions:next,page:screenName||'home'})});
+ const r=await fetch('/api/guide',{method:'POST',credentials:'same-origin',referrerPolicy:'strict-origin-when-cross-origin',signal:control.signal,headers:{'Content-Type':'application/json','X-Rescue':'consent'},body:JSON.stringify({questions:next,page:screenName||'home'})});
  if(!r.ok)throw Error();
  const data=await r.json();
  if(!cloud.checked||typeof data.answer!=='string'||!data.answer.trim())throw Error();
@@ -1767,8 +1778,7 @@ async function respond(t){
  try{
  if(external){answer=await cloudReply(t)}else{
  const lm=globalThis.LanguageModel;
- if(!lm||!['available','downloadable','downloading'].includes(await lm.availability()))throw Error();
- if(await lm.availability()!=='available'&&!el('enableAI').checked)throw Error();
+ if(!lm||await lm.availability()!=='available')throw Error();
  model??=await lm.create({initialPrompts:[{role:'system',content:'You are Rescue, a friendly food business app assistant. Answer in plain English in at most 45 words. Use only these app facts: '+intents.map(i=>i[3]).join(' ')+' Never invent numbers or perform calculations. Never claim actions were taken. Converse normally, respond to greetings and follow-ups. Ask for clarification when needed. No markdown.'}]});
  const result=await model.prompt('Current page: '+page+'. Suggested guidance: '+answer+'. Previous topic: '+(intents[prev]?.[0]||'none')+'. Question: '+t,{signal:AbortSignal.timeout(15000)});
  if(!result.trim())throw Error();answer=result;status.textContent='ON-DEVICE GENERATIVE AI'}
