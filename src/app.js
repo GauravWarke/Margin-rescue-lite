@@ -1702,7 +1702,7 @@ status.textContent='LOCAL GUIDE';if(!globalThis.LanguageModel)el('enableAI').par
 const cloud=el('cloudChat');
 let questions=[],flight=null;
 fetch('/api/ready',{cache:'no-store',credentials:'omit'}).then(r=>r.json()).then(v=>{if(v.enabled===true)el('cloudChoice').hidden=false}).catch(()=>{});
-cloud.onchange=()=>{questions=[];flight?.abort();status.textContent=cloud.checked?'CLOUDFLARE AI':'LOCAL GUIDE'};
+cloud.onchange=()=>{questions=[];flight?.abort();status.textContent=cloud.checked?'GEMINI':'LOCAL GUIDE'};
 async function cloudReply(question){
  const next=[...questions,question].slice(-4);
  const control=flight=new AbortController(),timer=setTimeout(()=>control.abort(),15000);
@@ -1711,7 +1711,7 @@ async function cloudReply(question){
  if(!r.ok)throw Error();
  const data=await r.json();
  if(!cloud.checked||typeof data.answer!=='string'||!data.answer.trim())throw Error();
- questions=next;status.textContent='CLOUDFLARE AI · '+data.ms+' ms';return data.answer
+ questions=next;status.textContent='GEMINI · '+data.ms+' ms';return data.answer
  }finally{clearTimeout(timer);flight=null}
 }
 function say(t){const p=document.createElement('p');p.textContent=t;reply.append(p);reply.scrollTop=reply.scrollHeight}
@@ -1763,7 +1763,7 @@ async function respond(t){
  if(idx===prev&&idx>=0)answer='Next, '+({12:'open Review and check pack sizes before using the totals.',13:'change one fee at a time and watch the minimum price.',16:'use one row per product. Unit price is the amount per sale, excluding GST.',17:'open Shift log to check the entries behind the totals.'}[idx]||'use the link below. '+answer);
  if(/where am i/i.test(t))answer='You’re on '+page+'. What would you like to find?';
  const external=cloud.checked&&!/[\d$@\n\r\t]/.test(t);
- status.textContent=external?'ASKING CLOUDFLARE AI…':'CHECKING LOCAL AI…';
+ status.textContent=external?'ASKING GEMINI…':'CHECKING LOCAL AI…';
  try{
  if(external){answer=await cloudReply(t)}else{
  const lm=globalThis.LanguageModel;
