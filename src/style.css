@@ -730,3 +730,94 @@ html{scroll-padding-bottom:108px}
 .marginGap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 18px;background:#dfebdc;color:#19392d;padding:14px 16px;border-radius:14px;margin:10px 0}
 .marginGap strong{font-size:1.08em}
 #mapping label,#mapping small{overflow-wrap:anywhere;min-width:0}
+body[data-screen=shift] :is(#pageBar,#crumbs,.privacyNote,.foot,.rail){display:none!important}
+body[data-screen=shift] #workspace{background:#faf7ef;padding:0}
+#shift{max-width:none;color:#183e32;font:16px/1.48 DM,sans-serif}
+.vShell{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100svh}
+.vShell aside{background:#173c30;color:#fff9e8;padding:42px 18px;position:sticky;top:0;height:100vh}
+.vShell aside a{color:inherit;display:flex;align-items:center;gap:9px;text-decoration:none;padding:10px}
+.vBrand{font:700 19px Roast,serif}
+.vShell nav{display:grid;gap:6px;margin:54px 0}
+.vAction,.vTools button{font:700 15px DM;border:1px solid #c4d2c5;border-radius:14px;background:#fffdf7;color:#194638;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;min-height:46px;cursor:pointer;transition:background .2s}
+.vShell nav button{background:none;color:#e2ebdc;justify-content:start;border:none;padding:15px 18px}
+.vShell nav button:hover,.vShell nav .active{background:#d4e4c5;color:#173c30}
+.vBody{width:min(100%,1150px);margin:auto;padding:34px clamp(20px,5vw,80px) 130px;min-width:0;align-self:start;margin-top:0}
+.vTop,.vTitle,.vQuick,.vTools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vTop,.vTitle{justify-content:space-between}
+.vTitle{margin:14px 0 24px}
+.vTop span{font:700 12px DM;color:#596e60;letter-spacing:1.4px}
+#shift #business{width:auto;border-radius:30px;background:transparent;padding:10px 17px;font-weight:bold}
+#shift h2{font:700 clamp(34px,4vw,56px)/1.1 Roast;margin:0;letter-spacing:-1.5px}
+#shift h3{font:700 23px Roast;margin:0 0 14px}
+.vHero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(125deg,#204d3e,#38634c);color:#fff9e7;border-radius:26px;padding:30px 34px}
+.vHero strong{display:block;font:700 clamp(38px,5vw,72px)/1.25 Roast;letter-spacing:-2px}
+.vHero span:last-child{color:#d9e8cd;font-size:14px}
+.vArt{position:absolute;width:190px;aspect-ratio:1;border-radius:50%;right:6%;top:50%;transform:translateY(-50%) rotate(-12deg);background:url(menu.webp) 0 0/300% 200%;box-shadow:0 18px 26px #10281a66;z-index:-1}
+.vHero:before{content:'';position:absolute;width:320px;height:320px;right:0;top:50%;transform:translateY(-50%);border:1px solid #fff3;border-radius:50%;box-shadow:0 0 0 25px #ffffff09,0 0 0 50px #ffffff09;z-index:-2}
+#shift .vMetrics{background:none;grid-template-columns:repeat(4,1fr);padding:22px 0;color:#526859;font-size:14px;gap:15px}
+#shift .vMetrics div{border-left:2px solid #bfd1b6;padding-left:13px}
+#shift .vMetrics strong{font:700 clamp(21px,2vw,30px) DM;color:#173e30;letter-spacing:-.7px}
+.vPair{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.vCard{background:#fffdf7;border:1px solid #dfdfd1;border-radius:22px;padding:22px;min-width:0;margin:12px 0}
+.vQuick{margin:4px 0 12px}
+.vQuick .filled,.vAction:hover{background:#24533e;color:white}
+.vTask{cursor:pointer;font:15px/1.6 DM;display:block;background:none;color:#335845;width:100%;text-align:left;border:0;border-top:1px solid #dedfd4;padding:12px 0;text-decoration:none}
+.vTask:hover{color:#a24220}
+.vBars{display:flex;gap:8px;align-items:end;justify-content:space-around;overflow-x:auto;min-height:145px}
+.vBars button{cursor:pointer;background:none;border:0;color:inherit;font:700 13px DM;padding:0;flex:1}
+.vBars i{display:block;background:linear-gradient(#84a784,#487557);max-width:65px;margin:6px auto;border-radius:9px 9px 2px 2px}
+.vBars button:hover i,.vBars button:focus i{background:#bb633e}
+.vBody p,#dayNote{font:14px/1.55 DM;color:#496253}
+.vTools{margin-top:18px}
+.vTools button{padding:9px;font-size:14px}
+#shift .dailyRow{padding-block:12px}
+#shift #alertDay:not(:empty),#dayNote:not(:empty){padding:12px;background:#f6ecd8;border-radius:14px}
+@media(max-width:1000px){.vPair{grid-template-columns:1fr;gap:0}.vArt{width:140px}.vShell{grid-template-columns:200px minmax(0,1fr)}#shift .vMetrics{grid-template-columns:1fr 1fr}}
+@media(max-width:800px){
+.vShell{display:block}.vShell aside{height:auto;position:static;padding:3px 12px;display:flex;align-items:center;justify-content:space-between}
+.vShell nav{position:fixed;bottom:0;left:0;right:0;z-index:500;display:flex;gap:0;background:#173c30;margin:0;padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
+.vShell nav button{font-size:clamp(10px,3vw,13px);width:20%;flex-direction:column;padding:7px 0;gap:3px}
+body[data-screen=shift] #askGuide{bottom:calc(82px + env(safe-area-inset-bottom))}
+.vBody{padding:18px 14px 172px}.vHero{padding:20px}.vHero>div:first-child{max-width:68%}.vArt{width:28%;right:4%}.vHero:before{display:none}
+.vTop span{font-size:10px;letter-spacing:.3px}#shift #business{font-size:14px;padding:9px}.vCard{padding:16px}
+.vQuick .vAction{padding:10px;font-size:14px}.vQuick svg{display:none}.vHero span{font-size:14px}
+.vBars{justify-content:start}.vBars button{min-width:54px}
+}
+#home .mast nav a,#pageBar nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+#home .mast nav a{font-weight:700;border-radius:22px;padding:0 14px;background:#fffaf280}
+#home .mast nav a:hover{background:#fffaf2}
+#toolHome .guide{grid-template-columns:repeat(3,minmax(0,1fr))}
+#mapping .missingPacks label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:7px 0}
+#mapping .missingPacks input{width:150px;max-width:100%}
+@media(max-width:800px){
+#home .mast nav{gap:3px;justify-content:space-between}
+#home .mast nav a{padding:0 7px;font-size:clamp(12px,3.4vw,15px)}
+#pageBar nav{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+#pageBar nav a{font-size:12px;padding:5px}
+#toolHome .guide{grid-template-columns:1fr}
+}
+#toolHome .guide{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#toolHome .guide a{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:#fffaf0;border:1px solid #ccd6c4;border-radius:21px;padding:18px;transition:background .2s}
+#toolHome .guide a:hover,#toolHome .guide a:focus-visible{background:#e1eadc}
+#extras .bakes{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:950px){#toolHome .guide{grid-template-columns:1fr 1fr;gap:8px}#toolHome .guide a{padding:12px}#toolHome .guide b{font-size:16px}#toolHome .guide span{font-size:13px}.mast nav,#pageBar nav,.vShell aside nav{flex-wrap:wrap}}
+@media(max-width:660px){#extras .bakes{grid-template-columns:1fr}.mast nav a,#pageBar nav a{white-space:normal;text-align:center;font-size:13px;padding:6px}}
+#bulk{margin:16px 0}#bulk summary{font-weight:bold;cursor:pointer}#bulk input,#bulk textarea,#bulk select,#pasted,#pasteType{display:block;width:100%;max-width:100%;margin:12px 0;padding:10px;border:1px solid #9ab39f;border-radius:12px}#rowsCheck{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
+#planOut{background:#e4eddf;padding:18px;border-radius:15px;font-weight:700}#pricePlan .deskGrid{margin-top:15px}#pricePlan input{width:100%;min-width:0}#pricePlan label{min-width:0}
+
+.footerLinks,.foot{text-align:center}
+.footerLinks{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.65rem 1.5rem;padding:1.5rem 1rem}
+.homeButton,.vShell aside .homeButton{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;padding:.5rem 1rem;border:1px solid #b7c5b4;border-radius:24px;background:#fffaf1;color:#19392d;text-decoration:none;font-weight:700;max-width:100%}
+.toolTop a.homeButton:first-child:before{content:none}
+.vShell aside .homeButton{align-self:flex-start;margin:.75rem 0}
+.homeButton:hover,.vShell aside .homeButton:hover{background:#d4e4c5;color:#19392d}
+.coachHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.coachBrand{font-weight:700}
+#coachTitle:focus{outline:none}
+#coach .coachSuggestions{font-size:.875rem;margin:12px 0 4px}
+#coachReply:empty{display:none}
+.coachSettings{margin-top:12px;font-size:.875rem}
+.coachSettings summary{cursor:pointer;min-height:44px;padding-block:10px}
+.coachSettings small{margin-inline-start:8px}
+.coachSettings label[hidden]{display:none}
+.impact-cell{white-space:normal;overflow-wrap:break-word;font-variant-numeric:tabular-nums}

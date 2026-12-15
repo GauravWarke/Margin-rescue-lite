@@ -1,5 +1,5 @@
 import { offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
-import { SAMPLE_OLD, SAMPLE_NEW } from "./samples.js";
+import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
 const $ = (id) => document.getElementById(id);
 const reportMark="Margin Rescue Lite™ · © 2026 report design";
@@ -22,7 +22,7 @@ function el(tag, props = {}, ...kids) {
 
 const reads={a:0,b:0};
 function readFile(file, slot) {
-  resetSlot(slot);$("single").checked=false;
+  resetSlot(slot);
   const token=reads[slot];
   if(!/\.csv$/i.test(file.name)||file.size>1000000){$("name-"+slot).textContent="Choose a CSV under 1 MB";return} 
   const rd = new FileReader();
@@ -51,9 +51,9 @@ function run(a, b, sample, jump=true, manualTax=null) {
     $("results").hidden=true;clearQuote();$("errors").hidden=false;
     $("errors").textContent="Verify both GST settings. Use the same basis on both invoices.";return;
   }
-  const res = compareInvoices(a,b,sample?null:[tax,tax],!sample&&manualTax===null&&$("single").checked);
+  const res = compareInvoices(a,b,sample?null:[tax,tax],false);
   if(!sample) for(const [invoice,k] of [[res.A,"a"],[res.B,"b"]])invoice.lines.forEach((line,i)=>{
-    line.raw=(manualTax!==null&&$(k+"_scan").dataset.line?"Photo OCR: "+$(k+"_scan").dataset.line+" | Reviewed: ":manualTax===null&&evidence[k][i]?evidence[k][i]+" | Reviewed: ":"")+line.raw+" | "+line.kind+" | GST "+tax+(manualTax===null&&$("single").checked?" | Single packs confirmed where count omitted":"");
+    line.raw=(manualTax!==null&&$(k+"_scan").dataset.line?"Photo OCR: "+$(k+"_scan").dataset.line+" | Reviewed: ":manualTax===null&&evidence[k][i]?evidence[k][i]+" | Reviewed: ":"")+line.raw+" | "+line.kind+" | GST "+tax;
   });
   const errs = $("errors");
   if (res.errors.length) { errs.hidden = false; errs.replaceChildren(...res.errors.map((e) => el("div", { text: e }))); }
@@ -61,7 +61,17 @@ function run(a, b, sample, jump=true, manualTax=null) {
   if (!res.rows.length && !res.onlyA.length && !res.onlyB.length) { $("results").hidden = true; return; }
   state.result = res; state.byCost=true; state.notes=new Map(); $('focusItem').value='';
   $("sales").value=sample?"5000":"";$("cost").value=sample?"2000":"";$("reverse").value="0";
-  if(sample){for(const invoice of [res.A,res.B])for(const l of invoice.lines)l.raw="DEMO · "+l.raw;for(const r of res.rows)if(r.status==="auto"&&r.reliable)state.decisions[rowKey(r)]="confirmed";const c=res.rows.find(x=>/coffee/i.test(x.b.item));if(c)state.usage[rowKey(c)]=10;}
+  if (sample) {
+    for (const invoice of [res.A,res.B]) for (const line of invoice.lines) line.raw = "DEMO · " + line.raw;
+    for (const row of res.rows) {
+      if (row.status !== "auto" || !row.reliable) continue;
+      const key = rowKey(row);
+      state.decisions[key] = "confirmed";
+      if (row.direction === "up" && Object.hasOwn(SAMPLE_WEEKLY_USAGE, row.b.item)) {
+        state.usage[key] = SAMPLE_WEEKLY_USAGE[row.b.item];
+      }
+    }
+  }
   $("results").hidden = false;
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.f === "all"));
   render();
@@ -132,6 +142,13 @@ function renderTable() {
   box.replaceChildren(head, ...rows.map(buildRow));
 }
 
+function impactLabel(row, impact) {
+  if (impact === null) return "—";
+  const usage = state.usage[rowKey(row)];
+  const label = impact > 0 ? "extra" : impact < 0 ? "less" : "change";
+  return money(Math.abs(impact)) + " " + label + " per week at " + usage + " " + row.displayUnit;
+}
+
 function buildRow(r) {
   const key = rowKey(r), st = statusOf(r), open = state.open.has(key);
   const w = isCounted(r,state.decisions) ? weeklyImpact(r, state.usage) : null;
@@ -147,7 +164,7 @@ function buildRow(r) {
     el("span", { class: "num", text: showNums ? `${unitMoney(r.unitA)} / ${r.displayUnit}` : "-" }),
     el("span", { class: "num", text: showNums ? `${unitMoney(r.unitB)} / ${r.displayUnit}` : "-" }),
     chip,
-    el("span", { class: "num impact-cell", text: w === null ? "-" : (w >= 0 ? "+" : "") + money(w) + "/wk" }),
+    el("span", { class: "num impact-cell", text: impactLabel(r, w) }),
   );
   trow.dataset.key = key;
   const item = el("div", { class: "item " + (st === "check" ? "check" : st) }, trow);
@@ -186,7 +203,7 @@ function buildDetail(r, st) {
       if($("qItem").value===key){$("qUse").value=state.usage[key]??"";$("qOutput").hidden=true;$("qVerify").checked=false}
       const cell = inp.closest(".item").querySelector(".impact-cell");
       const wv = weeklyImpact(r, state.usage);
-      cell.textContent = wv === null ? "-" : (wv >= 0 ? "+" : "") + money(wv) + "/wk";
+      cell.textContent = impactLabel(r, wv);
     });
     d.append(el("label", { class: "use" }, "I use about", inp, `${r.displayUnit} per week`));
   }
@@ -220,7 +237,7 @@ function renderImpactOnly() {
   rankActions();
   scenario();
   if (!s.impactRows) { box.textContent = "Enter usage in the table to see an estimate."; return; }
-  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `Based on ${s.impactRows} item${s.impactRows > 1 ? "s" : ""} where you entered usage. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
+  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `Based on ${s.impactRows} item${s.impactRows > 1 ? "s" : ""} with ${state.sample ? "example or edited usage" : "entered usage"}. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
 }
 
 function renderOutputs() {
@@ -897,7 +914,7 @@ function releaseUI(){
    $('results').hidden=true;clearQuote();$('errors').hidden=true;
    for(const id of ['sale','other','serves'])$(id).value='';
  }
- $('single').onchange=reset;
+
  for(const id of ['upload','manual'])$(id+'Mode').onclick=()=>{
    visit(id==='manual'?'manual':'compare');
 
@@ -1038,22 +1055,47 @@ function mapFile(k,text){
    state.texts[k]=null;evidence[k]=[];$('btn-compare').disabled=true;
    $('results').hidden=true;clearQuote();msg.textContent='Review these suggestions and apply the mapping.';
  }
- grid.onchange=invalidate;
+ const missing=el('div',{class:'missingPacks'}),manualCounts=new Map();
+ function counts(){
+   manualCounts.clear();missing.replaceChildren();
+   if(rows.length>301)return;
+   const fields=controls.map(c=>c.value),col=fields.indexOf('pack_count'),item=fields.indexOf('item');
+   if(item<0)return;
+   rows.slice(1).forEach((r,i)=>{
+     if(col>=0&&r[col]?.trim())return;
+     if(!manualCounts.size)missing.append(deskText('How many units are in each pack? Check the invoice. Enter 1 only for a single unit.'));
+     const input=el('input',{inputmode:'numeric',maxlength:'9',placeholder:'Units per pack'});
+     manualCounts.set(i,input);
+     missing.append(el('label',{},'Row '+(i+2)+' · '+r[item],input));
+   });
+ }
+ missing.oninput=invalidate;
+ grid.onchange=()=>{invalidate();counts()};counts();
  invalidate();
  const apply=deskBtn('Apply mapping',()=>{
    invalidate();
    try{
      const fields=controls.map(c=>c.value);
-     const mapped=translateCSV(rows,fields);
+     let mapped=translateCSV(rows,fields);
+     if(manualCounts.size){
+       const col=fields.indexOf('pack_count');
+       const header=mapped.split('\n')[0]+(col<0?',pack_count':'');
+       mapped=[header,...rows.slice(1).map((r,i)=>{
+         const input=manualCounts.get(i);if(!input)return r.source;
+         if(!/^[1-9]\d{0,8}$/.test(input.value)){input.focus();throw Error('Check units per pack for row '+(i+2)+'.');}
+         if(col<0)return r.source+','+input.value;
+         return r.map((v,j)=>j===col?input.value:'"'+v.replaceAll('"','""')+'"').join(',');
+       })].join('\n');
+     }
      state.texts[k]=mapped;
      const trace=names.map((name,i)=>name+' → '+(fields[i]||'ignored')).join(' · ');
-     evidence[k]=rows.slice(1).map(()=>trace);
+     evidence[k]=rows.slice(1).map((r,i)=>trace+(manualCounts.has(i)?' | Original: '+r.source+' | Units per pack entered: '+manualCounts.get(i).value:''));
      $('btn-compare').disabled=!(state.texts.a&&state.texts.b);
-     msg.textContent='Mapping applied. Check GST and any missing pack counts before comparing.';
+     msg.textContent='Mapping applied. Check GST before comparing.';
    }catch(e){msg.textContent=e.message}
  });
  const details=el('details',{},deskText((k==='a'?'Previous':'Current')+' CSV · Preview and confirm columns','summary'),
- deskText('Preview up to three rows on this device. Confirm each column before comparing. A pack price covers the whole pack. A unit price needs a price unit. A line total needs packs ordered. Only ignore unrelated columns.'),grid,apply,msg);
+ deskText('Preview up to three rows on this device. Confirm each column before comparing. A pack price covers the whole pack. A unit price needs a price unit. A line total needs packs ordered. Only ignore unrelated columns.'),grid,missing,apply,msg);
  details.open=true;host.replaceChildren(details);
 }
 const checks=new Map(),menu=new Map();
@@ -1261,10 +1303,10 @@ if(globalThis.matchMedia){
 
 // Routes refer only to screens. Invoice data stays in the live tab.
 const routes={
- shift:'Daily tracker',home:'Home',shelf:'Café tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Invoice lab',
- reviewPane:'Review',insights:'Insights',simulate:'Menu margins',actions:'Supplier actions',
+ shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan invoice',
+ reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
  buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Agreements and credits',scoresBox:'Supplier scorecard',
- study:'Café challenge',quotes:'Supplier quote',ledger:'Price history'
+ study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
 };
 const resultScreens=['reviewPane','insights','simulate','actions'];
 const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
@@ -1331,10 +1373,11 @@ function visit(next,restore=false){
    $(id).hidden=next!==id;
    $(id).classList.toggle('revealed',next===id);
  }
+ $('pricePlan').hidden=next!=='simulate';$('pricePlan').classList.toggle('revealed',next==='simulate');
  $('emptyPage').hidden=!missing;
  if(missing){
-   $('emptyTitle').textContent=routes[next];
-   $('emptyNote').textContent='Start with two invoices to use this tool. You can also explore it with synthetic café data.';
+   $('emptyTitle').textContent=next==='simulate'?'Use invoice costs':routes[next];
+   $('emptyNote').textContent=next==='insights'?'No comparison yet. Compare two invoices or open the café example to see price changes.':'Compare invoices or use the café example to get started.';
  }
  $('compare').hidden=!input;
  if(input){
@@ -1414,6 +1457,7 @@ if(globalThis.matchMedia){
    if($('toolHome').contains(e.target)&&scrollY<endOfSlide()-1)scrollTo({top:endOfSlide(),behavior:'instant'});
    if($('home').contains(e.target)&&scrollY>lead)scrollTo({top:0,behavior:'instant'});
  });
+
  loadRoute();
 }
 
@@ -1457,78 +1501,213 @@ const pick=(label,arr)=>'<label>'+label+'<select name="index">'+arr.map((s,i)=>'
 const btn=t=>'<button class="btn primary">'+t+'</button>';
 const form=(id,body,t)=>'<form class="dailyRow" data-op="'+id+'">'+body+btn(t)+'</form>';
 const list=()=>stock.map(s=>({name:s.name+' ('+s.unit+')'}));
+const snapshots=[],titles=['Stock','Products','Record sale','Record waste','Shift log','Business Overview','Suppliers','Make a batch'];
+const glyphs=['M3 7l9-5 9 5-9 5z M3 7v10l9 5 9-5V7 M12 12v10','M4 5h13v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z M17 7h2a3 3 0 0 1 0 6h-2 M2 22h18','M12 5v14 M5 12h14','M3 6h18 M6 6l1 15h10l1-15 M9 6V3h6v3','M4 20V11 M11 20V4 M18 20V8','M3 10l9-7 9 7v11h-6v-7H9v7H3z','M2 5h13v12H2z M15 9h4l3 4v4h-7 M9 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0'];
+const icon=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[i]+'"/></svg>';
+function switchView(k){
+ snapshots[kind]={stock,items,events,demo,historyDay};kind=k;
+ if(snapshots[k])({stock,items,events,demo,historyDay}=snapshots[k]);
+ else seed();
+ tab=5
+}
+function seed(){
+ const [name,unit,q,c,min,title,use,p]=samples[kind];
+ demo=true;historyDay=[];
+ stock=[{name,unit,q,c,min}, {name:['Oat milk','Butter','Paper pouches'][kind],unit:['mL','g','each'][kind],q:[2100,900,12][kind],min:[3000,1000,15][kind],c:[630,990,360][kind]},
+ {name:['Takeaway cups','Bakery bags','Labels'][kind],unit:'each',q:150,c:1500,min:25}];
+ items=[{name:title,p,parts:[[0,use]]}];
+ events=[{text:'Example opening stock · '+name+' '+q+' '+unit}];
+ if(!kind)items.push({name:'Oat latte',p:550,parts:[[0,18],[1,180],[2,1]]});
+ if(kind===2)items[0].parts.push([1,1],[2,1]);
+ for(const qty of [[24,31,18,27],[8,14,5,10],[1,2,1,2]][kind]){
+   remove(items[0].parts,qty,p,title);
+ }
+ if(kind!==2)remove([[0,1]],200,0,'Spillage');
+}
+function pack(){return {version:3,kind,demo,stock,items,events}}
+function unpack(x){
+ const good=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e12;
+ const label=s=>typeof s==='string'&&s.trim()&&s.length<=5000;
+ const valid=b=>check(b,'Invalid V3 backup. No changes made.');
+ valid(x?.version===3&&x.kind===kind&&typeof x.demo==='boolean');
+ for(const a of [x.stock,x.items,x.events])valid(Array.isArray(a)&&a.length<=10000);
+ for(const a of [x.stock,x.items])valid(a.every(s=>label(s.name))&&new Set(a.map(s=>s.name.toLowerCase())).size===a.length);
+ for(const s of x.stock)valid(['g','mL','each'].includes(s.unit)&&good(s.q)&&good(s.c)&&good(s.min)&&(s.q||!s.c));
+ for(const a of x.items)valid(good(a.p)&&a.p&&Array.isArray(a.parts)&&a.parts.length&&a.parts.every(v=>Array.isArray(v)&&v.length===2&&good(v[0])&&x.stock[v[0]]&&good(v[1])&&v[1])&&new Set(a.parts.map(v=>v[0])).size===a.parts.length);
+ for(const e of x.events)valid(label(e.text)&&['sale','cost','waste'].every(k=>e[k]===undefined||good(e[k])));
+ for(const k of ['sale','cost','waste'])valid(Number.isSafeInteger(x.events.reduce((a,e)=>a+(e[k]||0),0)));
+ return x
+}
+const action=(i,label,cls='')=>'<button type="button" class="vAction '+cls+'" data-tab="'+i+'">'+(glyphs[i]?icon(i):'')+label+'</button>';
+function importPanel(){
+ return `<details class="vCard" id="bulk"><summary>Import sales or stock</summary>
+ ${demo?'<p><b>Practice mode.</b> Use sample rows only. Choose Start empty for real data.</p><button id="testImport" class="btn ghost">Fill sample sales</button>':''}
+ <p>Use CSV or paste spreadsheet rows with headings. AUD excluding GST. Only import new transactions. Undo reverses the entire import.</p>
+ <label>Record type<select id="mode"><option value="sales">POS sales</option><option value="delivery">Stock received</option><option value="opening">Opening stock</option></select></label>
+ <p id="layout"></p><input type="file" accept=".csv" aria-label="Import CSV" id="posFile"><textarea rows="4" id="pos" aria-label="Paste rows"></textarea>
+ <button class="vAction" id="previewBatch">Preview rows</button><div id="rowsCheck" role="status"></div><button hidden class="btn primary" id="applyBatch">Confirm import</button></details>`
+}
+function processRows(raw,mode){
+ check(raw.length<=500000,'File too large.');
+ const rows=parseCSV(sheet(raw)),cols=rows.shift()?.map(x=>x.trim().toLowerCase().replaceAll('_',' '));
+ check(cols&&rows.length&&rows.length<=300,'Use 1–300 rows and a header.');
+ const keys=layouts[mode],indexes=keys.map(key=>cols.findIndex(c=>aliases[key].includes(c)));
+ check(indexes.every((i,j)=>i>=0&&cols.filter(c=>aliases[keys[j]].includes(c)).length===1),'Missing or ambiguous column. Use '+keys.join(', '));
+ const before=[stock,items,events],seen=new Set(),preview=[];
+ try{
+ [stock,items,events]=structuredClone(before);
+ for(const [i,r] of rows.entries()){
+ check(r.length===cols.length,'Check columns in row '+(i+2));
+ const [name,count,amount,unit,min]=indexes.map(j=>r[j].trim()),key=name.toLowerCase();
+ check(name&&name.length<=65&&!seen.has(key),'Use one row per product. Check row '+(i+2));seen.add(key);
+ const n=num(count),c=num(amount,true);
+ const stamp=' · Import '+JSON.stringify([mode,key,n,c,unit||'']);
+ check(!events.some(e=>e.text.endsWith(stamp)),'Row '+(i+2)+' looks like a repeat import. Use manual entry for a separate identical transaction.');
+ const s=stock.find(x=>x.name.toLowerCase()===key);
+ if(mode==='sales'){
+ const a=items.find(x=>x.name.toLowerCase()===key);
+ check(a,'Add a recipe in Products for '+name+' first.');
+ check(n*c<=1e12,'Reduce sale size.');remove(a.parts,n,c,a.name);
+ }else if(mode==='delivery'){
+ check(s&&s.unit===unit,'Check stock name and unit for '+name);
+ s.q+=n;s.c+=c;log('Delivery · '+name+' '+n+' '+unit+' · '+price(c))
+ }else{
+ check(!s&&['g','mL','each'].includes(unit),'Check new item name or unit for '+name);
+ stock.push({name,q:n,c,unit,min:num(min,false,true)});log('Opening · '+name+' '+n+' '+unit+' · '+price(c))
+ }
+ events.at(-1).text+=' · CSV row '+(i+2)+' · '+indexes.map(j=>r[j]).join(' / ');
+ preview.push(events.at(-1).text);events.at(-1).text+=stamp
+ }
+ unpack(pack());
+ return {next:[stock,items,events],preview,labels:indexes.map((n,i)=>cols[n]+' → '+keys[i]).join(' · ')}
+ }finally{[stock,items,events]=before}
+}
+const layouts={sales:['product','quantity','unit price'],delivery:['product','quantity','total cost','unit'],opening:['product','quantity','total cost','unit','minimum']};
+const aliases={product:['product','item','name','product name','item name'],quantity:['qty','quantity','units sold','sold'],'unit price':['unit price','price each','sale price'],'total cost':['total cost','line cost'],unit:['unit'],minimum:['minimum','reorder at','min']};
+function wireImport(){
+ if(!el('bulk'))return;
+ const mode=el('mode'),pos=el('pos'),apply=el('applyBatch'),out=el('rowsCheck'),file=el('posFile');
+ let pending,seq=0;
+ function reset(){seq++;pending=null;apply.hidden=true;out.textContent='';el('layout').textContent=layouts[mode.value].join(', ')+(mode.value==='sales'?' · Match saved products. Use actual price per sale.':' · Use g, mL or each.')}
+ mode.onchange=pos.oninput=reset;reset();
+ if(el('testImport')&&items.length)el('testImport').onclick=()=>{mode.value='sales';reset();pos.value='product,quantity,unit price\n'+items[0].name+',1,'+(items[0].p/100).toFixed(2)};
+ file.onchange=async()=>{reset();const id=seq,f=file.files[0];pos.value='';try{check(f&&f.size<=500000,'Choose a CSV up to 500 KB.');const v=await f.text();if(id===seq)pos.value=v}catch(e){out.textContent=e.message}};
+ el('previewBatch').onclick=()=>{reset();try{pending=processRows(pos.value,mode.value);out.textContent=pending.labels+'\n'+pending.preview.join('\n');apply.hidden=false}catch(e){out.textContent=e.message}};
+ apply.onclick=()=>{if(!pending)return;historyDay.push([stock,items,events]);if(historyDay.length>30)historyDay.shift();[stock,items,events]=pending.next;draw(pending.preview.length+' rows imported. Review Shift log.')};
+}
+
 function draw(note=''){
- const sum=k=>events.reduce((a,b)=>a+(b[k]||0),0),rev=sum('sale'),cost=sum('cost'),loss=sum('waste');
- const tabs=['Stock',kind===2?'Products':'Recipes','Sales','Waste','Log'];
- const pills=(a,attr,selected)=>'<div class="dailyRow">'+a.map((v,i)=>'<button class="pill" data-'+attr+'="'+i+'" aria-pressed="'+(i===selected)+'">'+v+'</button>').join('')+'</div>';
- const stats=[['Sales',price(rev)],['Ingredient / stock cost',price(cost)],['Waste',price(loss)],['After stock & waste',price(rev-cost-loss)]];
- root.innerHTML='<small>V2.2 · '+(demo?'SYNTHETIC EXAMPLE':'CURRENT SESSION')+'</small><h2>Today’s shift</h2>'+pills(kinds,'kind',kind)+
- '<p>One shared stock list across business views. AUD excluding GST. Download before refreshing — this session stays in this tab only.</p>'+
- '<div class="metric">'+stats.map(([l,v])=>'<div>'+l+'<strong>'+v+'</strong></div>').join('')+'</div>'+
- '<p>Estimated gross margin before waste: '+(rev?((rev-cost)*100/rev).toFixed(1)+'%':'—')+'. Based on listed inputs only. Excludes labour and overheads.</p>'+
- (!stock.length?'<button id="tryShift" class="btn primary">Try a '+['café','bakery','grocery'][kind]+' example →</button>':'')+
- stock.map(s=>'<div class="stockLine"><b>'+esc(s.name)+'</b><span>'+s.q+' '+s.unit+' · '+price(s.c)+(s.q<=s.min?' · <b>Reorder now</b>':'')+'</span></div>').join('')+
- pills(tabs,'tab',tab)+'<div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div><h3>'+tabs[tab]+'</h3>'+
- (tab===0?form('add',field('New stock item','title','text')+'<label>Unit<select name="unit"><option>g</option><option>mL</option><option>each</option></select></label>'+field('Starting quantity','qty')+field('Total cost ($)','cost','decimal')+field('Reorder at','min'),'Add stock')+
- (stock.length?form('refill',pick('Delivery',list())+field('Quantity added','qty')+field('Total paid ($)','cost','decimal'),'Receive'):''):
- tab===4?events.slice().reverse().map(e=>'<p>'+esc(e.text)+'</p>').join('')||'No activity yet.':
- !stock.length?'Add opening stock first.':
- tab===1?'<p>Enter consumption per sale in the units shown. Leave unused inputs blank. For batches, divide input by actual yield. For packaged goods include packaging.</p>'+
- form('recipe',field(kind===2?'Product & channel':'Item name','title','text')+field('Sale price ($)','price','decimal')+stock.map((s,i)=>field(esc(s.name)+' ('+s.unit+')','u'+i).replace(' required','')).join(''),'Save')+
- items.map(a=>'<p><b>'+esc(a.name)+'</b> · '+price(a.p)+' · '+a.parts.map(([i,u])=>u+' '+stock[i].unit+' '+esc(stock[i].name)).join(', ')+'</p>').join(''):
- tab===2?items.length?form('sell',pick('Product',items)+field('Units sold','qty'),'Record sale'):'Save a product in '+tabs[1]+' first.':
- form('waste',pick('Stock',list())+field('Quantity lost','qty')+field('Reason','title','text'),'Record waste'))+
- '<div class="dailyRow">'+(historyDay.length?'<button class="btn ghost" id="undoDay">Undo last entry</button>':'')+(stock.length?'<button class="btn ghost" id="saveDay">Download shift</button><button class="btn ghost" id="resetDay">Clear shift</button>':'')+'</div><p>Sales deduct standard recipe quantities. Record extra losses separately. Costs use the weighted average of remaining stock, rounded to cents per entry.</p>'
+ const sum=k=>events.reduce((a,b)=>a+(b[k]||0),0),rev=sum('sale'),cost=sum('cost'),loss=sum('waste'),net=rev-cost-loss;
+ const low=stock.filter(s=>s.q<=s.min);
+ const sales=events.filter(e=>e.sale),recent=sales.slice(-8);
+ const margin=rev?((rev-cost)*100/rev).toFixed(2)+'%':'—';
+ const metric='<div class="vMetrics metric">'+[['Sales',price(rev)],['Product costs',price(cost)],['Gross margin',margin],['Extra waste',price(loss)]].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
+ const bars=recent.map((s,i)=>'<button data-entry="'+events.indexOf(s)+'" aria-label="Sale '+(sales.length-recent.length+i+1)+' '+price(s.sale)+'"><small>'+price(s.sale)+'</small><i style="height:'+Math.max(4,86*s.sale/Math.max(...recent.map(e=>e.sale)))+'px"></i><span>#'+(sales.length-recent.length+i+1)+'</span></button>').join('');
+ const chart='<section class="vCard"><h3>Sales by entry</h3>'+(bars?'<div class="vBars">'+bars+'</div><p id="vDetail" aria-live="polite">Select a bar to inspect its cost.</p>':'<p>Record a sale to see the chart.</p>')+'</section>';
+ const task='<section class="vCard"><h3>Action centre</h3>'+(rev&&net<=0?'<a class="vTask" href="#simulate">Costs and waste meet or exceed sales. Check pricing →</a>':'')+''+low.slice(0,2).map(s=>'<button class="vTask" data-tab="0"><b>Reorder '+esc(s.name)+'</b><br>'+s.q+' '+s.unit+' left · threshold '+s.min+' '+s.unit+' ↗</button>').join('')+'<button class="vTask" data-tab="8"><b>Check supplier prices ↗</b><br>Compare two invoices</button>'+(loss?'<button class="vTask" data-tab="4"><b>Review '+price(loss)+' in waste ↗</b><br>See recorded losses</button>':'')+'</section>';
+ const stockList=stock.map(s=>'<div class="stockLine"><b>'+esc(s.name)+'</b><span>'+s.q+' '+s.unit+' · '+price(s.c)+(s.q<=s.min?' · Reorder':'')+'</span></div>').join('');
+ const hero='<div class="vHero"><div><span>After product costs & waste</span><strong>'+price(net)+'</strong><span>Before labour and overheads</span></div><div class="vArt" style="background-position:'+['0 0','0 100%','100% 100%'][kind]+'"></div></div>';
+ const quick='<div class="vQuick">'+action(2,'Record sale','filled')+action(3,'Log waste')+action(0,'Receive stock')+'</div>';
+ let panel='';
+ if(tab===5)panel=(stock.length?hero+metric+quick:action(0,'Add opening stock','filled'))+importPanel()+'<div class="vPair">'+chart+task+'</div>';
+
+ else if(tab===4)panel='<div class="vCard"><h3>Gross profit '+price(rev-cost)+'</h3><p>Sales less product costs. After additional waste: '+price(net)+'. Labour and overheads excluded.</p></div><section class="vCard"><h3>Shift history</h3>'+events.slice().reverse().map(e=>'<p>'+esc(e.text.split(' · Import [')[0])+'</p>').join('')+'</section>';
+ else{
+ panel='<section class="vCard">'+(tab===0?stockList+form('add',field('New stock item','title','text')+'<label>Unit<select name="unit"><option>g</option><option>mL</option><option>each</option></select></label>'+field('Starting quantity','qty')+field('Total cost ($)','cost','decimal')+field('Reorder at','min'),'Add stock')+(stock.length?form('refill',pick('Delivery',list())+field('Quantity added','qty')+field('Total paid ($)','cost','decimal'),'Receive')+form('count',pick('Physical count',list())+field('Actual quantity','qty'),'Check variance'):''):
+ !stock.length?action(0,'Add opening stock'):
+ tab===1||tab===7?'<p>'+(tab===7?'Enter total inputs and actual output. Production deducts ingredients once. Sales deduct finished goods. Use a unique batch name.':'Enter amounts per sale. Leave unused inputs blank.')+'</p>'+form(tab===7?'batch':'recipe',field(tab===7?'Batch name':'Product','title','text')+field('Sale price ($)','price','decimal')+(tab===7?field('Units made','yield'):'')+stock.map((s,i)=>field(esc(s.name)+' ('+s.unit+')','u'+i).replace(' required','')).join(''),tab===7?'Produce batch':'Save product')+(kind===1&&tab===1?action(7,'Make batch'):'')+items.map(a=>'<p><b>'+esc(a.name)+'</b> · '+price(a.p)+' · '+a.parts.map(([i,u])=>u+' '+stock[i].unit+' '+esc(stock[i].name)).join(', ')+'</p>').join(''):
+ tab===2?items.length?form('sell',pick('Product',items)+field('Units sold','qty'),'Record sale'):action(1,'Add a product'):
+ form('waste',pick('Stock',list())+field('Quantity lost','qty')+field('Reason','title','text'),'Record waste'))+'</section>';
+ }
+ root.innerHTML='<div class="vShell"><aside><a class="vBrand" href="#home">'+icon(1)+' Margin Rescue</a><nav aria-label="Business">'+[5,0,1,6,4].map(i=>action(i,i===5?'Overview':i===6?'Tools':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav><a class="homeButton" href="#home"><span aria-hidden="true">←</span> Home</a></aside><div class="vBody"><div class="vTop"><span>V3 PREVIEW &nbsp; / &nbsp; '+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
+ '<div class="vTools"><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
+ wireImport();el('business').onchange=e=>{switchView(+e.target.value);draw()};
+ el('restoreFile').onchange=async e=>{
+ const file=e.target.files[0],entry=e.target;if(!file)return;
+ try{check(file.size<=5000000,'Backup too large.');const raw=await file.text();if(!entry.isConnected)return;const x=unpack(JSON.parse(raw));
+ if(confirm('Replace this '+kinds[kind]+' shift with '+(x.demo?'sample':'saved')+' data?')){({stock,items,events,demo}=x);historyDay=[];tab=5;draw('Backup restored. Check the imported values.')}}
+ catch{el('alertDay').textContent='Choose a valid V3 backup for this business.'}finally{entry.value=''}
+ }
 }
 root.onclick=e=>{
- const b=e.target.closest('button');if(!b||b.form)return;
- if(b.dataset.kind!==undefined)kind=+b.dataset.kind;
+ const b=e.target.closest('button');if(!b||b.form||b.closest('#bulk'))return;
+ if(b.id==='loadDay')return el('restoreFile').click();
+ if(b.dataset.entry!==undefined){el('vDetail').textContent=events[+b.dataset.entry].text.split(' · Import [')[0];return}
+ if(b.dataset.tab==="8")return visit("compare");
+ if(b.dataset.tab==='6')return visit('shelf');
  if(b.dataset.tab!==undefined)tab=+b.dataset.tab;
  if(b.id==='tryShift')return example();
- if(b.id==='resetDay'){if(!confirm('Clear this shift including all entries?'))return;stock=[];items=[];events=[];historyDay=[];demo=false;tab=0}
+ if(b.id==='resetDay'){if(!confirm('Clear this shift including all entries?'))return;stock=[];items=[];events=[];historyDay=[];demo=false;tab=5}
  if(b.id==='undoDay')[stock,items,events]=historyDay.pop();
  if(b.id==='saveDay'){
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'Margin Rescue Lite™',time:new Date(),demo,basis:'AUD ex GST, cents',stock,items,events},null,2)],{type:'application/json'}));a.download='margin-shift.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return}
- draw();if(b.dataset.tab)root.querySelector('[data-tab="'+tab+'"]').focus({preventScroll:true})
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(pack())],{type:'application/json'}));a.download='margin-shift.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);return}
+ draw();scrollTo(0,0)
 };
 root.onsubmit=e=>{
  e.preventDefault();const f=e.target,x=Object.fromEntries(new FormData(f)),op=f.dataset.op;
  try{
  const prev=structuredClone([stock,items,events]),name=x.title?.trim(),s=stock[x.index];
+ if(op==='count'){const actual=num(x.qty,false,true);el('dayNote').textContent=s.name+' · Counted '+actual+' vs expected '+s.q+' · Difference '+(actual-s.q)+' '+s.unit+'. Stock unchanged. Log verified losses separately.';return}
  if('title'in x)check(name,'Enter a name or reason.');
  if(op==='add'||op==='recipe')check(!(op==='add'?stock:items).some(t=>t.name.toLowerCase()===name.toLowerCase()),'Name already exists. Use Receive for deliveries.');
  if(op==='add'){
  const q=num(x.qty),c=num(x.cost,true),unit=x.unit;stock.push({name,unit,q,c,min:num(x.min,false,true)});log('Opening · '+name+' '+q+' '+unit+' · '+price(c))
  }else if(op==='refill'){
  const q=num(x.qty),c=num(x.cost,true);s.q+=q;s.c+=c;log('Delivery · '+s.name+' '+q+' '+s.unit+' · '+price(c))
- }else if(op==='recipe'){
+ }else if(op==='recipe'||op==='batch'){
  const parts=stock.flatMap((s,i)=>x['u'+i]?[[i,num(x['u'+i])]]:[]);check(parts.length,'Enter at least one input per sale.');
- items.push({name,p:num(x.price,true),parts});log('Saved '+name)
+ const p=num(x.price,true);
+ if(op==='batch'){
+ check(![...items,...stock].some(a=>a.name.toLowerCase()===name.toLowerCase()),'Choose a unique batch name.');
+ const q=num(x.yield);
+ const lines=parts.map(([i,u])=>{const a=stock[i];check(a.q>=u,'Insufficient '+a.name);return [a,u,value(a,u)]});
+ let c=0;for(const [a,u,v] of lines){a.q-=u;a.c-=v;c+=v}
+ items.push({name,p,parts:[[stock.length,1]]});stock.push({name,q,c,min:0,unit:'each'});
+ log('Produced '+q+' × '+name+' · '+price(c)+' · '+lines.map(([a,u])=>a.name+' '+u+' '+a.unit).join(', '));
+ }else{items.push({name,p,parts});log('Saved '+name)}
  }else if(op==='sell'){const a=items[x.index];remove(a.parts,num(x.qty),a.p,a.name)}
  else remove([[+x.index,1]],num(x.qty),0,name);
  historyDay.push(prev);if(historyDay.length>30)historyDay.shift();draw(events.at(-1).text)
  }catch(err){el('alertDay').textContent=err.message}
 };
-draw();
+seed();tab=5;draw();
+document.addEventListener('click',e=>{
+ if(e.target.closest('a[href="#shift"]:not(#goTopic)')){tab=5;draw()}
+},true);
 const intents=[
- ['Start a shift','start today daily track inventory stock delivery receive reorder low purchase supplies opening add quantity ingredient replenish restock','shift','Choose a business in Today. Add each stock item in grams, mL or pieces with its total cost and reorder point. Receive adds deliveries.'],
- ['Record sales','sell sold sales selling revenue transaction till pos register checkout','shift','Save a recipe or product first. In Sales, choose it and enter the number sold. This deducts its inputs immediately. There is no automatic till connection.'],
- ['Log waste','waste wastage spill spilled spoilage expire expired damaged loss losses shrinkage discard throw away','shift','In Waste, choose stock, enter the lost amount in its displayed unit and give a reason. Avoid counting ingredients already deducted by sales.'],
+ ['Start a shift','start today daily track inventory stock delivery receive reorder low purchase supplies opening add quantity ingredient replenish restock','shift','Choose a business in Business Overview. Add each stock item in grams, mL or pieces with its total cost and reorder point. Receive adds deliveries.'],
+ ['Record sales','sell sold sales selling revenue transaction till pos register checkout','shift','Save a recipe or product first. In Record sale, choose it and enter the number sold. This deducts its inputs immediately. There is no automatic till connection.'],
+ ['Log waste','waste wastage spill spilled spoilage expire expired damaged loss losses shrinkage discard throw away','shift','In Log waste, choose stock, enter the lost amount in its displayed unit and give a reason. Avoid counting ingredients already deducted by sales.'],
  ['Compare invoices','invoice compare supplier prices higher increase upload csv files bills gst','compare','Upload an older and a newer CSV. Check pack sizes and GST, then confirm matches. Only confirmed comparisons count toward totals.'],
- ['Costs & margin','cost margin profit recipe ingredients servings calculate profitability gross formula','shift','In Recipes, list inputs per sale and the selling price excluding GST. Gross margin is sales less input costs, divided by sales. Waste is deducted separately.'],
+ ['Costs & margin','cost margin profit recipe ingredients servings calculate profitability gross formula','shift','In Products, list inputs per sale and the selling price excluding GST. Gross margin is sales less input costs, divided by sales. Waste is deducted separately.'],
  ['Privacy','private safe security store saved persist storage privacy login account refresh data download export history','shift','The shift lives in one tab. Download it before refreshing. Chat runs locally and does not read invoices. Keep downloaded reports private.'],
  ['Café','coffee cafe café latte espresso cappuccino barista beans milk drink','shift','For a café, add beans in grams and milk in mL. Save a drink recipe using your measured portions. Record sales and log spills separately.'],
- ['Bakery','bakery bake bread pastry flour dough batch rolls yield croissant','shift','In Bakery, divide each batch input by the actual number made. Record whole units per sale. Unsold finished goods are not tracked automatically.'],
+ ['Bakery','bakery bake bread pastry flour dough batch rolls yield croissant','shift','In Bakery, open Products and choose Make a batch. Enter ingredients used and actual yield. Sell the finished batch in Record sale.'],
  ['Grocery','grocery brand retail wholesale package packaging pouch supermarket packaged shop retailer','shift','In Grocery brand, add stock and packaging. Create a product per channel with its own price, then record units sold.'],
- ['Scan invoice','photo image scan camera ocr picture lab extraction','optional','Open Invoice lab, review the recognised text against the original and correct any uncertain values.'],
+ ['Scan invoice','photo image scan camera ocr picture lab extraction','optional','Open Scan invoice, review the recognised text against the original and correct any uncertain values.'],
  ['Manual entry','manual manually hand type single one product','manual','Enter the previous and current pack details for one product. Check that the units and GST basis match.'],
- ['Supplier message','negotiate negotiation email supplier message contact action report','actions','Compare invoices and confirm the matches first. Open Actions to review and edit a supplier message before sharing it.']
+ ['Supplier message','negotiate negotiation email supplier message contact action report','actions','Compare invoices and confirm the matches first. Open Actions to review and edit a supplier message before sharing it.'],
+ ['Invoice Results','results findings changes increases','insights','Open Invoice Results after confirming matches. Review shows the original lines. If there is no comparison, try the example first.'],
+ ['Pricing & Profit','target fee shipping calculator pricing price margin','simulate','Enter cost, selling price, fees and your target excluding GST. The minimum price updates immediately. Try sample numbers first if you prefer.'],
+ ['Supplier Comparison','quote delivery supplier comparison','quotes','Check the pack size and delivery charges before placing an order. Compare the delivered unit rate on the same GST basis.'],
+ ['Price history','price ledger history','ledger','Open Price history from Invoice Results to revisit prices saved in this session.'],
+ ['Import sales or stock','pos bulk import spreadsheet till opening received','shift','Open Import sales or stock. Choose a record type, paste rows with headings or select a CSV. Preview the matches before confirming. Sales need a saved product with a recipe.'],
+ ['Business Overview','overview dashboard action centre','shift','Check sales and waste here during your shift. Review low stock before ordering and save a backup at closing.'],
+ ['Shift log','activity transactions log','shift','Review each sale, delivery and waste entry in Shift log. Save a backup before closing this tab.'],
+ ['Order planner','plan order basket','basketBox','Use confirmed invoice products to plan an order. Check minimum orders and delivery charges before buying.'],
+ ['Credits','refund credit agreement','auditBox','Compare the agreed price with the invoice and check the quantity before requesting credit.'],
 ];
 const words=t=>t.toLowerCase().match(/[a-zé]+/g)?.map(w=>w.replace(/s$/,''))||[];
 // Multinomial naive Bayes, uniform priors and add-one smoothing.
 const docs=intents.map(([label,text])=>words(label+' '+text)),vocab=new Set(docs.flat());
 let last=-1,model=null;
 function classify(t){
+ if(/^(what about that|and then|how so|what next|tell me more|how|when|where|why|how do i do that|where is it)[?.! ]*$/i.test(t))return last;
+ const route=[[/price history/i,15],[/invoice results?|findings|see (the )?results|what changed/i,12],[/pricing|profit|target|margin|how much.*charge/i,13],[/quotes?|compare suppliers/i,14],[/pos\b|bulk|import (?:my )?(?:stock|sales)|spreadsheet|till export/i,16],[/overview|dashboard|action centre/i,17],[/shift log|transactions/i,18],[/plan.*order/i,19],[/credit|refund/i,20],[/photo|scan|paste.*invoice/i,9],[/compare.*invoice/i,3],[/record.*sale/i,1],[/log.*waste/i,2]].find(([r])=>r.test(t));
+ if(route)return route[1];
+ if(/losing money|lose money|my costs|costs rising|why.*expensive/i.test(t))return 17;
+ if(/how.*charge|selling price/i.test(t))return 13;
+
  const tokens=words(t).filter(w=>vocab.has(w));
  if(!tokens.length)return /more|that|again|next|how so|it\b/i.test(t)?last:-1;
  const scores=docs.map(d=>tokens.reduce((a,w)=>a+Math.log((1+d.filter(z=>z===w).length)/(d.length+vocab.size)),0));
@@ -1536,10 +1715,36 @@ function classify(t){
 }
 const chat=el('coach'),reply=el('coachReply'),ask=el('question'),go=el('goTopic'),topics=el('topics');
 const status=chat.querySelector('small');
-status.textContent='LOCAL CHAT · TOPIC MATCHING';
+status.textContent='CHECKING GEMINI…';
+const cloud=el('cloudChat');
+let questions=[],flight=null;
+const cloudNote=el('cloudStatus');
+fetch('/api/ready',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)})
+ .then(async response=>{
+   if(!response.ok)throw new Error();
+   const ready=(await response.json()).enabled===true;
+   el('cloudChoice').hidden=!ready;
+   cloudNote.textContent=ready?'Gemini is available. Enable it for conversational replies.':'Gemini is unavailable on this deployment. You can still ask for directions.';
+   status.textContent=ready?'GEMINI AVAILABLE':'LOCAL GUIDE';
+ }).catch(()=>{
+   cloudNote.textContent='Could not reach Gemini settings. You can still use the local guide.';
+   status.textContent='LOCAL GUIDE';
+ });
+cloud.onchange=()=>{questions=[];flight?.abort();status.textContent=cloud.checked?'GEMINI':'LOCAL GUIDE'};
+async function cloudReply(question){
+ const next=[...questions,question].slice(-4);
+ const control=flight=new AbortController(),timer=setTimeout(()=>control.abort(),32000);
+ try{
+ const r=await fetch('/api/guide',{method:'POST',credentials:'same-origin',referrerPolicy:'strict-origin-when-cross-origin',signal:control.signal,headers:{'Content-Type':'application/json','X-Rescue':'consent'},body:JSON.stringify({questions:next,page:screenName||'home'})});
+ if(!r.ok)throw Error();
+ const data=await r.json();
+ if(!cloud.checked||typeof data.answer!=='string'||!data.answer.trim())throw Error();
+ questions=next;status.textContent='GEMINI · '+data.ms+' ms';return data.answer
+ }finally{clearTimeout(timer);flight=null}
+}
 function say(t){const p=document.createElement('p');p.textContent=t;reply.append(p);reply.scrollTop=reply.scrollHeight}
-el('askGuide').onclick=e=>{e.preventDefault();chat.showModal();ask.querySelector('input').focus()};
-go.onclick=()=>{chat.close();if(go.dataset.example&&!stock.length){kind=Number(go.dataset.example);example();return}if(last>=0&&intents[last][2]==='shift'){if(last>=6&&last<=8)kind=last-6;tab=({1:2,2:3,4:1})[last]||0;draw()}};
+el('askGuide').onclick=e=>{e.preventDefault();chat.showModal();el('coachTitle').focus()};
+go.onclick=()=>{chat.close();if(go.dataset.example&&!stock.length){switchView(Number(go.dataset.example));if(!stock.length)example();else draw();return}if(last>=0&&intents[last][2]==='shift'){if(last>=6&&last<=8)switchView(last-6);tab=({1:2,2:3,4:1,16:5,17:5,18:4})[last]??0;draw();if(last===16)el('bulk').open=true}};
 const neb=el('nebHelp'),nebAsk=el('nebAsk');
 let connected=false;
 if(hosted)fetch('/api/status').then(r=>r.json()).then(c=>{
@@ -1564,36 +1769,81 @@ async function respond(t){
  if(ask.dataset.busy)return;
  ask.dataset.busy='yes';neb.hidden=true;go.hidden=true;say('You · '+t);
  const prev=last;
- const live=/\b(my|current|today|today's|left|remaining|summary|reorder|running low|so far)\b/i.test(t)&&/stock|inventory|summary|sales|profit|margin|reorder|running low|left|waste/i.test(t);
+ const live=!/where|how do|how can|when|find|open|go to|import|upload/i.test(t)&&/\b(my|current|today|today's|left|remaining|summary|reorder|running low|so far)\b/i.test(t)&&/stock|inventory|summary|sales|profit|margin|reorder|running low|left|waste/i.test(t);
  const sample=/\b(demo|sample|example)\b/i.test(t)&&!stock.length&&!/invoice/i.test(t);
- const idx=live?0:classify(t);
+ let idx=live?17:classify(t);
+ const page=routes[screenName]||'Home';
+ const smallTalk=/^(hi|hello|hey|good morning|good afternoon|how are you|thanks|thank you)[!.? ]*$/i.test(t);
+ 
+ if(smallTalk||/where am i/i.test(t))idx=-1;
  if(live||sample){
    const target=/bakery|bread|bake/i.test(t)?1:/grocery|retail/i.test(t)?2:/caf|coffee/i.test(t)?0:prev>=6&&prev<=8?prev-6:kind;
    const total=k=>events.reduce((n,a)=>n+(a[k]||0),0);
-   const summary=stock.length?(demo?'Example':'Current shift')+' · Sales '+price(total('sale'))+', waste '+price(total('waste'))+', after listed costs and waste '+price(total('sale')-total('cost')-total('waste'))+'. '+stock.map(s=>s.name+' '+s.q+' '+s.unit+(s.q<=s.min?' (reorder)':'')).join(' · '):'No stock entered yet. Open Today to add it or ask for a café, bakery or grocery example.';
+   const summary=stock.length?(demo?'Example':'Current shift')+' · Sales '+price(total('sale'))+', waste '+price(total('waste'))+', after listed costs and waste '+price(total('sale')-total('cost')-total('waste'))+'. '+stock.map(s=>s.name+' '+s.q+' '+s.unit+(s.q<=s.min?' (reorder)':'')).join(' · '):'No stock entered yet. Open Business Overview to add it or ask for a café, bakery or grocery example.';
    say('Rescue · '+(live?summary:'I can start a synthetic '+kinds[target]+' shift. Choose the button below to load it.'));
-   status.textContent='LOCAL SHIFT ASSISTANT';last=live?0:target+6;go.href='#shift';go.hidden=false;
-   go.textContent=live?'Open Daily tracker →':'Start '+kinds[target]+' example →';go.dataset.example=live?'':String(target);
+   status.textContent='LOCAL SHIFT ASSISTANT';last=live?17:target+6;go.href='#shift';go.hidden=false;
+   go.textContent=live?'Open Business Overview →':'Start '+kinds[target]+' example →';go.dataset.example=live?'':String(target);
    delete ask.dataset.busy;return
  }
  go.dataset.example='';
  let answer=idx<0?'I can help with stock, recipes, sales, waste and invoices. Which one would you like to work on?':intents[idx][3];
- status.textContent='CHECKING LOCAL AI…';
+ if(smallTalk)answer=/thank/i.test(t)?'You’re welcome. Want to keep going with '+(intents[prev]?.[0]||page)+'?':'Hi! You’re on '+page+'. Are you looking at costs, checking invoices or running a shift?';
+ if(idx===prev&&idx>=0)answer='Next, '+({12:'open Review and check pack sizes before using the totals.',13:'change one fee at a time and watch the minimum price.',16:'use one row per product. Unit price is the amount per sale, excluding GST.',17:'open Shift log to check the entries behind the totals.'}[idx]||'use the link below. '+answer);
+ if(/where am i/i.test(t))answer='You’re on '+page+'. What would you like to find?';
+ const external=cloud.checked&&!/[\d$@\n\r\t]/.test(t);
+ status.textContent=external?'ASKING GEMINI…':'CHECKING LOCAL AI…';
  try{
+ if(external){answer=await cloudReply(t)}else{
  const lm=globalThis.LanguageModel;
  if(!lm||await lm.availability()!=='available')throw Error();
- model??=await lm.create({initialPrompts:[{role:'system',content:'You are Rescue, a friendly food business app assistant. Answer in plain English in at most 45 words. Use only these app facts: '+intents.map(i=>i[3]).join(' ')+' Never invent numbers or perform calculations. Never claim actions were taken. Decline unrelated questions. No markdown.'}]});
- const result=await model.prompt('Previous topic: '+(intents[prev]?.[0]||'none')+'. Question: '+t,{signal:AbortSignal.timeout(15000)});
- if(!result.trim())throw Error();answer=result;status.textContent='ON-DEVICE GENERATIVE AI'
- }catch{model=null;status.textContent='LOCAL TOPIC MATCHING · PREWRITTEN REPLIES'}
+ model??=await lm.create({initialPrompts:[{role:'system',content:'You are Rescue, a friendly food business app assistant. Answer in plain English in at most 45 words. Use only these app facts: '+intents.map(i=>i[3]).join(' ')+' Never invent numbers or perform calculations. Never claim actions were taken. Converse normally, respond to greetings and follow-ups. Ask for clarification when needed. No markdown.'}]});
+ const result=await model.prompt('Current page: '+page+'. Suggested guidance: '+answer+'. Previous topic: '+(intents[prev]?.[0]||'none')+'. Question: '+t,{signal:AbortSignal.timeout(15000)});
+ if(!result.trim())throw Error();answer=result;status.textContent='ON-DEVICE GENERATIVE AI'}
+ }catch{model=null;status.textContent=external?'AI UNAVAILABLE · LOCAL GUIDE':'LOCAL GUIDE'}
  finally{delete ask.dataset.busy}
- say('Rescue · '+answer);last=idx;
+ say('Rescue · '+answer);if(idx>=0)last=idx;
  if(idx>=0&&hosted){
  neb.hidden=false;neb.dataset.topic=String(idx);nebAsk.hidden=!connected;
  el('nebNote').textContent=connected?'Send only the standard “'+intents[idx][0]+'” topic to Nebius DeepSeek? Your words and records stay here. Uses one of four shared daily requests.':'Nebius unavailable. Local answers still work.';
 }
 if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
 }
-for(const label of ['Start a shift','My shift summary','Bakery example','Compare invoices']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
+for(const label of ['How do I compare invoices?','Show my shift summary','How much should I charge?','How do I log waste?']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
 ask.onsubmit=e=>{e.preventDefault();const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};
 })();
+
+function sheet(raw){
+ if(!raw.includes('\t'))return raw;
+ return raw.trimEnd().split(/\r?\n/).map(row=>row.split('\t').map(x=>'"'+x.replaceAll('"','""')+'"').join(',')).join('\n')
+}
+$('pasteRun').onclick=()=>{
+ const k=$('slot').value,v=$('pasted').value;
+ if(!v.trim()||v.length>500000){$('pasteNote').textContent='Paste up to 500 KB of text.';return}
+ let data=sheet(v);
+ if($('pasteType').value==='lines'){
+ const rows=v.trim().split(/\r?\n/).map(photoLine);
+ if(rows.some(x=>!x)){$('pasteNote').textContent='Check every line against the example. No lines imported.';return}
+ data=TEMPLATE.split('\n')[0]+'\n'+rows.map(x=>[x.item,x.pack_size,x.unit,x.pack_count,x.price].join(',')).join('\n')
+ }
+ readFile(new File([data],'Pasted-'+k+'.csv'),k);$('pasted').value='';$('pasteNote').textContent='';visit('compare')
+};
+$('photoJump').onclick=()=>{visit('manual');const box=$($('slot').value+'_scan');box.open=true;box.scrollIntoView()};
+function planPrice(values){
+ const [cost,sale,fee,ship,pay,target,qty]=values.map((v,i)=>{
+ if(!(i===6?/^[1-9]\d{0,5}$/:/^\d{1,6}(\.\d{1,2})?$/).test(v))throw Error('Enter amounts and rates with up to two decimals and a whole sales quantity.');
+ return i===6?+v:Math.round(+v*100)
+ });
+ const rates=fee+ship+pay,left=10000-rates-target;
+ if(!cost||!sale||left<=0)throw Error('Use positive cost and price. Fees and target must total less than 100%.');
+ const net=sale*(10000-rates)-cost*10000;
+ return {margin:net/sale/100,gap:target/100-net/sale/100,floor:Math.ceil(cost*10000/left),weekly:Number((BigInt(net)*BigInt(qty)+(net<0?-5000n:5000n))/10000n)}
+}
+function updatePlan(){
+ const out=$('planOut'),money=c=>'$'+(c/100).toFixed(2);
+ try{
+ const r=planPrice([...$('pricePlan').querySelectorAll('input')].map(i=>i.value));
+ out.textContent='Minimum price '+money(r.floor)+' · Margin '+r.margin.toFixed(2)+'% · '+(r.gap>0?r.gap.toFixed(2)+' points below target':'Target met')+' · Estimated weekly contribution '+money(r.weekly);
+ }catch(e){out.textContent=e.message}
+}
+$('pricePlan').oninput=updatePlan;
+$('priceDemo').onclick=()=>{[...$('pricePlan').querySelectorAll('input')].forEach((e,i)=>e.value=['6.07','10','15','12','3','30','100'][i]);updatePlan()};
