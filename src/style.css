@@ -820,3 +820,4 @@ body[data-screen=shift] #askGuide{bottom:calc(82px + env(safe-area-inset-bottom)
 .coachSettings summary{cursor:pointer;min-height:44px;padding-block:10px}
 .coachSettings small{margin-inline-start:8px}
 .coachSettings label[hidden]{display:none}
+.impact-cell{white-space:normal;overflow-wrap:break-word;font-variant-numeric:tabular-nums}

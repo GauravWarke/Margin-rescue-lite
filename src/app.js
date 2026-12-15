@@ -1,5 +1,5 @@
 import { offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
-import { SAMPLE_OLD, SAMPLE_NEW } from "./samples.js";
+import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
 const $ = (id) => document.getElementById(id);
 const reportMark="Margin Rescue Lite™ · © 2026 report design";
@@ -61,7 +61,17 @@ function run(a, b, sample, jump=true, manualTax=null) {
   if (!res.rows.length && !res.onlyA.length && !res.onlyB.length) { $("results").hidden = true; return; }
   state.result = res; state.byCost=true; state.notes=new Map(); $('focusItem').value='';
   $("sales").value=sample?"5000":"";$("cost").value=sample?"2000":"";$("reverse").value="0";
-  if(sample){for(const invoice of [res.A,res.B])for(const l of invoice.lines)l.raw="DEMO · "+l.raw;for(const r of res.rows)if(r.status==="auto"&&r.reliable)state.decisions[rowKey(r)]="confirmed";const c=res.rows.find(x=>/coffee/i.test(x.b.item));if(c)state.usage[rowKey(c)]=10;}
+  if (sample) {
+    for (const invoice of [res.A,res.B]) for (const line of invoice.lines) line.raw = "DEMO · " + line.raw;
+    for (const row of res.rows) {
+      if (row.status !== "auto" || !row.reliable) continue;
+      const key = rowKey(row);
+      state.decisions[key] = "confirmed";
+      if (row.direction === "up" && Object.hasOwn(SAMPLE_WEEKLY_USAGE, row.b.item)) {
+        state.usage[key] = SAMPLE_WEEKLY_USAGE[row.b.item];
+      }
+    }
+  }
   $("results").hidden = false;
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.f === "all"));
   render();
@@ -132,6 +142,13 @@ function renderTable() {
   box.replaceChildren(head, ...rows.map(buildRow));
 }
 
+function impactLabel(row, impact) {
+  if (impact === null) return "—";
+  const usage = state.usage[rowKey(row)];
+  const label = impact > 0 ? "extra" : impact < 0 ? "less" : "change";
+  return money(Math.abs(impact)) + " " + label + " per week at " + usage + " " + row.displayUnit;
+}
+
 function buildRow(r) {
   const key = rowKey(r), st = statusOf(r), open = state.open.has(key);
   const w = isCounted(r,state.decisions) ? weeklyImpact(r, state.usage) : null;
@@ -147,7 +164,7 @@ function buildRow(r) {
     el("span", { class: "num", text: showNums ? `${unitMoney(r.unitA)} / ${r.displayUnit}` : "-" }),
     el("span", { class: "num", text: showNums ? `${unitMoney(r.unitB)} / ${r.displayUnit}` : "-" }),
     chip,
-    el("span", { class: "num impact-cell", text: w === null ? "-" : (w >= 0 ? "+" : "") + money(w) + "/wk" }),
+    el("span", { class: "num impact-cell", text: impactLabel(r, w) }),
   );
   trow.dataset.key = key;
   const item = el("div", { class: "item " + (st === "check" ? "check" : st) }, trow);
@@ -186,7 +203,7 @@ function buildDetail(r, st) {
       if($("qItem").value===key){$("qUse").value=state.usage[key]??"";$("qOutput").hidden=true;$("qVerify").checked=false}
       const cell = inp.closest(".item").querySelector(".impact-cell");
       const wv = weeklyImpact(r, state.usage);
-      cell.textContent = wv === null ? "-" : (wv >= 0 ? "+" : "") + money(wv) + "/wk";
+      cell.textContent = impactLabel(r, wv);
     });
     d.append(el("label", { class: "use" }, "I use about", inp, `${r.displayUnit} per week`));
   }
@@ -220,7 +237,7 @@ function renderImpactOnly() {
   rankActions();
   scenario();
   if (!s.impactRows) { box.textContent = "Enter usage in the table to see an estimate."; return; }
-  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `Based on ${s.impactRows} item${s.impactRows > 1 ? "s" : ""} where you entered usage. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
+  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `Based on ${s.impactRows} item${s.impactRows > 1 ? "s" : ""} with ${state.sample ? "example or edited usage" : "entered usage"}. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
 }
 
 function renderOutputs() {

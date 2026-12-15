@@ -46,11 +46,11 @@ ok(f.contentWindow.getComputedStyle(q('.pack')).animationName==='none','animatio
 q("#forward").click();ok(q("#caption").textContent.includes("bottles"),"carousel");q("#backward").click();q(".pos0").click();ok(q(".detail").textContent.toLowerCase().includes("coffee"),"coffee evidence");
 q('#motion').click();
 q('#btn-sample').click();
-input(q('#slider'),'50');ok(q('#recoverText').textContent.includes('18.89'),'remaining increase');ok(q('#forecast').textContent.includes('59.62%'),'slider');
+input(q('#slider'),'50');ok(q('#recoverText').textContent.includes('27.99'),'remaining increase');ok(q('#forecast').textContent.includes('59.44%'),'slider');
 input(q('#slider'),'0');
 q('.barlink').click();ok(q('.detail')!==null,'bar navigation');
 q('#btn-sample').click();
-ok(q('#forecast').textContent.includes('59.24%'),'margin');
+ok(q('#forecast').textContent.includes('58.88%'),'margin');
 input(q('#reverse'),'100');ok(q('#forecast').textContent.includes('60.00% → 60.00%'),'negotiation');
 input(q('#reverse'),'0');
 q('#insights [href="#ledger"]').click();page('ledger');input(q('#venue'),'Test');input(q('#vendor'),'Beans');input(q('#when'),'2026-12-14');
@@ -85,7 +85,7 @@ q('.deskTabs [href="#auditBox"]').click();q('#priorCheck').selectedIndex=1;q('#p
 input(q('#invoiceRef'),'DEMO-13');input(q('#invoiced'),'2');q('#auditOK').click();q('#auditForm .primary').click();
 ok(q('#auditResult').innerText.includes('Still above agreement'),'follow up');
 q('[data-pane=reviewPane]').click();find('.trow','coffee').click();input(q('.use input'),'10');
-ok(q('#impact').textContent.includes('1964.44'),'coffee impact');
+ok(find('.trow','coffee').textContent.includes('extra per week at 10 kg'),'coffee impact');
 ok(d.documentElement.scrollWidth<=w,'sample width');
 find('.trow','olive').click();find('button','yes, same').click();find('.item','olive').querySelector('.decide button:last-child').click();q('[data-pane=actions]').click();
 page('actions');
@@ -104,7 +104,7 @@ const choices=q('#focusItem');choices.value=[...choices.options].find(x=>/coffee
 ok(q('#draft').value.includes('30.60')&&!/almond/i.test(q('#draft').value),'focused ask');
 input(q('#draft'),'edited ask');choices.value='';choices.onchange();ok(/almond/i.test(q('#draft').value),'full ask');
 choices.value=[...choices.options].find(x=>/coffee/i.test(x.text)).value;choices.onchange();ok(q('#draft').value==='edited ask','draft retained');
-let blob;const win=f.contentWindow;let printed=false;win.print=()=>printed=true;q('#print').click();ok(printed&&q('#paper').textContent.includes('1964.44'),'print');win.URL.createObjectURL=b=>{blob=b;return 'blob:check'};
+let blob;const win=f.contentWindow;let printed=false;win.print=()=>printed=true;q('#print').click();ok(printed&&q('#paper').textContent.includes('2910.84'),'print');win.URL.createObjectURL=b=>{blob=b;return 'blob:check'};
 d.addEventListener('click',e=>{if(e.target.download)e.preventDefault()});
 q('#saveChecks').click();ok(JSON.parse(await blob.text()).checks[0].outstanding===1200,'credit export');
 q('#btn-export').click();let csv=await blob.text();ok(csv.includes('rejected')&&csv.includes('37.78'),'export blob');
