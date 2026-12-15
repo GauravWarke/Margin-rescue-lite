@@ -19,7 +19,8 @@ export default async function handler(req, res) {
   if (payload) headers.set('Content-Length', String(Buffer.byteLength(payload)))
   const request = new Request(origin + '/api/guide', { method: req.method, headers, body: payload })
   const key = process.env.GEMINI_API_KEY
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+  const model = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest'
+  let providerFailure;
   const response = await worker.fetch(request, {
     CHAT_LIMIT: { limit: allowRequest },
     AI: key && { async run(_model, { messages }) {
@@ -29,17 +30,24 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: messages[0].content }] },
           contents: [{ parts: [{ text: messages[1].content }] }],
-          generationConfig: { maxOutputTokens: 320, thinkingConfig: { thinkingBudget: 0 }, temperature: 0.3 }
+          generationConfig: { maxOutputTokens: 700, temperature: 0.3 }
         }),
-        signal: AbortSignal.timeout(12000)
+        signal: AbortSignal.timeout(28000)
+      }).catch(error => {
+        providerFailure = error.name === 'TimeoutError' ? 'provider_timeout' : 'provider_connection';
+        throw error;
       })
-      if (!result.ok) throw new Error('Gemini unavailable')
+      if (!result.ok) {
+        providerFailure = result.status === 429 ? 'provider_quota' : [400,401,403].includes(result.status) ? 'provider_configuration' : result.status === 404 ? 'model_unavailable' : 'provider_unavailable'
+        throw new Error('Gemini unavailable')
+      }
       const data = await result.json()
-      return { response: data.candidates?.[0]?.content?.parts?.map(part => part.text ?? '').join('') }
+      return { response: data.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text ?? '').join('') }
     } }
   })
   res.setHeader('Cache-Control', 'no-store')
   const data = await response.json()
   if (response.ok) data.model = model
+  if (providerFailure) data.reason = providerFailure
   return res.status(response.status).json(data)
 }

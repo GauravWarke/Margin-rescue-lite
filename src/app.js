@@ -1733,7 +1733,7 @@ fetch('/api/ready',{cache:'no-store',credentials:'same-origin',signal:AbortSigna
 cloud.onchange=()=>{questions=[];flight?.abort();status.textContent=cloud.checked?'GEMINI':'LOCAL GUIDE'};
 async function cloudReply(question){
  const next=[...questions,question].slice(-4);
- const control=flight=new AbortController(),timer=setTimeout(()=>control.abort(),15000);
+ const control=flight=new AbortController(),timer=setTimeout(()=>control.abort(),32000);
  try{
  const r=await fetch('/api/guide',{method:'POST',credentials:'same-origin',referrerPolicy:'strict-origin-when-cross-origin',signal:control.signal,headers:{'Content-Type':'application/json','X-Rescue':'consent'},body:JSON.stringify({questions:next,page:screenName||'home'})});
  if(!r.ok)throw Error();
