@@ -1602,7 +1602,7 @@ function draw(note=''){
  tab===2?items.length?form('sell',pick('Product',items)+field('Units sold','qty'),'Record sale'):action(1,'Add a product'):
  form('waste',pick('Stock',list())+field('Quantity lost','qty')+field('Reason','title','text'),'Record waste'))+'</section>';
  }
- root.innerHTML='<div class="vShell"><aside><a class="vBrand" href="#home">'+icon(1)+' Margin Rescue</a><nav aria-label="Business">'+[5,0,1,6,4].map(i=>action(i,i===5?'Overview':i===6?'Tools':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav><a href="#home">← Home</a></aside><div class="vBody"><div class="vTop"><span>V3 PREVIEW &nbsp; / &nbsp; '+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
+ root.innerHTML='<div class="vShell"><aside><a class="vBrand" href="#home">'+icon(1)+' Margin Rescue</a><nav aria-label="Business">'+[5,0,1,6,4].map(i=>action(i,i===5?'Overview':i===6?'Tools':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav><a class="homeButton" href="#home"><span aria-hidden="true">←</span> Home</a></aside><div class="vBody"><div class="vTop"><span>V3 PREVIEW &nbsp; / &nbsp; '+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
  '<div class="vTools"><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
  wireImport();el('business').onchange=e=>{switchView(+e.target.value);draw()};
  el('restoreFile').onchange=async e=>{
@@ -1726,7 +1726,7 @@ async function cloudReply(question){
  }finally{clearTimeout(timer);flight=null}
 }
 function say(t){const p=document.createElement('p');p.textContent=t;reply.append(p);reply.scrollTop=reply.scrollHeight}
-el('askGuide').onclick=e=>{e.preventDefault();chat.showModal();ask.querySelector('input').focus()};
+el('askGuide').onclick=e=>{e.preventDefault();chat.showModal();el('coachTitle').focus()};
 go.onclick=()=>{chat.close();if(go.dataset.example&&!stock.length){switchView(Number(go.dataset.example));if(!stock.length)example();else draw();return}if(last>=0&&intents[last][2]==='shift'){if(last>=6&&last<=8)switchView(last-6);tab=({1:2,2:3,4:1,16:5,17:5,18:4})[last]??0;draw();if(last===16)el('bulk').open=true}};
 const neb=el('nebHelp'),nebAsk=el('nebAsk');
 let connected=false;
@@ -1791,7 +1791,7 @@ async function respond(t){
 }
 if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
 }
-for(const label of ['Start a shift','My shift summary','Bakery example','Compare invoices']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
+for(const label of ['How do I compare invoices?','Show my shift summary','How much should I charge?','How do I log waste?']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
 ask.onsubmit=e=>{e.preventDefault();const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};
 })();
 

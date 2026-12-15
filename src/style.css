@@ -804,3 +804,19 @@ body[data-screen=shift] #askGuide{bottom:calc(82px + env(safe-area-inset-bottom)
 @media(max-width:660px){#extras .bakes{grid-template-columns:1fr}.mast nav a,#pageBar nav a{white-space:normal;text-align:center;font-size:13px;padding:6px}}
 #bulk{margin:16px 0}#bulk summary{font-weight:bold;cursor:pointer}#bulk input,#bulk textarea,#bulk select,#pasted,#pasteType{display:block;width:100%;max-width:100%;margin:12px 0;padding:10px;border:1px solid #9ab39f;border-radius:12px}#rowsCheck{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
 #planOut{background:#e4eddf;padding:18px;border-radius:15px;font-weight:700}#pricePlan .deskGrid{margin-top:15px}#pricePlan input{width:100%;min-width:0}#pricePlan label{min-width:0}
+
+.footerLinks,.foot{text-align:center}
+.footerLinks{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.65rem 1.5rem;padding:1.5rem 1rem}
+.homeButton,.vShell aside .homeButton{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;padding:.5rem 1rem;border:1px solid #b7c5b4;border-radius:24px;background:#fffaf1;color:#19392d;text-decoration:none;font-weight:700;max-width:100%}
+.toolTop a.homeButton:first-child:before{content:none}
+.vShell aside .homeButton{align-self:flex-start;margin:.75rem 0}
+.homeButton:hover,.vShell aside .homeButton:hover{background:#d4e4c5;color:#19392d}
+.coachHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.coachBrand{font-weight:700}
+#coachTitle:focus{outline:none}
+#coach .coachSuggestions{font-size:.875rem;margin:12px 0 4px}
+#coachReply:empty{display:none}
+.coachSettings{margin-top:12px;font-size:.875rem}
+.coachSettings summary{cursor:pointer;min-height:44px;padding-block:10px}
+.coachSettings small{margin-inline-start:8px}
+.coachSettings label[hidden]{display:none}
