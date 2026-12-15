@@ -41,7 +41,7 @@ The bundled OCR components are Tesseract.js 5.1.1, tesseract.js-core 5.1.1 LSTM 
 Example in Actions: choose coffee, enter 32 for the 900 g pack at 10 kg/week and check the terms. Estimated annual costs decrease by AUD 1155.56 against today but remain AUD 808.89 above the previous rate.
 
 ## 2.2 daily tracker
-Open Ask Rescue and request a café example, then confirm. Sell 100 espressos at $4 using 18 g each from 10 kg costing $300. Expect 8200 g and $346 after stock. Waste 200 g to reach 8000 g and $340. Ask for My shift summary. Download before refreshing. Shift exports use cents. No reload/import, automatic POS feed, shared accounts or stock sync. Views share a session. Use whole g, mL or each and GST-exclusive AUD. Only recorded costs count. Chat uses local actions and topic matching, with optional browser LanguageModel generation for questions. No remote chat service.
+Open Ask Rescue and request a café example, then confirm. Sell 100 espressos at $4 using 18 g each from 10 kg costing $300. Expect 8200 g and $346 after stock. Waste 200 g to reach 8000 g and $340. Ask for My shift summary. Download before refreshing. Shift exports use cents. No reload/import, automatic POS feed, shared accounts or stock sync. Views share a session. Use whole g, mL or each and GST-exclusive AUD. Only recorded costs count. Chat uses local actions and topic matching, with optional browser LanguageModel generation for questions. Optional Nebius help sends fixed topics only. See [Nebius setup](src/NEBIUS.md).
 Run bash verify.sh from src, then copy src/worker/index.js to worker/index.js before building. Serve the bundled review HTML as index.html beside tests/viewport.html (same directory) for browser checks without an installed language model.
 
 ## Licence

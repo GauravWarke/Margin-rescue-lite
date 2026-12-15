@@ -1540,9 +1540,29 @@ status.textContent='LOCAL CHAT · TOPIC MATCHING';
 function say(t){const p=document.createElement('p');p.textContent=t;reply.append(p);reply.scrollTop=reply.scrollHeight}
 el('askGuide').onclick=e=>{e.preventDefault();chat.showModal();ask.querySelector('input').focus()};
 go.onclick=()=>{chat.close();if(go.dataset.example&&!stock.length){kind=Number(go.dataset.example);example();return}if(last>=0&&intents[last][2]==='shift'){if(last>=6&&last<=8)kind=last-6;tab=({1:2,2:3,4:1})[last]||0;draw()}};
+const neb=el('nebHelp'),nebAsk=el('nebAsk');
+let connected=false;
+if(hosted)fetch('/api/status').then(r=>r.json()).then(c=>{
+ connected=!!c.live&&!!c.chat_model;
+ if(!connected)el('nebNote').textContent='Nebius unavailable. Local answers still work.';
+}).catch(()=>{});
+nebAsk.onclick=async()=>{
+ if(!connected||ask.dataset.busy||neb.hidden)return;
+ const topic=neb.dataset.topic;
+ ask.dataset.busy='yes';nebAsk.disabled=true;status.textContent='ASKING NEBIUS…';
+ try{
+ const r=await fetch('/api/chat',{method:'POST',headers:{'X-Review':'1','X-Consent':'yes'},body:topic,signal:AbortSignal.timeout(33000)});
+ if(!r.ok)throw Error();
+ const data=await r.json();
+ if(!data.answer)throw Error();
+ status.textContent='NEBIUS · TOPIC HELP';
+ say(data.answer+' — '+data.model+' · '+data.elapsed_ms+' ms'+(data.tokens==null?'':' · '+data.tokens+' tokens'));
+ }catch{status.textContent='NEBIUS UNAVAILABLE';say('No cloud answer returned. The local answer above is still available.')}
+ finally{delete ask.dataset.busy;nebAsk.disabled=false}
+};
 async function respond(t){
  if(ask.dataset.busy)return;
- ask.dataset.busy='yes';go.hidden=true;say('You · '+t);
+ ask.dataset.busy='yes';neb.hidden=true;go.hidden=true;say('You · '+t);
  const prev=last;
  const live=/\b(my|current|today|today's|left|remaining|summary|reorder|running low|so far)\b/i.test(t)&&/stock|inventory|summary|sales|profit|margin|reorder|running low|left|waste/i.test(t);
  const sample=/\b(demo|sample|example)\b/i.test(t)&&!stock.length&&!/invoice/i.test(t);
@@ -1568,7 +1588,11 @@ async function respond(t){
  }catch{model=null;status.textContent='LOCAL TOPIC MATCHING · PREWRITTEN REPLIES'}
  finally{delete ask.dataset.busy}
  say('Rescue · '+answer);last=idx;
- if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
+ if(idx>=0&&hosted){
+ neb.hidden=false;neb.dataset.topic=String(idx);nebAsk.hidden=!connected;
+ el('nebNote').textContent=connected?'Send only the standard “'+intents[idx][0]+'” topic to Nebius DeepSeek? Your words and records stay here. Uses one of four shared daily requests.':'Nebius unavailable. Local answers still work.';
+}
+if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
 }
 for(const label of ['Start a shift','My shift summary','Bakery example','Compare invoices']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
 ask.onsubmit=e=>{e.preventDefault();const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};

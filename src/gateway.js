@@ -1,4 +1,4 @@
-// Only synthetic slots can leave this worker. Never proxy user-supplied text.
+// Only fixed help topics and synthetic invoice samples may be sent to Nebius.
 const MODEL='Qwen/Qwen3-30B-A3B-Instruct-2507';
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const sourceFor=slot=>'Espresso beans | '+(slot==='a'?'1 kg':'900 g')+' | pack count 1 | pack price AUD 34.00';
@@ -38,9 +38,10 @@ async function extract(env,slot,day){
 }
 async function api(request,env,url){
  const db=env.DB,path=url.pathname,day=new Date().toISOString().slice(0,10);
- if(request.method==='GET'&&path==='/api/status')return json({live:!!env.NEBIUS_API_KEY&&!!db,model:MODEL});
+ if(request.method==='GET'&&path==='/api/status')return json({live:!!env.NEBIUS_API_KEY&&!!db,chat_model:CHAT_MODEL,model:MODEL});
  if(!db)return json({error:'offline'},503);
  if(request.method==='POST'&&(request.headers.get('Origin')!==url.origin||request.headers.get('X-Review')!=='1'))return json({},403);
+ if(path==='/api/chat'&&request.method==='POST')return explain(request,env,day);
  if(path==='/api/extract'&&request.method==='POST'){
    const slot=await request.text();
    if(!['a','b'].includes(slot)||request.headers.get('X-Consent')!=='yes')return json({},400);
@@ -72,4 +73,41 @@ async function metrics(request,db,path,day){
  }else if(request.method!=='GET')return json({},405);
  const {results}=await db.prepare('SELECT kind,n FROM review_totals').all();
  return json({counts:Object.fromEntries(results.map(r=>[r.kind,r.n]))});
+}
+
+// Only fixed topic IDs are accepted. Never send free text, invoices or shift data.
+const CHAT_MODEL='deepseek-ai/DeepSeek-R1-0528';
+const helpTopics=[
+ 'Today > Stock: add opening quantities in grams, mL or pieces, total cost excluding GST and reorder point. Receive adds deliveries.',
+ 'Today > Sales: save a recipe or product first, choose the item, then record units sold. The till is not connected.',
+ 'Today > Waste: select the stock item, quantity lost and reason. Avoid double counting recipe usage.',
+ 'Compare: select both CSVs, check sample rows and apply each mapping. Check GST and confirm matches.',
+ 'Today > Recipes: enter measured quantities per serving and selling price excluding GST. Menu margins shows the minimum price for a target margin.',
+ 'Shift data is in this tab only. Download the shift before refresh. Invoice CSVs are processed locally.',
+ 'Café: record beans in grams, milk in mL and a measured recipe per drink. Record sales and separate spills.',
+ 'Bakery: divide batch inputs by actual yield and enter whole units per sale. Unsold goods require manual tracking.',
+ 'Grocery brand: record packaging and contents as stock, then create a product per sales channel.',
+ 'Invoice lab: check extracted text against the original and correct uncertain values before comparing.',
+ 'Manual entry: enter both pack descriptions, unit, prices and GST basis for one product.',
+ 'Actions: compare invoices, confirm matches and review the supplier draft before manually sharing.'
+];
+async function explain(request,env,day){
+ if(request.headers.get('X-Consent')!=='yes'||Number(request.headers.get('Content-Length'))>2)return json({},400);
+ const id=await request.text();
+ if(!/^(?:[0-9]|1[01])$/.test(id))return json({},400);
+ if(!env.NEBIUS_API_KEY)return json({error:'unconfigured'},503);
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS limits_daily(day TEXT PRIMARY KEY,n INTEGER,last INTEGER)').run();
+ if(!await reserve(env.DB,day))return json({error:'limit'},429);
+ const start=Date.now();
+ const response=await fetch('https://api.tokenfactory.nebius.com/v1/chat/completions',{
+ method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+ headers:{Authorization:'Bearer '+env.NEBIUS_API_KEY,'Content-Type':'application/json'},
+ body:JSON.stringify({model:CHAT_MODEL,max_tokens:1024,messages:[
+ {role:'system',content:'You are Rescue, a helpful Margin Rescue assistant. Explain the supplied app instructions in under 50 words. Plain English only. Do not add facts, figures, calculations or claims of actions taken.'},
+ {role:'user',content:[{type:'text',text:helpTopics[Number(id)]}]}]})});
+ if(!response.ok)throw Error();
+ const result=await response.json(),choice=result.choices?.[0],answer=choice?.message?.content;
+ if(result.model!==CHAT_MODEL||choice?.finish_reason!=='stop'||typeof answer!=='string'||!answer.trim()||answer.length>900||/<\/?think/i.test(answer))throw Error();
+ const tokens=result.usage?.total_tokens;
+ return json({answer:answer.trim(),model:result.model,elapsed_ms:Date.now()-start,tokens:Number.isSafeInteger(tokens)&&tokens>=0?tokens:null});
 }

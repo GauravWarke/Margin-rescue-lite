@@ -41,3 +41,27 @@ for(const asset of ['worker.min.js','tesseract.min.js','eng.traineddata.gz','tes
  assert.ok(readFileSync('ocr/'+asset).equals(Buffer.from(await response.arrayBuffer())));
 }
 console.log('On-device OCR dependencies served intact');
+await status('chat','invoice text',400);
+await status('chat','12',400);
+await status('chat','0',403,'https://elsewhere.invalid');
+assert.equal((await worker.fetch(new Request(site+'/api/chat',{method:'POST',headers:{origin:site,'X-Review':'1'},body:'1'}),env)).status,400);
+delete env.NEBIUS_API_KEY;
+await status('chat','0',503);
+env.NEBIUS_API_KEY='placeholder';
+db.exec('DELETE FROM limits_daily');
+const deep='deepseek-ai/DeepSeek-R1-0528';
+let content='Add your opening stock.';
+globalThis.fetch=async(url,opts)=>{
+ assert.equal(url,'https://api.tokenfactory.nebius.com/v1/chat/completions');
+ const payload=JSON.parse(opts.body);
+ assert.equal(payload.model,deep);
+ assert.match(payload.messages[1].content[0].text,/opening quantities/);
+ return Response.json({model:deep,choices:[{finish_reason:'stop',message:{content,reasoning_content:'private'}}],usage:{total_tokens:44}});
+};
+const chatResult=await (await call('/api/chat','0')).json();
+assert.equal(chatResult.answer,content);assert.equal(chatResult.tokens,44);assert.equal(chatResult.model,deep);
+assert.ok(chatResult.elapsed_ms>=0&&!JSON.stringify(chatResult).includes('private'));
+await status('chat','0',429);
+db.exec('DELETE FROM limits_daily');content='<think>private</think>';await status('chat','0',503);
+db.exec('DELETE FROM limits_daily');globalThis.fetch=async()=>{throw Error('offline')};await status('chat','0',503);
+console.log('DeepSeek chat checks passed with simulated responses');
