@@ -2,10 +2,19 @@ import worker from '../rescue.mjs'
 
 let count = 0
 let minute = 0
-function allowRequest() {
+// Per warm instance only. Forget all counters each minute.
+const clients = new Map()
+function allowRequest(client) {
   const current = Math.floor(Date.now() / 60000)
-  if (current !== minute) { minute = current; count = 0 }
-  return { success: ++count <= 15 }
+  if (current !== minute) { minute = current; count = 0; clients.clear() }
+  if (count >= 15) return { success: false }
+  if (client) {
+    const used = clients.get(client) || 0
+    if (used >= 6) return { success: false }
+    clients.set(client, used + 1)
+  }
+  count++
+  return { success: true }
 }
 
 export default async function handler(req, res) {
@@ -22,7 +31,7 @@ export default async function handler(req, res) {
   const model = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest'
   let providerFailure;
   const response = await worker.fetch(request, {
-    CHAT_LIMIT: { limit: allowRequest },
+    CHAT_LIMIT: { limit: () => allowRequest(req.headers["x-vercel-forwarded-for"]) },
     AI: key && { async run(_model, { messages }) {
       const result = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
         method: 'POST',
