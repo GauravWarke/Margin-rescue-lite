@@ -2,6 +2,9 @@ import { offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,sugge
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
 const $ = (id) => document.getElementById(id);
+$("resetView").addEventListener("click", () => {
+  if (confirm("Reset this tab? Unsaved invoices, shift data and drafts will be lost.")) location.reload();
+});
 const reportMark="Margin Rescue Lite™ · © 2026 report design";
 const state = { texts: { a: null, b: null }, result: null, decisions: {}, usage: {}, filter: "all", open: new Set(), sample: false };
 
@@ -193,6 +196,7 @@ function buildDetail(r, st) {
       el("button", { class: "btn sm ghost", onclick: () => decide(r, "rejected"), text: dec === "rejected" ? "Rejected" : "No, different" })));
   }
   if (r.reliable && isCounted(r, state.decisions)) {
+    const key = rowKey(r);
     const inp = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": `Weekly usage of ${r.b.item} in ${r.displayUnit}`, value: state.usage[rowKey(r)] ?? "" });
     inp.addEventListener("input", () => {
       const v = /^\d{1,9}(?:\.\d{1,6})?$/.test(inp.value)?Number(inp.value):NaN;
