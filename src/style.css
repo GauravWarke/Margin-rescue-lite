@@ -821,3 +821,9 @@ body[data-screen=shift] #askGuide{bottom:calc(82px + env(safe-area-inset-bottom)
 .coachSettings small{margin-inline-start:8px}
 .coachSettings label[hidden]{display:none}
 .impact-cell{white-space:normal;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
+
+#coffeeForm fieldset { min-width: 0; border: 1px solid #9aab9b; border-radius: 1rem; padding: 1rem; }
+#coffeeForm fieldset label { display: grid; gap: .25rem; margin-block: .5rem; }
+#coffeeForm input { min-width: 0; width: 100%; }
+#coffeeForm button { margin-block-start: 1rem; }
+#coffeeResult { overflow-wrap: anywhere; }

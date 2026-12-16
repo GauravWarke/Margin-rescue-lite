@@ -1,17 +1,23 @@
-# Margin Rescue V3 review
+# Margin Rescue Lite V3
 
-This branch runs the review website and its optional AI guide as a single Cloudflare Worker. No Nebius keys are used. Do not change the production domain.
+[Public demo](https://margin-rescue-lite.vercel.app/) · Free, no account required.
 
-## Independent preview
+## Quick check
 
-Connect the v3-cloud-review branch in Cloudflare Workers Builds. Use the repository root, build command npm run build and deploy command npx wrangler deploy. Alternatively, with Node 22 and an authenticated Wrangler environment run npm test and npm run deploy. Use a free account and verify current Workers AI quotas before enabling. No keys go into the repository. Workers AI uses the AI binding and CHAT_LIMIT limits each network address to six requests per minute per location. Cloudflare service limits apply. Optional VISITS analytics counts page loads only when bound. No invoice content is included. The Pages middleware is for the earlier static fallback only.
+Choose Try an example. Open Review and expand the espresso beans. The pack stays at $34 but shrinks from 1 kg to 900 g. The new rate is $37.78/kg. At 5 kg per week the estimated extra cost is $18.89/week. At 10 kg it is $37.78/week. Open Actions to review a $30.60 target for the smaller pack, edit the message and download the report. The app does not send the message.
 
-## Review
+## Using your own records
 
-Open the workers.dev address in a signed-out browser. Check /api/ready for enabled true. In the floating chat, enable Cloudflare AI, ask where to check margins and follow up with “What next?”. Verify the Cloudflare label and time, open the suggested tool and try the sample. Turn off AI and test again. Ask for a shift summary. This always runs locally. Never enter business secrets in chat. Turning on AI sends the last four eligible questions since opt-in and the current page name to Cloudflare. No invoice or shift fields are attached. Chat is displayed as plain text. The assistant cannot change records. AI answers can be wrong.
+- Business Tools → Upload CSVs. Check column mappings, prices, quantities, units and GST. Review uncertain matches before relying on totals. Enter by hand works for one product. Photo recognition handles individual English pack lines and needs verification.
+- Invoice Results → Pricing & Profit estimates the impact of changed prices. Purchasing covers orders, delivery fees, agreed prices and credits. Estimates are not realised savings.
+- Business Overview → Start empty before real use. Set up stock and recipes, then review imported sales or record sales and waste. There is no live till connection. Save a backup before reloading. Keep exports private.
 
-Business Tools opens the shift overview, invoice results, pricing calculator and supplier comparison. Sales imports require product recipes and explicit unit prices. Confirm every batch before applying. Start empty before importing real data. Shift data is held in the current tab. Save a backup before closing. Photo scans support single English pack lines. CSV files are processed on device. The app has no live POS connection.
+## Build and verify
 
-## Checks
+Use Node 22+ and Python 3. Run npm test, then run bash verify.sh from src in a disposable checkout (it generates additional bundles). Run npm run build from the repository root. The public directory is generated and replaced each time. Serve public locally with python -m http.server 8080 --directory public for local features. To run browser checks, copy src/tests/viewport.html and src/tests/scan.html next to index.html in a disposable local build only. Serve over localhost and open both test pages. Check for eight passing widths, the OCR PASS marker and no uncaught browser errors. Rebuild before deploying.
 
-Run npm test at the root and bash verify.sh in src. Gateway tests use simulated model responses. Browser checks require the deployed binding for live AI. The optional static build from bash build.sh has no cloud model.
+## Vercel
+
+Use the repository root, npm run build, public and the api functions. Configure GEMINI_API_KEY as a sensitive server environment variable. GEMINI_MODEL is optional. Redeploy after changing settings. Check /api/ready for configuration, then test a real non-sensitive question via AI settings and confirm the Gemini timing. Test the actual Shipmas frame and signed-out site before release. The historical Cloudflare and Nebius code is not the Vercel production guide. Do not use the legacy npm deploy script for Vercel.
+
+Invoices stay in the tab. Enabling Gemini sends up to four eligible recent questions and the page name to Google via Vercel. Never type private details into chat. The guide cannot modify records. Its counters are per server instance, not a project-wide spending cap. Set provider quotas separately. The app works without cloud AI. If a release fails, restore the last working deployment in Vercel and retest.

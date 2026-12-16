@@ -25,3 +25,16 @@ const match=Function(part('const intents=[','const chat=el')+'return classify')(
 for(const [question,id] of [['Where do I see invoice results?',12],['Where can I check my profit?',13],['How do I import sales?',16],['Where is my shift log?',18],['How do I compare invoices?',3],['Check a quote',14]])assert.equal(match(question),id)
 console.log('Guide checks passed')
 assert.equal(match('How do I import my sales?'),16)
+
+const {compareCafeCoffee} = await import('../core.js');
+const coffee = {drink:'Flat white',size:'250 mL',nameA:'First Café',nameB:'Second Café',priceA:'4.95',priceB:'5.25',scoreA:'',scoreB:'5'};
+const coffeeComparison = compareCafeCoffee(coffee);
+assert.equal(coffeeComparison.difference,30);
+assert.equal(coffeeComparison.cheaper,0);
+assert.equal(coffeeComparison.cafes[0].score,null);
+assert.equal(coffeeComparison.cafes[1].score,5);
+assert.equal(compareCafeCoffee({...coffee,priceA:'5.25'}).cheaper,null);
+for (const bad of [{priceA:'4.955'},{priceB:'1e2'},{priceB:'0'},{size:' '},{scoreB:'6'}]) {
+  assert.throws(() => compareCafeCoffee({...coffee,...bad}));
+}
+console.log('Café price and taste checks passed');
