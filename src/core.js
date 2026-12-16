@@ -507,3 +507,26 @@ export function photoLine(line){
  if(!m||+m[2]<=0||+m[3]<=0||+m[5]<=0)return null;
  return {item:m[1],pack_count:m[2],pack_size:m[3],unit:m[4],price:m[5]};
 }
+
+export function compareCafeCoffee(values) {
+  function requiredText(key, label, limit) {
+    const value = values[key]?.trim();
+    if (!value || value.length > limit) throw Error('Enter ' + label + '.');
+    return value;
+  }
+  const drink = requiredText('drink', 'the drink name', 60);
+  const size = requiredText('size', 'the shared serving size', 40);
+  const cafes = ['A', 'B'].map((side, index) => {
+    const name = requiredText('name' + side, 'café ' + (index + 1) + ' name', 80);
+    const price = values['price' + side]?.trim() ?? '';
+    if (!/^\d{1,5}(?:\.\d{1,2})?$/.test(price)) throw Error('Enter a valid AUD price for ' + name + '.');
+    const [dollars, fraction = ''] = price.split('.');
+    const cents = Number(dollars) * 100 + Number(fraction.padEnd(2, '0'));
+    if (cents <= 0) throw Error('Enter a price above zero for ' + name + '.');
+    const score = values['score' + side]?.trim() ?? '';
+    if (score && !/^[1-5]$/.test(score)) throw Error('Use a whole taste score from 1 to 5.');
+    return {name, cents, score: score ? Number(score) : null};
+  });
+  const delta = cafes[0].cents - cafes[1].cents;
+  return {drink, size, cafes, cheaper: delta === 0 ? null : delta < 0 ? 0 : 1, difference: Math.abs(delta)};
+}
