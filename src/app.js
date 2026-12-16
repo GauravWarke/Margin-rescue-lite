@@ -1,4 +1,4 @@
-import { offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
+import { compareCafeCoffee, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
 const $ = (id) => document.getElementById(id);
@@ -1306,11 +1306,29 @@ if(globalThis.matchMedia){
 }
 
 // Routes refer only to screens. Invoice data stays in the live tab.
+const coffeeForm = $('coffeeForm');
+if (coffeeForm) {
+  const output = $('coffeeResult');
+  coffeeForm.addEventListener('input', () => output.replaceChildren());
+  coffeeForm.addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      const {drink, size, cafes, cheaper, difference} = compareCafeCoffee(Object.fromEntries(new FormData(coffeeForm)));
+      const summary = cheaper === null ? 'Both cafés charge the same price.' :
+        cafes[cheaper].name + ' costs ' + money(difference / 100) + ' less per drink.';
+      output.replaceChildren(el('h3', {text: drink + ' · ' + size}), el('p', {text: summary}),
+        ...cafes.map(cafe => el('p', {text: cafe.name + ' · ' + money(cafe.cents / 100) +
+          (cafe.score === null ? ' · No taste score' : ' · Your taste score ' + cafe.score + '/5')})));
+    } catch (error) {
+      output.textContent = error.message;
+    }
+  });
+}
 const routes={
  shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan invoice',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
  buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Agreements and credits',scoresBox:'Supplier scorecard',
- study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
+ cafeCoffee:'Compare café coffees',study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
 };
 const resultScreens=['reviewPane','insights','simulate','actions'];
 const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
@@ -1373,7 +1391,7 @@ function visit(next,restore=false){
    const current=a.hash.slice(1)===next||a.hash==='#insights'&&result||a.hash==='#compare'&&input||a.hash==='#buyDesk'&&buy;
    if(current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  }
- for(const id of ['study','quotes','ledger','shift']){
+ for(const id of ['study','quotes','ledger','shift','cafeCoffee']){
    $(id).hidden=next!==id;
    $(id).classList.toggle('revealed',next===id);
  }
