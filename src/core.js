@@ -446,16 +446,23 @@ export function basketPlan(lines,terms){
  const best=routes.filter(r=>r.total!==null).sort((a,b)=>a.total-b.total||a.goods.filter(Boolean).length-b.goods.filter(Boolean).length)[0]||null;
  return {purchases,best,current:routes[0],alternative:routes.at(-1),evaluated:routes.length};
 }
-export function agreementCheck(row,input){
- if(!row?.reliable||!input.verified)throw Error('Confirm the agreement, product, quantity and GST basis.');
- const agreed=readCents(input.agreed),packs=Number(input.packs);
- if(!agreed||!/^\d{1,6}$/.test(input.packs)||packs<=0)throw Error('Enter a positive agreed price and whole invoiced packs.');
+export function quoteVariance(row, quotedPrice, quantity) {
+ if (!row?.reliable) throw Error('Choose a comparable invoice product.');
+ const agreed = readCents(quotedPrice);
+ const packs = Number(quantity);
+ if (!agreed || !/^\d{1,6}$/.test(quantity) || packs <= 0) throw Error('Enter a positive agreed price and whole invoiced packs.');
  const actual=Math.round(row.b.price*100);
  if(actual*packs>99999999999||agreed*packs>99999999999||!Number.isSafeInteger(actual)||actual<1||Math.abs(row.b.price*100-actual)>1e-7||!Number.isSafeInteger(actual*packs))throw Error('Check the invoice pack rate. Whole-cent prices are required.');
  if(row.b.kind==='line_total'){
    if(row.b.ordered!==packs)throw Error('Packs must match the invoice line total quantity.');
  }
  const gap=(actual-agreed)*packs;
+ return {actual, agreed, packs, gap};
+}
+
+export function agreementCheck(row,input){
+ if(!row?.reliable||!input.verified)throw Error('Confirm the agreement, product, quantity and GST basis.');
+ const {actual, agreed, packs, gap} = quoteVariance(row, input.agreed, input.packs);
  let credit=0;
  if(input.creditRef||input.credit){
    credit=readCents(input.credit);
