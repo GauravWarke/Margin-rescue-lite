@@ -80,6 +80,7 @@ input(q('#m0'),'50');ok(q('#basketResult').hidden&&!q('#basketOK').checked,'bask
 q('.deskTabs [href="#auditBox"]').click();page('auditBox');q('#auditDemo').click();q('#auditOK').click();q('#auditForm .primary').click();
 ok(q('#auditResult').innerText.includes('12.00'),'credit '+q('#auditResult').innerText.slice(0,100));
 q('#auditResult button').click();q('#auditResult a').click();page('scoresBox');ok(q('#performance').innerText.includes('8.00'),'score');
+q('#performance button').click();ok(q('#performance textarea').value.includes('12.00')&&q('#performance textarea').value.includes('CR-7'),'dispute after credit');
 ok(d.documentElement.scrollWidth<=w,'score width');
 q('.deskTabs [href="#auditBox"]').click();q('#priorCheck').selectedIndex=1;q('#priorCheck').dispatchEvent(new Event('change'));
 input(q('#invoiceRef'),'DEMO-13');input(q('#invoiced'),'2');q('#auditOK').click();q('#auditForm .primary').click();
@@ -87,6 +88,7 @@ ok(q('#auditResult').innerText.includes('Still above agreement'),'follow up');
 q('[data-pane=reviewPane]').click();find('.trow','coffee').click();const coffeeInput=q('.use input');
 input(coffeeInput,'5');
 ok(find('.trow','coffee').textContent.includes('18.89 extra per week at 5 kg'),'edited weekly cost');
+ok(q('#estimate').textContent.includes('3 of 4')&&find('.trow','coffee').textContent.includes('Edited'),'edited usage source');
 ok(q('#annual').textContent.includes('1928.62'),'edited annual total');
 input(coffeeInput,'');
 ok(!find('.trow','coffee').textContent.includes('extra per week'),'cleared weekly cost');
