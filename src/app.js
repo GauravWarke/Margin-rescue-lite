@@ -1,4 +1,4 @@
-import { compareCafeCoffee, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
+import { quoteVariance, compareCafeCoffee, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
 const $ = (id) => document.getElementById(id);
@@ -145,11 +145,17 @@ function renderTable() {
   box.replaceChildren(head, ...rows.map(buildRow));
 }
 
+function usageSource(row) {
+  const usage = state.usage[rowKey(row)];
+  if (!state.sample || !usage) return '';
+  return usage === SAMPLE_WEEKLY_USAGE[row.b.item] ? 'Example' : 'Edited';
+}
+
 function impactLabel(row, impact) {
   if (impact === null) return "—";
   const usage = state.usage[rowKey(row)];
   const label = impact > 0 ? "extra" : impact < 0 ? "less" : "change";
-  return money(Math.abs(impact)) + " " + label + " per week at " + usage + " " + row.displayUnit;
+  return money(Math.abs(impact)) + " " + label + " per week at " + usage + " " + row.displayUnit + (state.sample ? " · " + usageSource(row) : "");
 }
 
 function buildRow(r) {
@@ -237,11 +243,17 @@ function renderImpactOnly() {
   const s = summarise(state.result.rows, state.decisions, state.usage);
   const box = $("impact");
   $("annual").textContent=s.impactRows?money(s.weeklyImpact*52):"—";
-  $("estimate").textContent=s.impactRows?"Estimated annual change · "+s.impactRows+" item(s) with weekly use":"Confirm an item and enter weekly use to estimate costs.";
+  const examples = state.sample ? state.result.rows.filter(row =>
+    isCounted(row, state.decisions) && weeklyImpact(row, state.usage) !== null && usageSource(row) === 'Example'
+  ).length : 0;
+  const breakdown = state.sample
+    ? examples + ' of ' + s.impactRows + ' estimates use example quantities · ' + (s.impactRows - examples) + ' edited'
+    : s.impactRows + ' item(s) with weekly use';
+  $("estimate").textContent=s.impactRows?"Estimated annual change · "+breakdown:"Confirm an item and enter weekly use to estimate costs.";
   rankActions();
   scenario();
   if (!s.impactRows) { box.textContent = "Enter usage in the table to see an estimate."; return; }
-  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `Based on ${s.impactRows} item${s.impactRows > 1 ? "s" : ""} with ${state.sample ? "example or edited usage" : "entered usage"}. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
+  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `${breakdown}. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
 }
 
 function renderOutputs() {
@@ -289,7 +301,7 @@ function rankActions(){
   const increases=rankedRises(state.result.rows,state.decisions,state.usage);
   const impact=r=>weeklyImpact(r,state.usage);
 
-  for(const r of increases.slice(0,3))list.append(el("li",{text:r.b.item+" · "+(impact(r)===null?"enter usage":money(impact(r))+"/week")+" · "+(r.sizeChanged?"Verify pack contents":"Check agreed pricing")}));
+  for(const r of increases.slice(0,3))list.append(el("li",{text:r.b.item+" · "+(impact(r)===null?"enter usage":money(impact(r))+"/week"+(state.sample?" · "+usageSource(r):""))+" · "+(r.sizeChanged?"Verify pack contents":"Check agreed pricing")}));
 }
 const hosted=false;
 async function request(endpoint,body){
@@ -1175,7 +1187,56 @@ function auditSource(){
  for(const id of ['agreed','invoiced','credit','creditRef','dealRef'])$(id).value='';
  if(r?.b.ordered)$('invoiced').value=r.b.ordered;
  invalidateDesk('audit');
+ previewVariance();
 }
+function previewVariance() {
+  const display = $('variancePreview');
+  display.textContent = '';
+  const row = getRow($('auditItem').value);
+  if (!row || !$('agreed').value || !$('invoiced').value) return;
+  try {
+    const {gap} = quoteVariance(row, $('agreed').value, $('invoiced').value);
+    const label = gap > 0 ? 'above quote' : gap < 0 ? 'below quote' : 'difference';
+    display.textContent = 'Preview · ' + cashCents(Math.abs(gap)) + ' ' + label + ' before credits. Verify to record.';
+  } catch (error) {
+    display.textContent = error.message;
+  }
+}
+
+function addDisputeDraft(card, list) {
+  const invoices = new Map();
+  for (const entry of list) {
+    if (!entry.outstanding) continue;
+    const id = entry.invoice.toLowerCase();
+    if (!invoices.has(id)) invoices.set(id, []);
+    invoices.get(id).push(entry);
+  }
+  for (const lines of invoices.values()) {
+    const first = lines[0];
+    const draft = el('textarea', {rows: 10, 'aria-label': 'Dispute draft for ' + first.invoice});
+    draft.hidden = true;
+    const button = deskBtn('Draft dispute email · ' + first.invoice, () => {
+      if (!draft.value) {
+        const details = lines.map(x => x.product + ' · ' + x.packs + ' packs billed at ' +
+          cashCents(x.actual) + ' each, agreed ' + cashCents(x.agreed) + ' (' + x.agreement + ')' +
+          (x.credit ? ', credit ' + cashCents(x.credit) + ' (' + x.creditRef + ')' : '') +
+          '. Outstanding ' + cashCents(x.outstanding));
+        const amount = lines.reduce((sum, x) => sum + x.outstanding, 0);
+        draft.value = [
+          'Subject: ' + (first.sample ? '[Example] ' : '') + 'Price query for invoice ' + first.invoice,
+          '', 'Hello ' + first.supplier + ',', '',
+          'Could you review these charges against our agreed prices?', ...details, '',
+          'Total to clarify: ' + cashCents(amount) + ' AUD. Please confirm any adjustments or issue a credit if appropriate.',
+          '', 'Thank you.'
+        ].join('\n');
+      }
+      draft.hidden = false;
+      draft.focus();
+    });
+    card.append(button, draft);
+  }
+}
+
 function auditNow(){
  const row=getRow($('auditItem').value);
  const input={verified:$('auditOK').checked,packs:$('invoiced').value};
@@ -1221,6 +1282,7 @@ function renderChecks(){
    const later=list.filter(x=>x.followup);
    if(later.length)card.append(deskText(later.filter(x=>x.followup.met).length+' of '+later.length+' follow-up lines met the agreed price.'));
    for(const x of list)card.append(deskText(x.invoice+' · '+x.product+' · '+x.agreement+' · Billed minus agreed '+cashCents(x.gap)+(x.followup?' · Compared with '+x.followup.previousInvoice+' · '+cashCents(x.followup.change)+'/pack':'')+(x.creditRef?' · Credit '+x.creditRef+' '+cashCents(x.credit):'')));
+   addDisputeDraft(card, list);
    box.append(card);
  }
  if(!checks.size)box.textContent='No checks recorded yet.';
@@ -1274,6 +1336,7 @@ if(globalThis.matchMedia){
    $('dealRef').value=prior?.agreement||'';
    $('agreed').value=prior?(prior.agreed/100).toFixed(2):'';
    $('invoiced').value=getRow($('auditItem').value)?.b.ordered||'';
+   previewVariance();
  };
  $('addBasket').onclick=()=>addBasketLine();
  $('basketDemo').onclick=()=>{
@@ -1290,10 +1353,15 @@ if(globalThis.matchMedia){
    const coffee=eligible().find(r=>/coffee/i.test(r.b.item));if(!coffee){$('deskNote').textContent='Reload the example to restore coffee.';return}
    $('auditItem').value=rowKey(coffee);auditSource();
    for(const [id,value] of Object.entries({auditSupplier:'Sample Roasters',invoiceRef:'DEMO-12',dealRef:'OFFER-01',agreed:'32',invoiced:'10',credit:'8',creditRef:'CR-7'}))$(id).value=value;
+   previewVariance();
  };
  for(const [key,fn] of [['basket',calculateBasket],['audit',auditNow]]){
    const form=$(key+'Form'),out=$(key+'Result');
-   form.oninput=e=>{if(e.target!==$(key+'OK'))invalidateDesk(key);else out.hidden=true};
+   form.oninput = event => {
+     if (event.target !== $(key+'OK')) invalidateDesk(key);
+     else out.hidden = true;
+     if (key === 'audit') previewVariance();
+   };
    form.onsubmit=e=>{
      e.preventDefault();if($('results').hidden)return;
      out.hidden=false;
