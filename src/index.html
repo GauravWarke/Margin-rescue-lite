@@ -19,7 +19,7 @@
 <section class="splash" aria-label="Illustrative supplier price changes">
 <div class="intro"><h1>Same price.<br><em>Less</em> coffee<span>.</span></h1>
 <p>Use Business Overview to track sales and stock. Compare supplier invoices to see which prices changed.</p>
-<a class="coffeeLink" href="#cafeCoffee"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h14v5a7 7 0 0 1-14 0zM17 9h2a3 3 0 0 1 0 6h-2M7 5V2m5 3V2M3 22h15"/></svg>Compare café coffees</a><button id="btn-sample">Try an example <span>→</span></button></div>
+<button id="btn-sample">Try an example <span>→</span></button></div>
 <div class="counter" aria-hidden="true"><svg class="aroma" viewBox="0 0 120 110"><path d="M24 107 C-10 68 65 60 25 9"/><path d="M58 107 C20 65 98 47 53 3"/><path d="M94 108 C55 70 128 53 90 18"/></svg><div class="mug"></div></div>
 <div id="products" aria-label="Choose an ingredient"></div>
 <div class="pager"><button id="backward" aria-label="Previous ingredient">←</button><div id="dots"></div><button id="forward" aria-label="Next ingredient">→</button></div>
@@ -33,49 +33,13 @@
 <nav class="guide" aria-label="Quick tools"><a href="#shift"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21V3M3 21H22M7 17V12M13 17V5M19 17V9"/></svg><b>Business Overview</b><span>Sales, costs and waste</span></a><a href="#insights"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2H19V22L16 20L12 22L8 20L5 22ZM8 7H16M8 12H16"/></svg><b>Invoice Results</b><span>See supplier price changes</span></a><a href="#simulate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20L20 4M6 3a3 3 0 1 0 .1 0M18 15a3 3 0 1 0 .1 0"/></svg><b>Pricing &amp; Profit</b><span>Set a target selling price</span></a><a href="#quotes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H15V17H3ZM15 9H19L22 13V17H15M7 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4"/></svg><b>Supplier Comparison</b><span>Compare quotes with delivery</span></a></nav><section class="drinks" aria-label="Invoice options">
 <div><h2>Start a<br>comparison</h2><p>Choose how to bring in your two invoices.</p><button id="quickDemo">Try an example</button></div><button class="brew" data-start="csv" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:0%"></i><b>Upload CSVs</b><span>Use supplier files</span></button><button class="brew" data-start="hand" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:50%"></i><b>Enter by hand</b><span>Check one product</span></button><button class="brew" data-start="lab" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:100%"></i><b>Scan or paste</b><span>Photo or pasted rows</span></button></section></div>
 <section class="shelf" id="extras"><h2><span>Orders and credits</span></h2><div class="bakes"><button data-tool="basketBox" class="bake"><i aria-hidden="true" style="--col:0%"></i><span><b>Plan an order</b>Compare two suppliers</span><em aria-hidden="true">+</em></button><button data-tool="auditBox" class="bake"><i aria-hidden="true" style="--col:100%"></i><span><b>Check a credit</b>Verify agreed prices</span><em aria-hidden="true">+</em></button></div><div id="starter" hidden><p id="startText"></p><button class="btn primary" id="startDemo">Use example invoices</button> <button class="btn ghost" data-start="csv">Use my invoices</button></div></section>
-<footer class="footerLinks"><button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button><a href="#study">Give feedback</a></footer></main></div>
+<footer class="footerLinks"><a class="coffeeLink" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a><button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button><a href="#study">Give feedback</a></footer></main></div>
 <main id="workspace" hidden>
 <header id="pageBar">
 <a href="#home" class="pageBrand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
 <nav aria-label="Workspace"><a href="#shift">Business Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a><a href="#compare">Compare</a></nav></header>
 <div id="crumbs"><button type="button" id="returnPage">Back</button><span id="pageTitle"></span></div>
-<section id="cafeCoffee" class="wrap panel" hidden aria-labelledby="coffeeTitle">
-<h2 id="coffeeTitle">Compare café coffees</h2>
-<p>Choose the same drink and size for both cafés. Include any surcharges in the prices.</p>
-<form id="coffeeForm">
-  <div class="coffeePair order">
-    <label>Drink<input name="drink" list="drinkOptions" required maxlength="60" placeholder="Choose or type a drink"></label>
-    <datalist id="drinkOptions"><option>Flat white</option><option>Latte</option><option>Cappuccino</option><option>Long black</option><option>Mocha</option><option>Espresso</option></datalist>
-    <label>Serving size<input name="size" list="sizeOptions" required maxlength="40" placeholder="Choose or type a size"></label>
-    <datalist id="sizeOptions"><option>Small</option><option>Regular</option><option>Large</option><option>250 mL</option><option>350 mL</option><option>450 mL</option></datalist>
-  </div>
-  <div class="coffeePair"><fieldset>
-  <legend>First café</legend>
-  <div class="coffeeFields">
-    <label>Café name<input name="nameA" maxlength="80" placeholder="First café"></label>
-    <label>Price (AUD)<input name="priceA" inputmode="decimal" required maxlength="8" placeholder="0.00"></label>
-  </div>
-  <div class="taste" role="group" aria-label="First café taste rating">
-    <span>Your taste rating <small>optional</small></span>
-    <input type="hidden" name="scoreA">
-    <div class="stars"></div>
-  </div>
-</fieldset><fieldset>
-  <legend>Second café</legend>
-  <div class="coffeeFields">
-    <label>Café name<input name="nameB" maxlength="80" placeholder="Second café"></label>
-    <label>Price (AUD)<input name="priceB" inputmode="decimal" required maxlength="8" placeholder="0.00"></label>
-  </div>
-  <div class="taste" role="group" aria-label="Second café taste rating">
-    <span>Your taste rating <small>optional</small></span>
-    <input type="hidden" name="scoreB">
-    <div class="stars"></div>
-  </div>
-</fieldset></div>
-  <div class="coffeeControls"><button class="btn primary">Compare coffees</button><button class="btn ghost" type="reset">Clear</button></div>
-</form>
-<div id="coffeeResult" role="status" tabindex="-1"></div>
-</section>
+
 <section id="pricePlan" hidden class="wrap panel"><h2>Pricing &amp; Profit</h2><p>What price covers your costs? Use AUD excluding GST. Enter 0 for fees that don’t apply. Each rate is a percentage of the sale price.</p><button class="btn ghost" id="priceDemo">Try sample numbers</button><div class="deskGrid"><label>Cost per item ($)<input inputmode="decimal" maxlength="9"></label><label>Selling price ($)<input inputmode="decimal" maxlength="9"></label><label>Platform fee (%)<input inputmode="decimal" maxlength="9"></label><label>Shipping (%)<input inputmode="decimal" maxlength="9"></label><label>Payment fee (%)<input inputmode="decimal" maxlength="9"></label><label>Target margin (%)<input inputmode="decimal" maxlength="9"></label><label>Units per week<input inputmode="decimal" maxlength="9"></label></div><p id="planOut" role="status">Enter values to see your minimum price and contribution before overheads.</p></section>
 <section id="emptyPage" class="wrap panel" hidden><h2 id="emptyTitle"></h2><p id="emptyNote"></p><button class="btn primary" id="emptyDemo">Use example invoices</button> <a href="#compare" class="btn ghost" id="emptyLink">Compare invoices</a></section>
 <section hidden id="compare" class="wrap panel" aria-labelledby="h-compare">
