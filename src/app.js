@@ -1217,7 +1217,7 @@ function addDisputeDraft(card, list) {
     draft.hidden = true;
     const button = deskBtn('Draft dispute email · ' + first.invoice, () => {
       if (!draft.value) {
-        const details = lines.map(x => x.product + ' · ' + x.packs + ' packs billed at ' +
+        const details = lines.map(x => x.product + ' · ' + x.packs + (x.packs === 1 ? ' pack' : ' packs') + ' billed at ' +
           cashCents(x.actual) + ' each, agreed ' + cashCents(x.agreed) + ' (' + x.agreement + ')' +
           (x.credit ? ', credit ' + cashCents(x.credit) + ' (' + x.creditRef + ')' : '') +
           '. Outstanding ' + cashCents(x.outstanding));
