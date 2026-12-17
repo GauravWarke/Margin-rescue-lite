@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee Compare · Margin Rescue Lite</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="coffeeApp">
+<header class="coffeeMast">
+  <div><strong>Coffee Compare</strong><small>by Margin Rescue Lite</small></div>
+  <a href="./#home">Margin Rescue Lite ↗</a>
+</header>
+<main id="workspace">
+<section id="cafeCoffee" class="wrap panel" aria-labelledby="coffeeTitle">
+<h2 id="coffeeTitle">Compare café coffees</h2>
+<p>Choose the same drink and size for both cafés. Include any surcharges in the prices.</p>
+<form id="coffeeForm">
+  <div class="coffeePair order">
+    <label>Drink<input name="drink" list="drinkOptions" required maxlength="60" placeholder="Choose or type a drink"></label>
+    <datalist id="drinkOptions"><option>Flat white</option><option>Latte</option><option>Cappuccino</option><option>Long black</option><option>Mocha</option><option>Espresso</option></datalist>
+    <label>Serving size<input name="size" list="sizeOptions" required maxlength="40" placeholder="Choose or type a size"></label>
+    <datalist id="sizeOptions"><option>Small</option><option>Regular</option><option>Large</option><option>250 mL</option><option>350 mL</option><option>450 mL</option></datalist>
+  </div>
+  <div class="coffeePair"><fieldset>
+  <legend>First café</legend>
+  <div class="coffeeFields">
+    <label>Café name<input name="nameA" maxlength="80" placeholder="First café"></label>
+    <label>Price (AUD)<input name="priceA" inputmode="decimal" required maxlength="8" placeholder="0.00"></label>
+  </div>
+  <div class="taste" role="group" aria-label="First café taste rating">
+    <span>Your taste rating <small>optional</small></span>
+    <input type="hidden" name="scoreA">
+    <div class="stars"></div>
+  </div>
+</fieldset><fieldset>
+  <legend>Second café</legend>
+  <div class="coffeeFields">
+    <label>Café name<input name="nameB" maxlength="80" placeholder="Second café"></label>
+    <label>Price (AUD)<input name="priceB" inputmode="decimal" required maxlength="8" placeholder="0.00"></label>
+  </div>
+  <div class="taste" role="group" aria-label="Second café taste rating">
+    <span>Your taste rating <small>optional</small></span>
+    <input type="hidden" name="scoreB">
+    <div class="stars"></div>
+  </div>
+</fieldset></div>
+  <div class="coffeeControls"><button class="btn primary">Compare coffees</button><button class="btn ghost" type="reset">Clear</button></div>
+</form>
+<div id="coffeeResult" role="status" tabindex="-1"></div>
+</section>
+</main>
+<script type="module" src="coffee.js"></script>
+</body>
+</html>
