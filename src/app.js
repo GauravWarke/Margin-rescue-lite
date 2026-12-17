@@ -1,4 +1,4 @@
-import { quoteVariance, compareCafeCoffee, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
+import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
 const $ = (id) => document.getElementById(id);
@@ -1374,70 +1374,11 @@ if(globalThis.matchMedia){
 }
 
 // Routes refer only to screens. Invoice data stays in the live tab.
-const coffeeForm = $('coffeeForm');
-if (coffeeForm) {
-  const output = $('coffeeResult');
-  for (const group of coffeeForm.querySelectorAll('.taste')) {
-    const input = group.querySelector('input');
-    const stars = group.querySelector('.stars');
-    const label = el('small', {text: 'Unrated'});
-    function rate(score) {
-      input.value = score || '';
-      for (const star of stars.querySelectorAll('button')) {
-        const value = Number(star.value);
-        star.textContent = value <= score ? '★' : '☆';
-        star.classList.toggle('filled', value <= score);
-        star.setAttribute('aria-pressed', String(value === score));
-      }
-      label.textContent = score ? score + '/5' : 'Unrated';
-    }
-    for (let score = 1; score <= 5; score++) {
-      const button = el('button', {type: 'button', value: String(score), text: '☆',
-        'aria-label': score + ' out of 5', 'aria-pressed': 'false'});
-      button.onclick = () => {
-        rate(Number(input.value) === score ? 0 : score);
-        refreshCoffee();
-      };
-      stars.append(button);
-    }
-    stars.append(label);
-    coffeeForm.addEventListener('reset', () => rate(0));
-  }
-  let comparing = false;
-  function refreshCoffee() {
-    output.replaceChildren();
-    if (!comparing) return;
-    const values = Object.fromEntries(new FormData(coffeeForm));
-    values.nameA = values.nameA.trim() || 'First café';
-    values.nameB = values.nameB.trim() || 'Second café';
-    try {
-      const {drink, size, cafes, cheaper, difference} = compareCafeCoffee(values);
-      const summary = cheaper === null ? 'Both cafés charge the same price.' :
-        cafes[cheaper].name + ' costs ' + money(difference / 100) + ' less per drink.';
-      output.replaceChildren(el('small', {text: drink + ' · ' + size}), el('h3', {text: summary}),
-        ...cafes.map(cafe => el('p', {text: cafe.name + ' · ' + money(cafe.cents / 100) +
-          (cafe.score === null ? ' · Unrated' : ' · Your rating ' + cafe.score + '/5')})));
-    } catch (error) {
-      output.textContent = error.message;
-    }
-  }
-  coffeeForm.addEventListener('input', refreshCoffee);
-  coffeeForm.addEventListener('reset', () => {
-    comparing = false;
-    output.replaceChildren();
-  });
-  coffeeForm.addEventListener('submit', event => {
-    event.preventDefault();
-    comparing = true;
-    refreshCoffee();
-    output.focus();
-  });
-}
 const routes={
  shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan invoice',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
  buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Agreements and credits',scoresBox:'Supplier scorecard',
- cafeCoffee:'Compare café coffees',study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
+ study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
 };
 const resultScreens=['reviewPane','insights','simulate','actions'];
 const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
@@ -1500,7 +1441,7 @@ function visit(next,restore=false){
    const current=a.hash.slice(1)===next||a.hash==='#insights'&&result||a.hash==='#compare'&&input||a.hash==='#buyDesk'&&buy;
    if(current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  }
- for(const id of ['study','quotes','ledger','shift','cafeCoffee']){
+ for(const id of ['study','quotes','ledger','shift']){
    $(id).hidden=next!==id;
    $(id).classList.toggle('revealed',next===id);
  }
@@ -1562,7 +1503,13 @@ if(globalThis.matchMedia){
    run(SAMPLE_OLD,SAMPLE_NEW,true,false);
    visit(dest);
  };
- const loadRoute=()=>visit(location.hash.slice(1),true);
+ const loadRoute = () => {
+   if (location.hash === '#cafeCoffee') {
+     location.replace('coffee.html');
+     return;
+   }
+   visit(location.hash.slice(1), true);
+ };
  addEventListener('popstate',loadRoute);
  addEventListener('hashchange',()=>{if(validRoute(location.hash.slice(1))!==screenName)loadRoute()});
  let frame=0;
