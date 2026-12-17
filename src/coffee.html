@@ -12,7 +12,13 @@
   <a href="./#home">Margin Rescue Lite ↗</a>
 </header>
 <main id="workspace">
-<section id="cafeCoffee" class="wrap panel" aria-labelledby="coffeeTitle">
+<nav id="coffeeNav" aria-label="Coffee tools">
+  <a href="#compare" aria-current="page">Compare</a>
+  <a href="#budget">Budget</a>
+  <a href="#rewards">Rewards</a>
+  <a href="#shortlist">Shortlist</a>
+</nav>
+<section data-tool-page="compare" id="cafeCoffee" class="wrap panel" aria-labelledby="coffeeTitle">
 <h2 id="coffeeTitle">Compare café coffees</h2>
 <p>Choose the same drink and size for both cafés. Include any surcharges in the prices.</p>
 <form id="coffeeForm">
@@ -25,7 +31,7 @@
   <div class="coffeePair"><fieldset>
   <legend>First café</legend>
   <div class="coffeeFields">
-    <label>Café name<input name="nameA" maxlength="80" placeholder="First café"></label>
+    <label>Café name (optional)<input name="nameA" maxlength="80" placeholder="First café"></label>
     <label>Price (AUD)<input name="priceA" inputmode="decimal" required maxlength="8" placeholder="0.00"></label>
   </div>
   <div class="taste" role="group" aria-label="First café taste rating">
@@ -36,7 +42,7 @@
 </fieldset><fieldset>
   <legend>Second café</legend>
   <div class="coffeeFields">
-    <label>Café name<input name="nameB" maxlength="80" placeholder="Second café"></label>
+    <label>Café name (optional)<input name="nameB" maxlength="80" placeholder="Second café"></label>
     <label>Price (AUD)<input name="priceB" inputmode="decimal" required maxlength="8" placeholder="0.00"></label>
   </div>
   <div class="taste" role="group" aria-label="Second café taste rating">
@@ -48,6 +54,36 @@
   <div class="coffeeControls"><button class="btn primary">Compare coffees</button><button class="btn ghost" type="reset">Clear</button></div>
 </form>
 <div id="coffeeResult" role="status" tabindex="-1"></div>
+</section>
+<div class="coffeeControls" id="nextCoffee" hidden>
+  <button class="btn primary" id="saveCoffee">Save comparison</button>
+  <a class="btn ghost" href="#budget">Check my budget →</a>
+  <span id="saveNote" role="status"></span>
+</div>
+<section class="wrap panel companion" data-tool-page="budget" hidden>
+  <h2>Weekly coffee budget</h2>
+  <p>See how your usual order fits your spending limit.</p>
+  <div class="coffeePair order">
+    <label>Drinks per week<input id="cups" inputmode="numeric" maxlength="3" placeholder="e.g. 5"></label>
+    <label>Weekly limit (AUD)<input id="limit" inputmode="decimal" maxlength="9" placeholder="e.g. 25.00"></label>
+  </div>
+  <div id="budgetOutput" role="status"></div>
+</section>
+<section class="wrap panel companion" data-tool-page="rewards" hidden>
+  <h2>Compare loyalty cards</h2>
+  <p>Start with an empty card. Each reward covers one full drink of the same size. Free drinks earn no stamps.</p>
+  <label>Total drinks, including free ones<input id="visits" inputmode="numeric" maxlength="4" placeholder="e.g. 20"></label>
+  <div class="coffeePair order">
+    <label><span id="rewardNameA">First café</span><input id="stampsA" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
+    <label><span id="rewardNameB">Second café</span><input id="stampsB" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
+  </div>
+  <p>Enter the number of paid drinks needed for one free drink. Enter 0 for no loyalty card.</p>
+  <div id="rewardOutput" role="status"></div>
+</section>
+<section class="wrap panel companion" data-tool-page="shortlist" hidden>
+  <h2>My shortlist</h2>
+  <p>Keep favourite comparisons in this tab. Closing or refreshing the tab clears the list.</p>
+  <div id="savedCoffee"></div>
 </section>
 </main>
 <script type="module" src="coffee.js"></script>
