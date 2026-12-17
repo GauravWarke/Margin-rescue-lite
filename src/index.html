@@ -204,12 +204,12 @@
 <label>Supplier<input id="auditSupplier" maxlength="70"></label>
 <label>Invoice reference<input id="invoiceRef" maxlength="80"></label>
 <label>Agreement reference<input id="dealRef" maxlength="80"></label>
-<label>Agreed per pack ($)<input id="agreed" inputmode="decimal"></label>
+<label>Quoted price per pack ($)<input id="agreed" inputmode="decimal"></label>
 <label>Invoiced packs<input id="invoiced" inputmode="numeric"></label>
 <label>Posted credit ($)<input id="credit" inputmode="decimal"></label>
 <label>Credit reference<input id="creditRef" maxlength="80"></label>
 </div>
-<label class="checkline"><input id="auditOK" type="checkbox"> I verified the invoice quantity, exact pack, agreement, GST and any posted credit against the documents.</label>
+<p id="variancePreview" role="status"></p><label class="checkline"><input id="auditOK" type="checkbox"> I verified the invoice quantity, exact pack, agreement, GST and any posted credit against the documents.</label>
 <button class="btn primary">Check invoice</button>
 <button class="btn ghost" type="button" id="auditDemo">Try a partial credit</button>
 <div class="verdict" id="auditResult" role="status" hidden></div>
