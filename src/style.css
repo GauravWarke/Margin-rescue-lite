@@ -1117,3 +1117,10 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 [data-tool-page=budget] .saucer{background-size:304% 100%}
 .coffeeApp #savedCoffee article p{margin-inline:auto}
 .coffeeApp #savedCoffee:has(article:only-child){grid-template-columns:minmax(0,440px);justify-content:center}
+
+#comparisonPeriod{margin:0 0 14px;font-weight:700;color:var(--ink)}
+#averageNote{margin:0 0 16px;color:var(--muted);font-size:15px}
+#bars .nextStep{display:block;font:400 15px/1.45 DM;color:#513729;margin:12px 0}
+#bars .down i{background:#47634b}
+#bars .same i{height:0}
+#allChanges{margin:0 0 18px}

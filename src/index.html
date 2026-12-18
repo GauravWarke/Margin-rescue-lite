@@ -63,7 +63,7 @@
       <input id="file-b" type="file" accept=".csv,text/csv">
     </label>
   </div>
-  <p>Use AUD. Split mixed GST invoices first.</p>
+  <p>Use AUD. Split mixed GST invoices first. Optional invoice dates use YYYY-MM-DD.</p>
   <div id="tax"></div><div id="sharedMapping" hidden>
     <p>Both files have the same columns. Check both previews and confirm them together, or apply each file separately.</p>
     <button type="button" class="btn primary" id="applyBoth">Apply mapping to both files</button>
@@ -133,8 +133,11 @@
   <div id="usageFields"></div>
   <button class="btn primary" id="finishUsage">Done</button>
 </section><h2 class="res-h">What changed</h2>
+  <p id="comparisonPeriod"></p>
   <div id="cards" class="cards"></div>
-<div id="bars" aria-label="Largest unit price rises"></div>  <div class="panel inner">
+<p id="averageNote">Each item counts once in the average, regardless of how much you buy.</p>
+<div id="bars" aria-label="Unit price changes"></div>
+<button class="btn ghost" type="button" id="allChanges" aria-controls="bars" aria-expanded="false" hidden>Show all items</button>  <div class="panel inner">
     <h3 id="weekly">Cost priorities and estimated impact</h3>
     <p class="muted">Enter how much you use each week in the row's unit (kg, L or each). This is an estimate from your numbers, not verified savings.</p>
     <a href="#actions" class="btn primary">See price targets</a><ol id="priority"></ol><p id="impact" class="impact">Enter usage in the table to see an estimate.</p>

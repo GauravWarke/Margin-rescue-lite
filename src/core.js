@@ -28,6 +28,7 @@ export function parseCSV(text) {
 }
 
 const HEADER_ALIASES = {
+  invoice_date:["invoice_date","invoicedate"],
   sku:["sku","item_code","product_code","barcode"],
   item: ["item", "description", "product", "name", "item_name", "desc"],
   pack_size: ["pack_size", "size", "pack_qty", "pack_quantity"],
@@ -93,7 +94,7 @@ export function parseInvoice(text, label = "Invoice", single=false, tax=null) {
       id: `${label[0]}${r}`,
       row: r + 1,
       raw: raw.source,
-      item, unit, size, count, price, sku:get("sku"),
+      item, unit, size, count, price, sku:get("sku"),invoiceDate:dayOK(get("invoice_date"))?get("invoice_date"):null,
     });
   }
   const groups=new Map();
@@ -393,7 +394,7 @@ export function orderCheck(row,offer,terms){
 }
 
 // Preserve every raw row. Only the header is translated.
-export const csvRoles=['item','sku','pack_size','unit','pack_count','pack_price','unit_price','price_unit','line_total','packs_ordered','gst_basis'];
+export const csvRoles=['item','invoice_date','sku','pack_size','unit','pack_count','pack_price','unit_price','price_unit','line_total','packs_ordered','gst_basis'];
 export function suggestRoles(header){
  const common={itemcode:'sku',itemdescription:'item',unitamount:'unit_price',lineamount:'line_total',quantity:'packs_ordered',product_description:'item',sku_name:'item',product_name:'item',size_per_unit:'pack_size',measure:'unit',pack_uom:'unit',units_per_case:'pack_count',case_price:'pack_price',price_per_pack:'pack_price',rate_unit:'price_unit',ordered_packs:'packs_ordered',gst_status:'gst_basis'};
  return header.map(name=>{

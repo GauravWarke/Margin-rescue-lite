@@ -132,7 +132,7 @@ export function reference(records,id){
    used.add(k)
    const p=f.l.b
    const aliases=[...new Set([f,...f.points].flatMap(x=>[clean(x.l.a.item),clean(x.l.b.item)]))]
-   lines.push({...p,aliases,id:'H'+lines.length,basis:r.tax,kind:'saved pack',raw:
+   lines.push({...p,aliases,invoiceDate:f.r.date,id:'H'+lines.length,basis:r.tax,kind:'saved pack',raw:
     [f.r.ref,f.r.date,'row '+p.row,p.item,p.count+' × '+p.size+' '+p.unit,'AUD '+p.price].join(' · ')})
  }
  check(lines.length<=300,'More than 300 saved products. Use two invoice files instead.')

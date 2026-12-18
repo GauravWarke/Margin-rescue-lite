@@ -60,6 +60,10 @@ function run(a, b, sample, jump=true, manualTax=null) {
   $('watchRef').value='';$('when').value='';
   $('vendor').value=state.prior?.vendor||'';$('venue').value=state.prior?.venue||'';
   const res = compareInvoices(a,b,sample?null:[tax,tax],false);
+  if(sample){
+    for(const line of res.A.lines)line.invoiceDate='2026-12-11'
+    for(const line of res.B.lines)line.invoiceDate='2026-12-18'
+  }
   if(!sample) for(const [invoice,k] of [[res.A,"a"],[res.B,"b"]])invoice.lines.forEach((line,i)=>{
     line.raw=(manualTax!==null&&$(k+"_scan").dataset.line?"Photo OCR: "+$(k+"_scan").dataset.line+" | Reviewed: ":manualTax===null&&evidence[k][i]?evidence[k][i]+" | Reviewed: ":"")+line.raw+" | "+line.kind+" | GST "+tax;
   });
@@ -116,14 +120,40 @@ function render() {
   if(globalThis.matchMedia)refreshTools();
 }
 
+function invoiceDay(date){
+ return new Date(date+'T00:00:00Z').toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+}
+function comparisonPeriod(){
+ const dates=lines=>new Set(lines.map(p=>p.invoiceDate))
+ const old=dates(state.result.A.lines),now=dates(state.result.B.lines)
+ const a=[...old][0],b=[...now][0]
+ const date=now.size===1&&b?' on '+invoiceDay(b):''
+ if(state.prior)return 'Invoice'+date+' vs the last saved purchase of each item. Check the maths for individual dates.'
+ if(old.size>1||now.size>1)return 'Prices by invoice row. Dates vary across items. Check the maths for individual dates.'
+ if(a&&b&&a>b)return 'Check the order of your files. The first invoice is dated later than the second.'
+ if(a&&b)return (state.sample?'Example invoices · ':'')+'Unit prices on '+invoiceDay(b)+' compared with '+invoiceDay(a)+'.'
+ return 'Unit prices on the newer invoice'+date+' compared with the older invoice'+(a?' from '+invoiceDay(a):'')+'.'
+}
+function nextStep(r){
+ if(r.a.invoiceDate&&r.b.invoiceDate&&r.a.invoiceDate>r.b.invoiceDate)return 'Check the invoice dates and compare the older invoice first before acting.'
+ if(r.direction==='same')return r.sizeChanged||r.a.count!==r.b.count?'Check the new pack size before reordering. The unit price is unchanged.':'No price action needed. Keep this rate for your next check.'
+ if(r.direction==='down')return 'Check whether '+unitMoney(r.unitB)+'/'+r.displayUnit+' is a temporary discount before updating your costs.'
+ const target=unitMoney(r.a.price*r.baseQtyB/r.baseQtyA)
+ const pack=r.b.count+' × '+r.b.size+' '+r.b.unit
+ if(r.baseQtyB<r.baseQtyA)return 'Check the smaller pack. Ask for '+target+' for '+pack+' to keep the previous unit price.'
+ if(r.sizeChanged||r.a.count!==r.b.count)return 'Confirm the new pack contents. At the previous rate, '+pack+' would cost '+target+'.'
+ return 'Check your quote. Ask whether the supplier can restore '+target+' for '+pack+'.'
+}
 function renderSummary() {
   const s = summarise(state.result.rows, state.decisions, state.usage);
   const card = (cls, n, l) => el("div", { class: "card " + cls }, el("span", { class: "n", text: n }), el("span", { class: "l", text: l }));
+  $('comparisonPeriod').textContent=comparisonPeriod()
+  $('averageNote').hidden=!s.compared
   $("cards").replaceChildren(
-    card("", String(s.compared), "items compared reliably"),
+    card("", String(s.compared), "items compared"),
     card("up", String(s.up), "went up"),
     card("down", String(s.down), "went down"),
-    card("", s.compared ? pctText(s.avgPct) : "n/a", "average change (unweighted)"),
+    card("", s.compared ? pctText(s.avgPct) : "n/a", "average price change per item"),
   );
   const nb = $("needs");
   const parts = [];
@@ -454,7 +484,7 @@ function priceMath(row,usage,source,history=null){
  const box=el('div',{class:'priceMath'})
  const line=(label,text)=>box.append(el('div',{},el('strong',{text:label}),el('span',{text})))
  function pack(label,p,qty,unit){
-   line(label+' · row '+p.row,p.item+' · '+p.count+' × '+p.size+' '+p.unit)
+   line(label+(p.invoiceDate?' · '+invoiceDay(p.invoiceDate):'')+' · row '+p.row,p.item+' · '+p.count+' × '+p.size+' '+p.unit)
    line('Unit price',price(p.price)+' ÷ '+fmt(qty/divisor)+' '+u+' ≈ '+rate(unit))
  }
  pack('Previous',a,row.baseQtyA,unitA)
@@ -475,15 +505,24 @@ function priceMath(row,usage,source,history=null){
  return box
 }
 let chartResult
-function drawPriceFlags(rises){
+function drawPriceFlags(items){
+ const more=$('allChanges')
+ if(chartResult!==state.result)more.setAttribute('aria-expanded','false')
+ const expanded=more.getAttribute('aria-expanded')==='true'
+ more.hidden=items.length<=4
+ more.textContent=expanded?'Show fewer items':'Show all '+items.length+' items'
+ more.onclick=()=>{more.setAttribute('aria-expanded',String(!expanded));drawPriceFlags(items)}
+ const rises=expanded?items:items.slice(0,4)
+ const maxChange=Math.max(1e-10,...items.map(r=>Math.abs(r.pct)))
  const bars=$('bars')
  const signature=JSON.stringify(rises.map(rowKey))
  if(chartResult!==state.result||bars.dataset.signature!==signature){
    chartResult=state.result
    bars.dataset.signature=signature
    bars.replaceChildren(...rises.map(r=>{
-     const label=el('summary',{class:'barlink'},r.b.item+' · '+pctText(r.pct),
-       el('i',{style:'width:'+100*r.pct/rises[0].pct+'%'}),
+     const label=el('summary',{class:'barlink '+r.direction},r.b.item+' · '+(r.direction==='same'?'No change':pctText(r.pct)),
+       el('i',{style:'width:'+100*Math.abs(r.pct)/maxChange+'%'}),
+       el('small',{class:'nextStep',text:nextStep(r)}),
        el('span',{text:'Check the maths'}))
      const evidence=el('details',{class:'invoiceProof'},el('summary',{text:'Original rows'}),
        ...[r.a,r.b].map(p=>el('p',{text:p.raw})))
@@ -507,7 +546,7 @@ function scenario(){
  const diff=impacts.reduce((a,v)=>a+v-Math.max(v,0)*p/100,0);
  $('forecast').textContent=!impacts.length?'Enter weekly usage below.':!(sales>0&&cost>=0&&p>=0&&p<=100&&Number.isFinite(diff)&&cost+diff>=0)?'Check sales, costs and percentage (0 to 100).':
  'Estimated weekly cost change '+money(diff)+' · Gross margin '+((sales-cost)*100/sales).toFixed(2)+'% → '+((sales-cost-diff)*100/sales).toFixed(2)+'% · Annual change '+money(diff*52)+' at constant volume.';
- const rises=rows.filter(r=>r.pct>0).sort((a,b)=>b.pct-a.pct).slice(0,4);
+ const rises=[...rows].sort((a,b)=>b.pct-a.pct);
  const label=Number.isFinite(p)&&p>=0&&p<=100?p:null;
  $('negotiated').textContent=label===null?'—':label+'%';
  if(label!==null)$('slider').value=label;
@@ -686,7 +725,7 @@ function expandFinding(card,f){
  const target=agreement?agreement.amount/100:m.unitA
  const packTarget=money(target*m.baseQtyB/(m.displayUnit==='each'?1:1000))
  if(f.open){
-   card.append(bodyLine(f.over>1e-9?'Check the agreement and request a credit if applicable.':m.sizeChanged?'Verify pack contents before negotiating.':'Check the quoted price before ordering again.'))
+   card.append(bodyLine(f.over>1e-9?'Check the agreement and request a credit if applicable.':nextStep(m)))
    const draft=el('textarea',{rows:7,hidden:'','aria-label':'Supplier enquiry'})
    draft.value=(r.sample?'[Sample invoice]\n':'')+'Hello '+r.vendor+',\n\nCould you check invoice '+r.ref+' dated '+r.date+'?\nPrevious: '+desc(l.a)+'\nCurrent: '+desc(l.b)+'\nThe unit rate changed from '+rate(m.unitA)+' to '+rate(m.unitB)+' ('+pctText(m.pct)+'). '+(agreement?'Our rate under '+agreement.ref+' is '+rate(target)+'. ':'')+'Could you confirm the change and review a price of '+packTarget+' for the current pack?\n\nThank you.'
    card.append(el('button',{text:'Draft enquiry',onclick:()=>{draft.hidden=false;draft.focus()}}),draft)
