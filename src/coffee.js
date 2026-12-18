@@ -241,18 +241,19 @@ function feature(index) {
   if (previous === String(index)) return;
   stopSwitch();
   const move=previous!==undefined && !still.matches && stage.offsetWidth>0;
+  const drop=matchMedia('(max-width:820px)').matches?'translateY(14%)':'translateY(110%)';
   if(move){
     const old = cup.cloneNode(false);
     old.classList.add('departing');
     old.style.setProperty('--cup',getComputedStyle(page).getPropertyValue('--cup'));
     cup.before(old);
-    const exit=play(old,[{transform:'none'},{transform:'translateY(110%)',opacity:.1}],270);
+    const exit=play(old,[{transform:'none'},{transform:drop,opacity:0}],270);
     exit.onfinish=()=>{old.remove();animations.delete(exit)};
   }
   page.dataset.flavour = index;
   byId('featured').textContent = byId('watermark').textContent = flavours[index];
   if(!move)return;
-  play(cup,[{transform:'translateY(110%)'},{transform:'translateY(-2%)',offset:.83},{transform:'none'}],540,145);
+  play(cup,[{transform:drop,opacity:0},{transform:'translateY(-2%)',opacity:1,offset:.83},{transform:'none'}],540,145);
   play(byId('watermark'),[{translate:'16% 0',opacity:0},{translate:'0 0',opacity:1}],670);
   play(byId('featured'),[{opacity:0,translate:'-26px 0'},{opacity:1,translate:'0 0'}],440,120);
   particles.forEach((node,i)=>play(node,[
