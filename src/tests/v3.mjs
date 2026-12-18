@@ -38,3 +38,32 @@ for (const bad of [{priceA:'4.955'},{priceB:'1e2'},{priceB:'0'},{size:' '},{scor
   assert.throws(() => compareCafeCoffee({...coffee,...bad}));
 }
 console.log('Café price and taste checks passed');
+
+// Margins uses the current invoice total, independent of the standalone calculator.
+{
+  const fields = {}
+  const field = id => fields[id] ??= {value:'', textContent:''}
+  const update = Function('$','state',part('function updateOffset(', "$('offsetFields').oninput") +
+    'return updateOffset')(field,{sample:true})
+  field('weeklyTotal').textContent = 'A$55.98 extra per week'
+  field('annual').textContent = 'Estimated A$2,910.84 extra per year'
+  field('offsetItem').value = 'latte'
+  const run = (units, weeklyImpact, impactRows=4) => {
+    field('offsetUnits').value = units
+    update({weeklyImpact, impactRows})
+    return field('offsetAction').textContent
+  }
+  assert.match(run('500',55.97777778), /latte by A\$0\.12/)
+  assert.equal(field('offsetTotal').textContent,field('weeklyTotal').textContent)
+  assert.equal(field('offsetBasis').textContent,field('annual').textContent)
+  assert.match(run('100',37.08888889), /A\$0\.38/)
+  assert.match(run('500',50), /A\$0\.10/)
+  for(const units of ['','0','1.5','-5','1e3']) assert.match(run(units,50),/positive whole/)
+  for(const total of [0,-5]){
+    assert.equal(run('500',total),'')
+    assert.equal(field('offsetFields').hidden,true)
+  }
+  assert.equal(run('500',0,0),'')
+  assert.equal(field('offsetFields').hidden,true)
+  console.log('Invoice to Margins checks passed')
+}
