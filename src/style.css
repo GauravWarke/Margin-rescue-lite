@@ -1124,3 +1124,34 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 #bars .down i{background:#47634b}
 #bars .same i{height:0}
 #allChanges{margin:0 0 18px}
+
+#offset {background:#fff7e9;border:1px solid #d7bca4}
+#offsetSource {font-weight:700;color:#784228}
+#offset h2 {margin:10px 0 4px}
+#offset .grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));max-width:640px}
+#offsetAction {background:#4b291d;color:#fff7e9;padding:16px 20px;border-radius:16px;font-weight:700;overflow-wrap:anywhere}
+#offset .link {display:inline-block;margin-top:14px}
+
+.startOptions{display:flex;justify-content:center;align-items:stretch;gap:10px}
+.startOptions #btn-sample,.startOptions a{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:13px 22px;font:700 16px DM,sans-serif;border-radius:40px;min-height:46px}
+.startOptions a{color:var(--ink);border:1px solid currentColor;text-decoration:none;background:#fff9ed}
+.startOptions a:hover{background:#f4e1ca}
+.startBusiness{display:inline-flex;align-items:center;min-height:44px;font:700 15px DM,sans-serif;text-underline-offset:4px;color:#60321e}
+#startGuide{max-width:min(92vw,560px);max-height:88dvh;background:#fff9ed;color:#432616;border:0;border-radius:24px;padding:clamp(20px,4vw,34px);line-height:1.5}
+#startGuide::backdrop{background:#29170eb3}
+#startGuide form{text-align:right}
+#startGuide li{margin-bottom:12px}
+#startGuide ol{padding-left:20px}
+#startGuide a{color:#743719;text-underline-offset:3px;font-weight:700}
+@media(max-width:520px){
+ .startOptions{gap:7px}
+ .startOptions #btn-sample,.startOptions a{font-size:14px;padding:10px 12px;gap:6px}
+ #home .intro p{margin:12px auto}
+ #home .splash{min-height:690px}
+}
+@media(max-width:360px){.startOptions #btn-sample span{display:none}}
+@media(min-width:801px){
+ #home .splash{display:flex;flex-direction:column;height:auto;min-height:clamp(640px,56vw,875px);padding-bottom:105px}
+ #home .intro{margin:0 auto 22px}
+ #home .counter{position:relative;bottom:auto;margin-top:auto;flex:none}
+}

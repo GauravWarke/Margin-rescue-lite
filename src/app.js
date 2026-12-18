@@ -71,6 +71,8 @@ function run(a, b, sample, jump=true, manualTax=null) {
   if (res.errors.length) { errs.hidden = false; errs.replaceChildren(...res.errors.map((e) => el("div", { text: e }))); }
   else errs.hidden = true;
   if (!res.rows.length && !res.onlyA.length && !res.onlyB.length) { $("results").hidden = true; return; }
+  $('offsetItem').value=sample?'latte':'';
+  $('offsetUnits').value=sample?'500':'';
   state.result = res; state.byCost=true; state.notes=new Map(); $('focusItem').value='';
   $("sales").value=sample?"5000":"";$("cost").value=sample?"2000":"";$("reverse").value="0";
   if (sample) {
@@ -92,6 +94,10 @@ function run(a, b, sample, jump=true, manualTax=null) {
   animateGroup("#cards .card");
 }
 
+$('openGuide').onclick=()=>$('startGuide').showModal();
+$('startGuide').onclick=event=>{
+  if(event.target.closest('a'))$('startGuide').close();
+};
 $("btn-sample").addEventListener("click", () => run(SAMPLE_OLD, SAMPLE_NEW, true));
 $("btn-compare").addEventListener("click", () => run(state.texts.a, state.texts.b, false));
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
@@ -304,6 +310,33 @@ $("finishUsage").onclick = () => {
   $("costSource").scrollIntoView({block:"center"});
 };
 
+function updateOffset(summary){
+  const {impactRows,weeklyImpact:weekly}=summary;
+  $('offsetSource').textContent=$('costSource').textContent+' · '+$('estimate').textContent;
+  $('offsetTotal').textContent=$('weeklyTotal').textContent;
+  $('offsetBasis').textContent=$('annual').textContent || 'Enter weekly quantities in Invoice Results to calculate a price adjustment.';
+  const cents=Math.round(weekly*100);
+  $('offsetFields').hidden=!impactRows || cents<=0 || !Number.isSafeInteger(cents);
+  const action=$('offsetAction');
+  action.textContent='';
+  if(!impactRows)return;
+  if(cents<=0){
+    $('offsetBasis').textContent+=' No price increase needed for this comparison.';
+    return;
+  }
+  const units=$('offsetUnits').value.trim(),item=$('offsetItem').value.trim() || 'item';
+  if(!/^[1-9]\d{0,6}$/.test(units)){
+    action.textContent='Enter a positive whole number of units sold per week.';
+    return;
+  }
+  // Round up to a whole cent so that the weekly amount is fully covered.
+  const step=Math.ceil(cents/Number(units));
+  action.textContent=(state.sample?'Example · ':'')+'Raise the price per '+item+' by A$'+(step/100).toFixed(2)+' to cover the increase at '+units+' sales a week.';
+}
+$('offsetFields').oninput=()=>{
+  if(state.result)updateOffset(summarise(state.result.rows,state.decisions,state.usage));
+};
+
 function renderImpactOnly() {
   const s = summarise(state.result.rows, state.decisions, state.usage);
   const box = $("impact");
@@ -322,6 +355,7 @@ function renderImpactOnly() {
     ? examples + ' of ' + s.impactRows + ' use example quantities' + (s.impactRows > examples ? ' · ' + (s.impactRows - examples) + ' edited' : '')
     : s.impactRows + " of " + s.compared + " items have weekly usage";
   $("estimate").textContent = s.impactRows ? breakdown : "Only confirmed items with weekly use count towards the estimate.";
+  updateOffset(s);
   rankActions();
   scenario();
   box.textContent = s.impactRows ? "Includes " + s.impactRows + " of " + s.compared + " compared items. Items without weekly use are excluded." : "Enter weekly quantities to rank costs.";
@@ -1768,6 +1802,9 @@ function visit(next,restore=false){
    $(id).hidden=next!==id||missing;
    $(id).classList.toggle('revealed',next===id);
  }
+ $('offset').hidden=next!=='simulate'||!data;
+ $('offset').classList.toggle('revealed',!$('offset').hidden);
+ $('priceHeading').textContent=data?'Separate item calculator':'Pricing & Profit';
  $('pricePlan').hidden=next!=='simulate';$('pricePlan').classList.toggle('revealed',next==='simulate');
  $('emptyPage').hidden=!missing;
  if(missing){
