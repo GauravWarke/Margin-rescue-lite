@@ -712,7 +712,7 @@ $('slider').oninput=()=>{$('reverse').value=$('slider').value;scenario()};
 
 // Motion is presentation-only. Values and decisions update immediately.
 const reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-const moving=()=>!!reduce&&!reduce.matches&&!document.documentElement.classList.contains('still');
+const moving=()=>!!reduce&&!document.documentElement.classList.contains('still');
 const easing='cubic-bezier(.2,.75,.2,1)';
 function enter(node,delay=0,offset=14){
  if(!moving()||!node?.animate)return;
@@ -750,17 +750,21 @@ function toggleEvidence(button,row,status){
 }
 function wireMotion(){
  const root=document.documentElement,control=$('motion');
- let paused=false;
+ let paused=reduce.matches;
+ const compact=matchMedia('(max-width:750px)');
+ function placeControl(){if(compact.matches)document.querySelector('#home .mast nav').append(control);else document.querySelector('#home .mast').after(control)}
+ compact.addEventListener('change',placeControl);placeControl();
  function sync(){
-  root.classList.toggle('still',paused||reduce.matches);
-  control.hidden=reduce.matches;
-  control.textContent=paused?'▷':'Ⅱ';
+  root.classList.toggle('still',paused);
+  root.classList.toggle('optMotion',!paused&&reduce.matches);
+  control.hidden=false;
+  control.textContent=paused?'▷ Enable motion':'Ⅱ Pause';
   control.title=paused?'Enable motion':'Pause motion';
   control.setAttribute('aria-label',control.title);
   if(!moving())document.getAnimations().forEach(a=>{if(a.effect?.getTiming().iterations!==Infinity)a.finish()});
  }
  control.onclick=()=>{paused=!paused;sync()};
- reduce.addEventListener('change',sync);sync();
+ reduce.addEventListener('change',()=>{paused=reduce.matches;sync()});sync();
  const sections=document.querySelectorAll('#mode,.panel,#unmatched,#matches,footer');
  const view=new IntersectionObserver(entries=>{
    for(const e of entries)if(e.isIntersecting){
@@ -1609,9 +1613,16 @@ const inputScreens=['compare','manual','optional'];
 let screenName='',distance=1,lead=0,resizePending=false;
 const validRoute=s=>s==='buyDesk'?'basketBox':Object.hasOwn(routes,s)?s:'home';
 function glide(){
- if($('journey').hidden||!moving())return;
+ if($('journey').hidden)return;
+ if(!moving()){
+   for(const id of ['home','toolHome'])for(const prop of ['--lift','--cupTilt','--arrival','--drift','translate'])$(id).style.removeProperty(prop);
+   return
+ }
  const p=Math.max(0,Math.min(1,(scrollY-lead)/distance));
  const t=p*p*(3-2*p);
+ $('home').style.setProperty('--lift',(-60*t)+'px');
+ $('home').style.setProperty('--cupTilt',(-9*t)+'deg');
+ $('toolHome').style.setProperty('--arrival',(80*(1-t))+'px');
  $('home').style.translate=(-t*100)+'% 0';
  $('toolHome').style.translate=((1-t)*100)+'% 0';
  $('home').style.setProperty('--drift',(-t*9)+'vw');

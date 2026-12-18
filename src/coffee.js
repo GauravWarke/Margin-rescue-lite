@@ -159,6 +159,7 @@ function renderSaved() {
     open.onclick = () => {
       const fields = coffeeForm.elements;
       fields.drink.value = item.drink;
+      drinkField.dispatchEvent(new Event("input"));
       fields.size.value = item.size;
       item.cafes.forEach((cafe,i) => {
         const side = i ? 'B' : 'A';
@@ -201,3 +202,37 @@ document.querySelector('[data-tool-page="budget"]').oninput = budget;
 document.querySelector('[data-tool-page="rewards"]').oninput = rewards;
 window.addEventListener('hashchange', showTool);
 showTool();
+
+const flavours = ['Iced latte','Iced mocha','Iced matcha','Lemon tea'];
+const drinkField = coffeeForm.elements.drink;
+const menu = byId('flavours');
+function feature(index) {
+  const page = document.body;
+  page.dataset.flavour = index;
+  byId('featured').textContent = byId('watermark').textContent = flavours[index];
+  [...menu.children].forEach((button,i)=>button.setAttribute('aria-pressed', String(i===index)));
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelector('.glass').animate([{opacity:.2,transform:'translateY(16px) rotate(-4deg)'},{opacity:1,transform:'none'}],{duration:380,easing:'ease-out'});
+  }
+}
+function choose(index) {
+  drinkField.value=flavours[index];
+  drinkField.dispatchEvent(new Event('input',{bubbles:true}));
+}
+flavours.forEach((name,i)=>{
+  const button=el('button',{type:'button','aria-label':name,title:name});
+  button.onclick=()=>choose(i);
+  menu.append(button);
+});
+drinkField.addEventListener('input',()=>{
+  const index=flavours.findIndex(s=>s.toLowerCase()===drinkField.value.trim().toLowerCase());
+  if(index>=0) feature(index);
+  else for(const button of menu.children)button.setAttribute('aria-pressed','false');
+});
+coffeeForm.addEventListener('reset',()=>feature(0));
+byId('chooseCup').onclick=()=>{
+  choose(Number(document.body.dataset.flavour));
+  coffeeForm.elements.size.focus({preventScroll:true});
+  byId('coffeeTitle').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+};
+feature(0);
