@@ -28,6 +28,7 @@ export function parseCSV(text) {
 }
 
 const HEADER_ALIASES = {
+  sku:["sku","item_code","product_code","barcode"],
   item: ["item", "description", "product", "name", "item_name", "desc"],
   pack_size: ["pack_size", "size", "pack_qty", "pack_quantity"],
   unit: ["unit", "uom", "units", "pack_unit"],
@@ -92,7 +93,7 @@ export function parseInvoice(text, label = "Invoice", single=false, tax=null) {
       id: `${label[0]}${r}`,
       row: r + 1,
       raw: raw.source,
-      item, unit, size, count, price,
+      item, unit, size, count, price, sku:get("sku"),
     });
   }
   const groups=new Map();
@@ -151,6 +152,13 @@ const STOP = new Set(["the", "a", "an", "of", "and", "with", "for", "fresh", "br
 const SYN = { choc: "chocolate", chocolat: "chocolate", cream: "cream", veg: "vegetable", tom: "tomato", tomatoes: "tomato", potatoes: "potato", eggs: "egg", oz: "", ctn: "", pkt: "" };
 const UNIT_WORDS = new Set(Object.keys(UNITS).concat(CONTAINERS));
 
+// Remove known size expressions only for suggestions. Retain variants and raw evidence.
+export function productName(name){
+ return String(name).toLowerCase()
+  .replace(/\b(?:full\s+crm|fc)\s+milk\b/g,'full cream milk')
+  .replace(/\b(?:\d+\s*[×x]\s*)?\d+(?:\.\d+)?\s*(?:kg|g|ml|l|litres?|liters?|grams?)(?:\s*[×x]\s*\d+)?\b/g,' ')
+  .replace(/\s+/g,' ').trim()
+}
 export function tokens(name) {
   return String(name)
     .toLowerCase()
@@ -163,7 +171,7 @@ export function tokens(name) {
 }
 
 export function similarity(a, b) {
-  const A = new Set(tokens(a)), B = new Set(tokens(b));
+  const A = new Set(tokens(productName(a))), B = new Set(tokens(productName(b)));
   if (!A.size || !B.size) return 0;
   let inter = 0;
   for (const t of A) if (B.has(t)) inter++;
@@ -181,8 +189,10 @@ export const MAYBE = 0.4;
 export function matchLines(a, b) {
   const pairs = [];
   for (const la of a) for (const lb of b) {
-    const s = similarity(la.item, lb.item);
-    if (s >= MAYBE) pairs.push({ la, lb, score: s });
+    const code=!!la.sku && la.sku===lb.sku
+    const alias=la.aliases?.includes(lb.item.toLowerCase().trim().replace(/\s+/g,' '))
+    const s = code||alias ? 1 : similarity(la.item, lb.item);
+    if (s >= MAYBE) pairs.push({ la, lb, score: s,code });
   }
   const signature=name=>name.toLowerCase().trim().split(/\s+/).sort().join(" ");
   const tied=new Set(), best=new Map();
@@ -191,12 +201,12 @@ export function matchLines(a, b) {
     else if(best.get(line)===p.score)tied.add(line);
   }
   const exact=p=>Number(signature(p.la.item)===signature(p.lb.item));
-  pairs.sort((x,y)=>exact(y)-exact(x)||y.score-x.score);
+  pairs.sort((x,y)=>Number(y.code)-Number(x.code)||exact(y)-exact(x)||y.score-x.score);
   const usedA = new Set(), usedB = new Set(), matches = [];
   for (const p of pairs) {
     if (usedA.has(p.la.id) || usedB.has(p.lb.id)) continue;
     usedA.add(p.la.id); usedB.add(p.lb.id);
-    matches.push({ a: p.la, b: p.lb, score: p.score, status: p.score >= AUTO && signature(p.la.item)===signature(p.lb.item) && !tied.has(p.la) && !tied.has(p.lb) ? "auto" : "needs_check" });
+    matches.push({ a: p.la, b: p.lb, score: p.score, status: (!p.la.sku&&!p.lb.sku||p.la.sku===p.lb.sku) && p.score >= AUTO && signature(p.la.item)===signature(p.lb.item) && !tied.has(p.la) && !tied.has(p.lb) ? "auto" : "needs_check" });
   }
   return {
     matches,
@@ -209,6 +219,7 @@ export function matchLines(a, b) {
 export function compareMatch(m) {
   const qa = normaliseQuantity(m.a), qb = normaliseQuantity(m.b);
   const out = { ...m, reliable: false, reason: "", flags: [] };
+  if(m.a.sku&&m.b.sku&&m.a.sku!==m.b.sku)out.flags.push("Different product codes · verify the variant");
   if(m.a.duplicate||m.b.duplicate){out.reason="Duplicate product. Resolve repeated rows or add variant names before comparing.";return out}
   if(m.a.basis!==m.b.basis){out.reason="GST bases differ.";return out}
   if (!qa.ok) { out.reason = `Old invoice: ${qa.reason}`; return out; }
@@ -233,13 +244,14 @@ export function compareMatch(m) {
   out.baseQtyB = qb.baseQty;
   if (out.sizeChanged && m.a.price === m.b.price && pct > 0.5) out.flags.push("Same pack price, smaller pack");
   else if (out.sizeChanged) out.flags.push("Pack size changed");
+  else if(m.a.count!==m.b.count)out.flags.push("Different pack configuration, same total quantity");
   if (Math.abs(pct) < 1e-10) out.direction = "same";
   else out.direction = pct > 0 ? "up" : "down";
   return out;
 }
 
 export function compareInvoices(textA, textB, gst=null, single=false) {
-  const A = parseInvoice(textA, "Old",single,gst?.[0]);
+  const A = Array.isArray(textA)?{label:"Saved prices",lines:structuredClone(textA),errors:[]}:parseInvoice(textA, "Old",single,gst?.[0]);
   const B = parseInvoice(textB, "New",single,gst?.[1]);
   const errors = [...A.errors.map((e) => `Old invoice: ${e}`), ...B.errors.map((e) => `New invoice: ${e}`)];
   if(gst && (!["inc","ex","free"].includes(gst[0])||gst[0]!==gst[1]))errors.push("Verify matching GST bases.");
@@ -381,9 +393,9 @@ export function orderCheck(row,offer,terms){
 }
 
 // Preserve every raw row. Only the header is translated.
-export const csvRoles=['item','pack_size','unit','pack_count','pack_price','unit_price','price_unit','line_total','packs_ordered','gst_basis'];
+export const csvRoles=['item','sku','pack_size','unit','pack_count','pack_price','unit_price','price_unit','line_total','packs_ordered','gst_basis'];
 export function suggestRoles(header){
- const common={product_description:'item',sku_name:'item',product_name:'item',size_per_unit:'pack_size',measure:'unit',pack_uom:'unit',units_per_case:'pack_count',case_price:'pack_price',price_per_pack:'pack_price',rate_unit:'price_unit',ordered_packs:'packs_ordered',gst_status:'gst_basis'};
+ const common={itemcode:'sku',itemdescription:'item',unitamount:'unit_price',lineamount:'line_total',quantity:'packs_ordered',product_description:'item',sku_name:'item',product_name:'item',size_per_unit:'pack_size',measure:'unit',pack_uom:'unit',units_per_case:'pack_count',case_price:'pack_price',price_per_pack:'pack_price',rate_unit:'price_unit',ordered_packs:'packs_ordered',gst_status:'gst_basis'};
  return header.map(name=>{
    const h=name.trim().toLowerCase().replace(/[\s-]+/g,'_');
    if(csvRoles.includes(h))return h;

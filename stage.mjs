@@ -3,4 +3,4 @@ import {rmSync,mkdirSync,cpSync,readdirSync} from 'node:fs'
 process.chdir(import.meta.dirname)
 rmSync('public',{recursive:true,force:true})
 mkdirSync('public',{recursive:true})
-for(const name of readdirSync('src'))if(/^(index\.html|coffee\.html|coffee\.js|app\.js|samples\.js|core\.js|style\.css|ocr|.*-license\.txt|.*\.(webp|woff))$/.test(name))cpSync('src/'+name,'public/'+name,{recursive:true})
+for(const name of readdirSync('src'))if(/^(index\.html|coffee\.html|coffee\.js|app\.js|monitor\.js|samples\.js|core\.js|style\.css|ocr|.*-license\.txt|.*\.(webp|woff))$/.test(name))cpSync('src/'+name,'public/'+name,{recursive:true})

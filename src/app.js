@@ -1,3 +1,4 @@
+import {analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
 import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
@@ -25,6 +26,7 @@ function el(tag, props = {}, ...kids) {
 
 const reads={a:0,b:0};
 function readFile(file, slot) {
+  if(slot==='a'&&$('priorPrices').value){$('priorPrices').value='';usePrior()}
   resetSlot(slot);
   const token=reads[slot];
   if(!/\.csv$/i.test(file.name)||file.size>1000000){$("name-"+slot).textContent="Choose a CSV under 1 MB";return} 
@@ -54,6 +56,9 @@ function run(a, b, sample, jump=true, manualTax=null) {
     $("results").hidden=true;clearQuote();$("errors").hidden=false;
     $("errors").textContent="Verify both GST settings. Use the same basis on both invoices.";return;
   }
+  state.prior=Array.isArray(a)?records.find(x=>x.id===$('priorPrices').value):null;
+  $('watchRef').value='';$('when').value='';
+  $('vendor').value=state.prior?.vendor||'';$('venue').value=state.prior?.venue||'';
   const res = compareInvoices(a,b,sample?null:[tax,tax],false);
   if(!sample) for(const [invoice,k] of [[res.A,"a"],[res.B,"b"]])invoice.lines.forEach((line,i)=>{
     line.raw=(manualTax!==null&&$(k+"_scan").dataset.line?"Photo OCR: "+$(k+"_scan").dataset.line+" | Reviewed: ":manualTax===null&&evidence[k][i]?evidence[k][i]+" | Reviewed: ":"")+line.raw+" | "+line.kind+" | GST "+tax;
@@ -332,14 +337,14 @@ $('applyBoth').onclick=()=>{
   if(!state.texts.a || !state.texts.b) $('mapStatus').textContent='Check the highlighted file messages below.';
   else $('btn-compare').focus();
 };
-function resetSlot(k){
+function resetSlot(k,keep=false){
   delete columnMaps[k];refreshMapping();
   $("map"+k).replaceChildren();
   reads[k]++;
   state.texts[k]=null;
   evidence[k]=[];
   $("gst-"+k).value="";
-  $("results").hidden=true;clearQuote();
+  if(!keep){$("results").hidden=true;clearQuote()}
   $("btn-compare").disabled=true;
 }
 for(const k of ["a","b"]){
@@ -428,6 +433,7 @@ $("accept").onclick=()=>{
   if(p.errors.length||p.lines.length!==raw.length){
     $("msg").textContent=p.errors.join(" ")||"Review incomplete fields.";return;
   }
+  if(k==='a'&&$('priorPrices').value){$('priorPrices').value='';usePrior()}
   resetSlot(k);state.texts[k]=t;evidence[k]=raw;
   $("file-"+k).value="";$("name-"+k).textContent="Reviewed import";
   $("btn-compare").disabled=!(state.texts.a&&state.texts.b);
@@ -464,54 +470,213 @@ function scenario(){
 }
 for(const id of ['sales','cost','reverse'])$(id).oninput=scenario;
 const local=location.origin==='http://127.0.0.1:8765';
-let records=[];
-const note=t=>$('notice').textContent=t;
-const scope=()=>[$('venue').value.trim(),$('vendor').value.trim()];
-function historyView(){
- const [v,s]=scope(),limit=$('threshold').valueAsNumber;
- const visible=records.filter(x=>(!v||x.venue===v)&&(!s||x.vendor===s)).sort((a,b)=>b.date.localeCompare(a.date));
- $('history').replaceChildren(...visible.map(rec=>{
-   const lines=rec.lines.map(l=>{
-     const rise=(l.current/l.previous-1)*100;
-     return el('p',{text:(rise>0&&rise>=limit?'▲ Review · ':'')+l.item+' · '+unitMoney(l.previous)+' → '+unitMoney(l.current)+' / '+l.unit+' · '+pctText(rise)})
-   });
-   const status=el('select',{'aria-label':'Supplier follow-up'});
-   for(const x of ['Open','Enquiry drafted','Awaiting reply','Resolved'])status.add(new Option(x,x,false,rec.status===x));
-   status.onchange=()=>update('status',{id:rec.id,status:status.value});
-   return el('article',{},el('details',{},el('summary',{text:rec.date+' · '+rec.venue+' / '+rec.vendor+' · '+rec.lines.length+' items · '+rec.status+(rec.sample?' · Example':'')}),...lines,status));
- }));
- if(!visible.length)$('history').textContent='No comparisons in this view.';
+const watchKey='margin-rescue.price-monitor.1'
+let records=[],savedCopy=null,watchTab='alerts'
+const note=t=>$('notice').textContent=t
+const seriesId=r=>JSON.stringify([r.sample,clean(r.venue),clean(r.vendor),r.tax])
+const scopeLabel=r=>(r.sample?'Example · ':'')+r.venue+' / '+r.vendor+' · '+({inc:'GST included',ex:'GST excluded',free:'GST free',example:'sample prices'})[r.tax]
+const amount=c=>money(c/100)
+const bodyLine=text=>el('p',{text})
+function unpack(raw){
+ if(raw.length>4000000)throw Error('Backup is too large.')
+ const data=JSON.parse(raw)
+ if(data.version!==1)throw Error('Choose a Cost monitor backup.')
+ return validate(data.records)
 }
-async function update(action,payload={}){
- try{
-  if(action==='save'){
-   if(records.some(r=>r.vendor===payload.vendor&&r.venue===payload.venue&&r.date===payload.date&&r.sample===payload.sample))throw Error('Already saved for this supplier, venue and date.');
-   records.push({...payload,id:crypto.randomUUID(),status:'Open'});
-  }else if(action==='erase')records=[];
-  else if(action==='status')records.find(r=>r.id===payload.id).status=payload.status;
-  note(action==='save'?'Saved comparison.':action==='erase'?'History deleted.':'Updated.');
- }catch(e){note(e.message)}
- historyView();
+try{
+ savedCopy=localStorage.getItem(watchKey)
+ if(savedCopy)records=unpack(savedCopy)
+}catch{note('Local history unavailable. Use a private session or restore a backup.')}
+function backup(rows){return JSON.stringify({version:1,records:rows})}
+function persist(next,remember=savedCopy!==null){
+ validate(next)
+ if(backup(next).length>4000000)throw Error('Monitor full. Export a backup before clearing records.')
+ if(remember||savedCopy!==null){
+   if(localStorage.getItem(watchKey)!==savedCopy)throw Error('Another tab changed the monitor. Export this tab and reload first.')
+   const data=remember?backup(next):null
+   if(data&&data.length>4000000)throw Error('Storage limit reached. Export your history first.')
+   if(remember)localStorage.setItem(watchKey,data)
+   else localStorage.removeItem(watchKey)
+   savedCopy=data
+ }
+ records=next
+}
+function syncWatch(select){
+ const groups=new Map(),real=new Map()
+ for(const r of [...records].sort((x,y)=>y.date.localeCompare(x.date)||y.created.localeCompare(x.created))){
+   const k=seriesId(r)
+   if(!groups.has(k))groups.set(k,r)
+   if(!r.sample&&!real.has(k))real.set(k,r)
+ }
+ const scope=$('watchScope'),old=select||scope.value
+ scope.replaceChildren(...[...groups].map(([k,r])=>new Option(scopeLabel(r),k)))
+ if(groups.has(old))scope.value=old
+ const prior=$('priorPrices'),oldId=prior.value
+ prior.replaceChildren(new Option('Upload two CSV files',''),...[...real.values()].map(r=>new Option(scopeLabel(r)+' · through '+r.date,r.id)))
+ if([...real.values()].some(r=>r.id===oldId))prior.value=oldId
+ else if(oldId)usePrior(true)
+ $('priorPanel').hidden=!real.size
+ $('storage').textContent=savedCopy===null?'Private session · Reloading clears this monitor. Use Private storage below to keep your history.':'Saved in this browser only · Export a backup before changing devices.'
+ $('remember').textContent=savedCopy===null?'Remember on this device':'Remove browser copy and keep this tab'
+ historyView()
+}
+function usePrior(keep=false){
+ const chosen=$('priorPrices').value
+ let src,error
+ try{src=reference(records,chosen)}catch(e){error=e.message;$('priorPrices').value=''}
+ resetSlot('a',keep===true)
+ $('file-a').value='';$('name-a').textContent='Choose a CSV file'
+ $('file-a').closest('.drop').hidden=!!src
+ $('gst-a').disabled=!!src
+ $('priorNote').textContent=error?error:src?'Upload only the newer file. Each previous price comes from the latest saved purchase of that product. Confirm all matches.':'Choose a saved supplier to reuse prices or upload both files.'
+ if(src){
+   state.texts.a=src.lines
+   $('gst-a').value=src.record.tax
+   $('btn-compare').disabled=!state.texts.b
+ }
+}
+$('priorPrices').onchange=usePrior
+function saveInfo(){
+ const active=!$('results').hidden&&state.result&&eligible().length
+ $('saveInfo').textContent=active?(state.sample?'Example only · Demonstration recoveries stay separate. ':'')+eligible().length+' confirmed products. Check the invoice reference before saving.':'Compare invoices and confirm matching products in Review first.'
+ $('save').disabled=!active
+ $('watchSave').open=!!active
 }
 $('save').onclick=()=>{
- const [venue,vendor]=scope(),date=$('when').value;
- if($('results').hidden||!state.result||!eligible().length)return note('Complete a comparison first.');
- if(!date||!venue||!vendor)return note('Enter venue, supplier and date.');
- update('save',{venue,vendor,date,sample:state.sample,lines:eligible().map(r=>({item:r.b.item,previous:r.unitA,current:r.unitB,unit:r.displayUnit}))});
-};
-$('erase').onclick=()=>{if(confirm('Delete all saved comparisons across all venues in this workspace?'))update('erase')};
-$('exportLog').onclick=()=>{
- const url=URL.createObjectURL(new Blob([JSON.stringify(records.map(r=>({...r,reportMark})),null,2)],{type:'application/json'}));
- el('a',{download:'price-history.json',href:url}).click();setTimeout(()=>URL.revokeObjectURL(url),1500);
-};
-for(const id of ['vendor','venue','threshold'])$(id).oninput=historyView;
+ try{
+   if($('results').hidden||!state.result||!eligible().length)throw Error('Confirm a comparison first.')
+   const date=$('when').value,venue=$('venue').value.trim(),vendor=$('vendor').value.trim()
+   const meta={venue,vendor,date,ref:$('watchRef').value.trim()||(state.sample?'Demo-'+date:''),tax:state.tax,sample:state.sample}
+   if(!date||!venue||!vendor||!meta.ref)throw Error('Enter the venue, supplier, date and invoice number.')
+   if(state.prior&&(seriesId(meta)!==seriesId(state.prior)||date<=state.prior.date))
+     throw Error('Use the saved venue and supplier with a newer invoice date.')
+   const record=snapshot(meta,eligible(),state.usage)
+   persist([...records,record])
+   watchTab='alerts';syncWatch(seriesId(record));$('watchSave').open=false
+   note(state.sample?'Saved example prices separately.':'Saved confirmed prices. Your next CSV can use them as its baseline.')
+ }catch(e){note(e.message)}
+}
+$('remember').onclick=()=>{
+ try{persist(records,savedCopy===null);syncWatch();note('Storage preference updated.')}catch(e){note(e.message)}
+}
+$('erase').onclick=()=>{
+ if(!confirm('Delete all monitor history, agreements and recoveries for every venue in this browser?'))return
+ try{persist([],false);syncWatch();note('Monitor cleared. Reload to clear the active comparison.')}catch(e){note(e.message)}
+}
+$('exportLog').onclick=()=>deskDownload('cost-monitor.json',backup(records))
+$('restoreLog').onclick=()=>$('watchFile').click()
+$('watchFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file)return
+ try{
+   if(file.size>16000000)throw Error('Backup too large.')
+   const rows=unpack(await file.text())
+   if(records.length&&!confirm('Replace all monitor history with this backup? Export your current records first.'))return
+   if($('priorPrices').value){$('priorPrices').value='';usePrior()}
+   persist(rows);syncWatch();note('Backup restored. Check document references before relying on totals.')
+ }catch{note('Could not restore this backup. Check its format and duplicate references.')}
+}
+$('watchScope').onchange=historyView
+$('threshold').oninput=historyView
+for(const b of $('watchTabs').children)b.onclick=()=>{watchTab=b.value;historyView()}
+function historyView(){
+ const selected=records.filter(r=>seriesId(r)===$('watchScope').value)
+ const all=analyse(selected),issues=all.filter(f=>f.open),paid=all.filter(f=>f.recovery)
+ const total=kind=>paid.reduce((t,f)=>t+(f.recovery.type===kind?f.recovery.amount:0),0)
+ const credits=total(kinds[0]),corrected=total(kinds[1])
+ const current=all.filter(f=>f.r===all[0]?.r&&f.weekly>0)
+ const risk=current.reduce((n,f)=>n+f.weekly,0)
+ const panel=$('watchTotals'),empty=!all.length
+ panel.replaceChildren()
+ $('watchScope').closest('.watchTop').hidden=empty
+ $('watchTabs').hidden=empty
+ if(!empty){
+   const title=el('b',{text:scopeLabel(all[0].r)})
+   const metric=(label,value)=>el('div',{},el('small',{text:label}),el('strong',{text:value}))
+   panel.append(title,el('div',{class:'watchMetrics'},metric('Latest weekly rises',current.length?money(risk):'—'),
+    metric('Open findings',issues.length),metric(all[0].r.sample?'Example recoveries':'Verified to date',amount(credits+corrected))),
+    bodyLine('Latest invoice '+all[0].r.ref+' · '+current.length+' rises with usage. '+(current.length?money(risk*52)+' over 52 weeks at constant usage. ':'')+'Estimates exclude decreases. Recoveries use owner-confirmed documents.'))
+ }
+ for(const b of $('watchTabs').children)b.setAttribute('aria-pressed',String(b.value===watchTab))
+ const list=$('history');list.replaceChildren()
+ $('watchHint').textContent=empty?'Save a reviewed comparison to start tracking costs.':watchTab==='benefits'?
+   'Credits '+amount(credits)+' · Price corrections '+amount(corrected)+' · Total '+amount(credits+corrected)+'. Estimates are excluded.':
+   watchTab==='alerts'?'Agreed price exceptions first, then the largest estimated weekly increases.':'Each entry shows the previous invoice and earlier saved purchases. Open a product to set an agreed rate.'
+ if(empty){list.append(el('a',{href:'#insights',class:'btn ghost',text:'Open invoice results'}));return}
+ const view=watchTab==='benefits'?paid:watchTab==='trends'?all:issues.sort((a,b)=>Number(b.over>1e-9)-Number(a.over>1e-9)||(b.weekly||0)-(a.weekly||0))
+ if(!view.length)list.append(bodyLine(watchTab==='benefits'?'No verified recoveries. Record a credit or correction against a finding after taking action.':'No open findings.'))
+ const limit=Number($('threshold').value)
+ let shown=0
+ const more=el('button',{text:'Show more'})
+ function batch(){
+   more.remove()
+   for(const f of view.slice(shown,shown+30)){
+     const {r,l,m,recovery}=f
+     const tag=f.tags.join(' · ')||'Price check'
+     const sub=recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
+       tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
+     const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+' · '+pctText(m.pct)}),
+       el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)})))
+     card.ontoggle=()=>{if(card.open&&card.childElementCount===1)expandFinding(card,f)}
+     list.append(card)
+   }
+   shown+=30;if(shown<view.length)list.append(more)
+ }
+ more.onclick=batch;batch()
+}
+function expandFinding(card,f){
+ const {r,l,m,agreement}=f
+ const rate=x=>unitMoney(x)+'/'+m.displayUnit
+ const desc=p=>p.item+' · row '+p.row+' · '+p.count+' × '+p.size+' '+p.unit+' at '+unitMoney(p.price)+(p.sku?' · '+p.sku:'')
+ const [a,b,c,min]=stats(f).map(x=>x===null?'—':rate(x))
+ card.append(bodyLine('Previous · '+desc(l.a)),bodyLine('Current · '+desc(l.b)),
+  bodyLine(rate(m.unitA)+' → '+rate(m.unitB)+' · First baseline '+rate(f.initial)+' · '+f.points.length+' earlier purchases'),
+  bodyLine('Earlier average per purchase · 30 days '+a+' · 90 days '+b+' · 365 days '+c+' · Lowest '+min),
+  bodyLine(l.usage===null?'No weekly usage recorded.':'Price difference × '+l.usage+' '+m.displayUnit+'/week = '+money(f.weekly)+'/week · '+money(f.weekly*52)+' over 52 weeks at constant use.'))
+ if(agreement)card.append(bodyLine('Agreed rate '+rate(agreement.amount/100)+' · '+agreement.ref+(f.over>1e-9?' · Check excess '+rate(f.over):' · Within agreement')))
+ const target=agreement?agreement.amount/100:m.unitA
+ const packTarget=money(target*m.baseQtyB/(m.displayUnit==='each'?1:1000))
+ if(f.open){
+   card.append(bodyLine(f.over>1e-9?'Check the agreement and request a credit if applicable.':m.sizeChanged?'Verify pack contents before negotiating.':'Check the quoted price before ordering again.'))
+   const draft=el('textarea',{rows:7,hidden:'','aria-label':'Supplier enquiry'})
+   draft.value=(r.sample?'[Sample invoice]\n':'')+'Hello '+r.vendor+',\n\nCould you check invoice '+r.ref+' dated '+r.date+'?\nPrevious: '+desc(l.a)+'\nCurrent: '+desc(l.b)+'\nThe unit rate changed from '+rate(m.unitA)+' to '+rate(m.unitB)+' ('+pctText(m.pct)+'). '+(agreement?'Our rate under '+agreement.ref+' is '+rate(target)+'. ':'')+'Could you confirm the change and review a price of '+packTarget+' for the current pack?\n\nThank you.'
+   card.append(el('button',{text:'Draft enquiry',onclick:()=>{draft.hidden=false;draft.focus()}}),draft)
+ }
+ if(l.events.length)card.append(el('ul',{},...l.events.map(e=>el('li',{text:e.at.slice(0,10)+' · '+e.type+(e.amount?' · '+amount(e.amount)+' · '+e.ref:'')}))))
+ if(f.recovery)return
+ const select=el('select',{'aria-label':'Update finding'}),value=el('input',{inputmode:'decimal',placeholder:'AUD amount'}),doc=el('input',{maxlength:100,placeholder:'Document reference'})
+ for(const x of [...stages.slice(1),'Agreement',...(f.status==='Action taken'?kinds:[])])select.add(new Option(x,x))
+ const confirm=el('input',{type:'checkbox'})
+ const fields=el('div',{},el('label',{},'Reference',doc),el('label',{},el('span'),value),el('label',{class:'watchConfirm'},confirm,'I checked the supporting document and GST basis.'))
+ select.onchange=()=>{
+   fields.hidden=!(select.value==='Agreement'||kinds.includes(select.value))
+   fields.querySelector('span').textContent=select.value==='Agreement'?'Agreed AUD per '+m.displayUnit+' from this purchase onward':'Actual AUD recovered once, excluding other credits'
+   value.value=doc.value='';confirm.checked=false
+ }
+ select.onchange()
+ const msg=el('p',{role:'status'})
+ const apply=el('button',{class:'btn primary',text:'Save update',onclick:()=>{
+  try{
+   const event={type:select.value}
+   if(!fields.hidden){
+    if(!doc.value.trim()||!confirm.checked)throw Error('Enter a document reference and verify it first.')
+    event.ref=doc.value.trim();event.amount=cents(value.value)
+   }
+   const next=withEvent(records,r.id,r.lines.indexOf(l),event)
+   persist(next)
+   if(kinds.includes(event.type))watchTab='benefits'
+   historyView();note('Saved '+event.type+' · '+l.b.item);$('notice').scrollIntoView({block:'center'})
+  }catch(e){msg.textContent=e.message}
+ }})
+ card.append(bodyLine('Select Action taken to unlock a verified credit or correction. Record one recovery per finding and document.'),select,fields,apply,msg)
+}
+syncWatch()
 if(local){
  $('sessionNote').textContent='Session only · PDF text is processed on this computer. Only use synthetic text for optional Nebius extraction.';
  $('localNote').hidden=$('pdfTools').hidden=$('liveControls').hidden=false;
  $('source').readOnly=false;
  $('providerState').textContent='Local server · Live extraction requires a key';
 }
-historyView();
 
 const showcase=compareInvoices(SAMPLE_OLD,SAMPLE_NEW);
 const pantry=[['Coffee beans','coffee','Same A$34 pack, now 900 g instead of 1 kg.'],['Full cream milk','milk','Six 2 L bottles rose from A$19.80 to A$21.00.'],['Butter','butter','A 5 kg pack rose from A$50 to A$55.'],['Plain flour','flour','The 25 kg bag stayed at A$32.50.']].map(([name,key,detail])=>({name,key,detail,row:showcase.rows.find(r=>r.b.item.toLowerCase().includes(key))}));
@@ -1436,7 +1601,7 @@ const routes={
  shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan or paste',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
  buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Check a credit',scoresBox:'Supplier scorecard',
- study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
+ study:'Café challenge',quotes:'Supplier Comparison',ledger:'Cost monitor'
 };
 const resultScreens=['reviewPane','insights','simulate','actions'];
 const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
@@ -1491,6 +1656,7 @@ function visit(next,restore=false){
    if(leaving)focusPage($(next==='shelf'?'toolHome':'home'));
    return;
  }
+ if(next==='ledger')saveInfo();
  const data=!$('results').hidden;
  const result=resultScreens.includes(next),buy=buyingScreens.includes(next),input=inputScreens.includes(next);
  const missing=(result||buy||next==='quotes')&&!data&&next!=='simulate';
@@ -1857,7 +2023,7 @@ const intents=[
  ['Invoice Results','results findings changes increases','insights','Open Invoice Results after confirming matches. Review shows the original lines. If there is no comparison, try the example first.'],
  ['Pricing & Profit','target fee shipping calculator pricing price margin','simulate','Enter cost, selling price, fees and your target excluding GST. The minimum price updates immediately. Try sample numbers first if you prefer.'],
  ['Supplier Comparison','quote delivery supplier comparison','quotes','Check the pack size and delivery charges before placing an order. Compare the delivered unit rate on the same GST basis.'],
- ['Price history','price ledger history','ledger','Open Price history from Invoice Results to revisit prices saved in this session.'],
+ ['Cost monitor','cost monitor savings price ledger history','ledger','Open Cost monitor in Business Tools. Save confirmed comparisons, check trends and record verified recoveries in Savings.'],
  ['Import sales or stock','pos bulk import spreadsheet till opening received','shift','Open Import sales or stock. Choose a record type, paste rows with headings or select a CSV. Preview the matches before confirming. Sales need a saved product with a recipe.'],
  ['Business Overview','overview dashboard action centre','shift','Check sales and waste here during your shift. Review low stock before ordering and save a backup at closing.'],
  ['Shift log','activity transactions log','shift','Review each sale, delivery and waste entry in Shift log. Save a backup before closing this tab.'],
@@ -1870,7 +2036,7 @@ const docs=intents.map(([label,text])=>words(label+' '+text)),vocab=new Set(docs
 let last=-1,model=null;
 function classify(t){
  if(/^(what about that|and then|how so|what next|tell me more|how|when|where|why|how do i do that|where is it)[?.! ]*$/i.test(t))return last;
- const route=[[/price history/i,15],[/invoice results?|findings|see (the )?results|what changed/i,12],[/pricing|profit|target|margin|how much.*charge/i,13],[/quotes?|compare suppliers/i,14],[/pos\b|bulk|import (?:my )?(?:stock|sales)|spreadsheet|till export/i,16],[/overview|dashboard|action centre/i,17],[/shift log|transactions/i,18],[/plan.*order/i,19],[/credit|refund/i,20],[/photo|scan|paste.*invoice/i,9],[/compare.*invoice/i,3],[/record.*sale/i,1],[/log.*waste/i,2]].find(([r])=>r.test(t));
+ const route=[[/price history|cost monitor|savings ledger|verified savings/i,15],[/invoice results?|findings|see (the )?results|what changed/i,12],[/pricing|profit|target|margin|how much.*charge/i,13],[/quotes?|compare suppliers/i,14],[/pos\b|bulk|import (?:my )?(?:stock|sales)|spreadsheet|till export/i,16],[/overview|dashboard|action centre/i,17],[/shift log|transactions/i,18],[/plan.*order/i,19],[/credit|refund/i,20],[/photo|scan|paste.*invoice/i,9],[/compare.*invoice/i,3],[/record.*sale/i,1],[/log.*waste/i,2]].find(([r])=>r.test(t));
  if(route)return route[1];
  if(/losing money|lose money|my costs|costs rising|why.*expensive/i.test(t))return 17;
  if(/how.*charge|selling price/i.test(t))return 13;

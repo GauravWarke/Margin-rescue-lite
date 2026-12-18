@@ -30,7 +30,7 @@
 <div class="toolTop"><a class="homeButton" href="#home"><span aria-hidden="true">←</span> Home</a><a class="coffeeLink" href="coffee.html" target="_blank" rel="noopener" aria-label="Coffee Compare (opens in a new tab)"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h14v5a7 7 0 0 1-14 0zM17 9h2a3 3 0 0 1 0 6h-2M7 5V2m5 3V2M3 22h15"/></svg>Coffee Compare <span aria-hidden="true">↗</span></a><h2>Business Tools</h2></div>
 <div class="shelf" id="toolGrid">
 <svg class="swirl" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path fill="#cbd7c7" d="M0 0H1440V54Q1100 15 770 39T0 32Z"/><path fill="currentColor" d="M0 35C170 -20 350 116 728 18Q1120 66 1440 49V70H0Z"/></svg>
-<nav class="guide" aria-label="Quick tools"><a href="#ledger"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg><b>Price history</b><span>Revisit saved comparisons</span></a><a href="#scoresBox"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-6M13 17V6M18 17V9"/></svg><b>Supplier scorecard</b><span>Review supplier checks</span></a><a href="#simulate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20L20 4M6 3a3 3 0 1 0 .1 0M18 15a3 3 0 1 0 .1 0"/></svg><b>Pricing &amp; Profit</b><span>Set a target selling price</span></a><a href="#quotes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H15V17H3ZM15 9H19L22 13V17H15M7 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4"/></svg><b>Supplier Comparison</b><span>Check one product and delivery</span></a></nav><section class="drinks" aria-label="Invoice options">
+<nav class="guide" aria-label="Quick tools"><a href="#ledger"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg><b>Cost monitor</b><span>Price history and savings</span></a><a href="#scoresBox"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-6M13 17V6M18 17V9"/></svg><b>Supplier scorecard</b><span>Review supplier checks</span></a><a href="#simulate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20L20 4M6 3a3 3 0 1 0 .1 0M18 15a3 3 0 1 0 .1 0"/></svg><b>Pricing &amp; Profit</b><span>Set a target selling price</span></a><a href="#quotes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H15V17H3ZM15 9H19L22 13V17H15M7 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4"/></svg><b>Supplier Comparison</b><span>Check one product and delivery</span></a></nav><section class="drinks" aria-label="Invoice options">
 <div><h2>Start a<br>comparison</h2><p>Choose an input method or try the timed example.</p><a id="quickDemo" href="#study">Café challenge</a></div><button class="brew" data-start="csv" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:0%"></i><b>Upload CSVs</b><span>Use supplier files</span></button><button class="brew" data-start="hand" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:50%"></i><b>Manual entry</b><span>Check one product</span></button><button class="brew" data-start="lab" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:100%"></i><b>Scan or paste</b><span>Photo or pasted rows</span></button></section></div>
 <section class="shelf" id="extras"><h2><span>Orders and credits</span></h2><div class="bakes"><button data-tool="basketBox" class="bake"><i aria-hidden="true" style="--col:0%"></i><span><b>Plan an order</b>Compare a basket of products</span><em aria-hidden="true">+</em></button><button data-tool="auditBox" class="bake"><i aria-hidden="true" style="--col:100%"></i><span><b>Check a credit</b>Verify agreed prices</span><em aria-hidden="true">+</em></button></div></section>
 <footer class="footerLinks"><button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button><button type="button" class="feedbackOpen" aria-haspopup="dialog">Give feedback</button></footer></main></div>
@@ -49,7 +49,7 @@
   <div class="fields"><label>Price basis<select id="basis"><option value="pack_price">Whole pack</option><option value="unit_price">Per measure</option><option value="line_total">Line total</option></select></label>
   <label>GST<select id="manualTax"><option value="">Choose basis</option><option value="inc">Including GST</option><option value="ex">Excluding GST</option><option value="free">GST-free</option></select></label></div>
   <div id="pair"></div><button id="runManual" class="btn primary">Review product →</button></div>
-  <div id="uploadsPane"><p>Choose two supplier CSVs. They stay in this tab. Check the column mapping, pack quantities, prices and GST before comparing.</p><div class="uploads">
+  <div id="uploadsPane"><p>Choose two supplier CSVs. They stay in this tab. Check the column mapping, pack quantities, prices and GST before comparing.</p><div id="priorPanel" hidden><label>Compare against <select id="priorPrices"></select></label><p id="priorNote"></p></div><div class="uploads">
     <label class="drop" for="file-a">
       <span class="step">1</span>
       <strong>Older invoice</strong>
@@ -113,7 +113,7 @@
 <div id="unmatched" class="two"></div>
 
 <button class="btn primary" data-pane="insights">See results →</button></div>
-<div class="pane" id="insights"><a href="#ledger" class="btn ghost">Price history ↗</a><section class="costbox" aria-label="Estimated cost change">
+<div class="pane" id="insights"><a href="#ledger" class="btn ghost">Cost monitor ↗</a><section class="costbox" aria-label="Estimated cost change">
   <div class="costSummary" aria-live="polite" aria-atomic="true">
     <span id="costSource"></span>
     <strong id="weeklyTotal"></strong>
@@ -151,7 +151,7 @@
 <div class="fields"><label>Dish name (for comparison)<input id="dishName" maxlength="60"></label><label>Target contribution margin (%)<input id="dishTarget" inputmode="decimal"></label></div>
 <button id="calculate" class="btn primary">Calculate contribution</button><div id="recipe" role="status"></div><button type="button" id="dishSave" class="btn ghost">Add to menu comparison</button><div class="desk" id="dishBoard" aria-live="polite"></div></section>
 <button class="btn primary" data-pane="actions">Plan next steps →</button></div>
-<div class="pane" id="actions">
+<div class="pane" id="actions"><a class="btn ghost" href="#ledger">Track a recovery ↗</a>
  <div class="panel inner" id="actionCard">
   <div class="targetHead"><h2>Price targets</h2><span id="sampleChip">Demo</span></div>
   <div id="sortCosts" role="group" aria-label="Rank price rises"><button id="byCost">Weekly cost</button><button id="byRise">Price rise %</button></div>
@@ -243,12 +243,31 @@
 </details>
 </section>
 
-<section class="wrap panel inner" id="ledger"><small class="sectionLabel">SESSION LOG</small><h2>Price history</h2>
-<p id="storage">Session only. Save a comparison below to track unit prices. No invoice files or original rows are saved here.</p>
-<div class="grid"><label>Venue<input id="venue" placeholder="Venue name" maxlength="60"></label><label>Supplier<input id="vendor" placeholder="Supplier name" maxlength="60"></label><label>New invoice date<input type="date" id="when"></label></div>
-<p>Save only comparable items from the current results. Select the same venue and supplier to see their previous comparisons.</p>
-<div class="cta"><button id="save" class="btn primary">Save comparison</button><button id="exportLog">Export history</button><button id="erase">Delete all history</button></div>
-<p role="status" id="notice"></p><label>Flag rises from (%) <input id="threshold" type="number" min="0" value="5"></label><div id="history"></div></section>
+<section class="wrap panel inner" id="ledger">
+ <div class="watchTop"><h2>Supplier cost monitor</h2><a class="btn ghost" href="#compare">Import invoices ↗</a></div>
+ <p id="storage">Private session · History clears when you reload. Save confirmed prices here to compare your next invoice.</p>
+ <div id="watchTotals"></div>
+ <details id="watchSave" open><summary>Save current comparison</summary>
+ <p id="saveInfo"></p>
+ <div class="deskGrid">
+ <label>Venue<input id="venue" maxlength="60" placeholder="Business or location"></label>
+ <label>Supplier<input id="vendor" maxlength="60"></label>
+ <label>New invoice date<input type="date" id="when"></label>
+ <label>New invoice reference<input id="watchRef" maxlength="80" placeholder="Invoice number"></label>
+ </div>
+ <button id="save" class="btn primary">Save comparison</button>
+ </details>
+ <p role="status" id="notice"></p>
+ <div class="watchTop"><label>View<select id="watchScope"></select></label>
+ <label>Highlight cumulative rises from (%)<input id="threshold" type="number" min="0" value="5"></label></div>
+ <nav id="watchTabs" aria-label="Cost monitor views">
+ <button value="alerts">Action centre</button><button value="trends">Price history</button><button value="benefits">Savings</button></nav>
+ <p id="watchHint"></p><div id="history"></div>
+ <details><summary>Private storage and backup</summary>
+ <p>Optional browser storage keeps product names, pack details, prices, usage, invoice and recovery references on this device. It is unencrypted and visible to anyone using this browser profile. Use a private device. No original invoice files are stored.</p>
+ <div class="cta"><button id="remember">Remember on this device</button><button id="exportLog">Export backup</button><button id="restoreLog">Restore backup</button><input type="file" accept=".json" hidden id="watchFile"><button id="erase">Delete all history</button></div>
+ </details>
+</section>
 <section id="quotes" class="wrap panel inner">
 <small class="sectionLabel">BEFORE YOU SWITCH</small><h2>Supplier quote check</h2>
 <p>Check the unit price or compare the cash needed for your next order.</p>
@@ -273,7 +292,7 @@
 <button class="btn" type="button" id="tryOrder" hidden>Try a coffee delivery example</button>
 </form></section>
 
-<section class="wrap privacyNote"><p id="sessionNote">Invoice entries stay in this tab. Reload to clear.</p></section>
+<section class="wrap privacyNote"><p id="sessionNote">Invoices stay in this tab. You can save selected prices in Cost monitor.</p></section>
 </main>
 
 <article id="paper" hidden></article><footer class="wrap foot">

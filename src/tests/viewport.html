@@ -64,7 +64,7 @@ ok(q('#forecast').textContent.includes('58.88%'),'margin');
 input(q('#reverse'),'100');ok(q('#forecast').textContent.includes('60.00% → 60.00%'),'negotiation');
 input(q('#reverse'),'0');
 q('#insights [href="#ledger"]').click();page('ledger');input(q('#venue'),'Test');input(q('#vendor'),'Beans');input(q('#when'),'2026-12-14');
-q('#save').click();ok(q('#history').textContent.includes('Beans'),'save comparison');
+q('#save').click();ok(q('#watchTotals').textContent.includes('Beans')&&q('#watchTotals').textContent.includes('A$55.98')&&q('#history').textContent.includes('Smaller pack, same price'),'save comparison');
 q('#save').click();ok(q('#notice').textContent.includes('Already'),'duplicate');
 ok(!d.body.innerText.includes('Architecture'),'nav');
 q('.guide [href="#quotes"]').click();page('quotes');input(q('#qCount'),'1');input(q('#qSize'),'1');input(q('#qUnit'),'kg');input(q('#qPrice'),'32');

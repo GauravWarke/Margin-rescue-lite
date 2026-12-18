@@ -1,0 +1,140 @@
+// Local, confirmed observations. Derived figures are recomputed, never imported.
+import {normaliseQuantity,compareMatch,rowKey} from './core.js'
+export const clean = s => s.trim().toLowerCase().replace(/\s+/g,' ')
+const key = (...parts)=>JSON.stringify(parts)
+const group = r=>key(r.sample,clean(r.venue),clean(r.vendor),r.tax)
+const ref = s=>clean(s).replace(/[\s._-]/g,'')
+const validText=(s,n=100)=>typeof s==='string' && s.length<=n && !!ref(s)
+const check=(ok,msg='Invalid price history file.')=>{if(!ok)throw Error(msg)}
+export const stages=['Detected','Reviewed','Confirmed','Action taken','Unresolved','Legitimate change','Rejected','Closed']
+export const kinds=['Credit received','Price corrected']
+const closed=['Legitimate change','Rejected','Closed']
+const same=(a,b)=>Math.abs(a-b)<1e-9
+export function cents(s){
+ check(/^\d{1,8}(?:\.\d{1,2})?$/.test(s)&&Number(s)>0,'Enter a positive AUD amount with up to two decimals.')
+ const [a,b='']=s.split('.')
+ return Number(a)*100+Number(b.padEnd(2,'0'))
+}
+function pack(l){
+ const {item,row,count,size,unit,price,ordered,sku}=l
+ return {item,row,count,size,unit,price,ordered:ordered??null,sku:sku||''}
+}
+export function snapshot(meta,rows,usage){
+ return {...meta,id:crypto.randomUUID(),created:new Date().toISOString(),lines:rows.map(r=>({
+   a:pack(r.a),b:pack(r.b),usage:usage[rowKey(r)]??null,events:[]
+ }))}
+}
+export function validate(records){
+ check(Array.isArray(records)&&records.length<=500)
+ const ids=new Set(),docs=new Set(),benefits=new Set()
+ let count=0
+ for(const r of records){
+  check(typeof r.created==='string'&&Number.isFinite(Date.parse(r.created))&&validText(r.id)&&!ids.has(r.id)&&validText(r.venue,60)&&validText(r.vendor,60)&&validText(r.ref,80)&&
+    typeof r.sample==='boolean'&&(r.sample?r.tax==='example':['ex','inc','free'].includes(r.tax))&&
+    /^\d{4}-\d\d-\d\d$/.test(r.date)&&Number.isFinite(Date.parse(r.date))&&new Date(r.date).toISOString().slice(0,10)===r.date&&
+    Array.isArray(r.lines)&&r.lines.length>0&&r.lines.length<=300,'Check venue, supplier, invoice reference, date and GST.')
+  ids.add(r.id)
+  const doc=key(r.sample,clean(r.venue),clean(r.vendor),ref(r.ref))
+  check(!docs.has(doc),'Already saved this invoice reference for this venue and supplier.')
+  docs.add(doc)
+  const products=new Set()
+  for(const l of r.lines){
+   check(++count<=10000,'History limit reached. Export your records before clearing.')
+   for(const p of [l.a,l.b]){
+    check(validText(p.item,500)&&validText(p.unit,30)&&typeof p.sku==='string'&&p.sku.length<=100&&
+      Number.isSafeInteger(p.row)&&p.row>0&&Number.isSafeInteger(p.count)&&
+      (p.ordered===null||Number.isSafeInteger(p.ordered)&&p.ordered>0)&&normaliseQuantity(p).ok)
+   }
+   const m=compareMatch(l)
+   check(m.reliable&&m.unitA>0&&m.unitB>0&&Number.isFinite(m.pct)&&Number.isFinite(m.unitB)&&Number.isFinite(m.unitA)&&
+     (l.usage===null||Number.isFinite(l.usage)&&l.usage>0&&l.usage<=1e9))
+   const product=l.b.sku?'sku:'+l.b.sku:'item:'+clean(l.b.item)
+   check(!products.has(product),'Repeated product. Check the invoice lines.')
+   products.add(product)
+   check(Array.isArray(l.events)&&l.events.length<500)
+   let verified=false,status='Detected'
+   for(const e of l.events){
+    check(e.amount===undefined||Number.isSafeInteger(e.amount)&&e.amount>0&&e.amount<=9999999999&&validText(e.ref))
+    check(typeof e.at==='string'&&Number.isFinite(Date.parse(e.at))&&!verified)
+    if(e.type==='Agreement'){
+      check(Number.isSafeInteger(e.amount)&&e.amount>0&&validText(e.ref))
+    }else if(kinds.includes(e.type)){
+      check(status==='Action taken'&&validText(e.ref)&&Number.isSafeInteger(e.amount)&&e.amount>0&&e.amount<=9999999999)
+      const id=key(r.sample,clean(r.vendor),ref(e.ref))
+      check(!benefits.has(id),'This supplier document has already been counted. Record each recovery once.')
+      benefits.add(id);verified=true
+    }else {check(stages.includes(e.type));status=e.type}
+   }
+  }
+ }
+ return records
+}
+export function withEvent(records,id,index,event){
+ const next=structuredClone(records),r=next.find(r=>r.id===id),l=r.lines[index]
+ if(kinds.includes(event.type)){
+   check(l.events.filter(e=>e.type!=='Agreement').at(-1)?.type==='Action taken','Mark action taken before recording a recovery.')
+   check(!l.events.some(e=>kinds.includes(e.type)),'Recovery already recorded.')
+ }
+ l.events.push({...event,at:new Date().toISOString()})
+ return validate(next)
+}
+export function analyse(records){
+ const tracks=new Map(),findings=[]
+ for(const r of [...records].sort((a,b)=>a.date.localeCompare(b.date)||a.created.localeCompare(b.created))){
+  for(const l of r.lines){
+   const m=compareMatch(l),name=p=>key(group(r),m.displayUnit,p.sku?'sku':'item',p.sku||clean(p.item))
+   const prior=tracks.get(name(l.b))||tracks.get(name(l.a))||[]
+   const points=prior.filter(x=>x.r!==r)
+   const initial=points[0]?.m.unitA??m.unitA
+   const latest=points.at(-1)
+   const due=latest?.agreement
+   const agreement=l.events.filter(e=>e.type==='Agreement').at(-1)||due
+   const over=agreement?m.unitB-agreement.amount/100:0
+   const previous=latest?.m.unitB??m.unitA
+   const change=(m.unitB/previous-1)*100
+   const cumulative=(m.unitB/initial-1)*100
+   const consecutive=m.unitB>previous+1e-9?(latest?.consecutive||0)+1:0
+   const severity=[]
+   if(m.baseQtyB<m.baseQtyA&&same(l.a.price,l.b.price))severity.push('Smaller pack, same price')
+   else if(m.sizeChanged||l.a.count!==l.b.count)severity.push('Pack change')
+   if(over>1e-9)severity.push('Above agreed rate')
+   if(consecutive>=2)severity.push(consecutive+' consecutive rises')
+   if(m.direction==='up'&&!severity.length)severity.push('Price rise')
+   if(change>1e-7&&!severity.length)severity.push('Above last purchase')
+   if(latest&&!same(previous,m.unitA))severity.push('Prior invoice differs from history')
+   const status=l.events.filter(e=>e.type!=='Agreement').at(-1)?.type||'Detected'
+   const recovery=l.events.find(e=>kinds.includes(e.type))
+   const entry={track:prior[0]?.track??findings.length,r,l,m,date:r.date,initial,previous,change,cumulative,consecutive,agreement,over,points,
+     tags:severity,status,recovery,open:!!severity.length&&!closed.includes(status)&&!recovery,
+     weekly:l.usage===null?null:(m.unitB-m.unitA)*l.usage}
+   prior.push(entry)
+   for(const s of [l.b,l.a])tracks.set(name(s),prior)
+   findings.push(entry)
+  }
+ }
+ return findings.reverse()
+}
+export function stats(f){
+ const rates=f.points.map(p=>p.m.unitB)
+ const mean=days=>{
+   const a=f.points.filter(x=>Date.parse(f.date)-Date.parse(x.date)<=days*86400000)
+   return a.length?a.reduce((s,x)=>s+x.m.unitB,0)/a.length:null
+ }
+ return [mean(30),mean(90),mean(365),rates.length?Math.min(...rates):null]
+}
+export function reference(records,id){
+ const r=records.find(x=>x.id===id&&!x.sample)
+ if(!r)return null
+ const lines=[],used=new Set()
+ for(const f of analyse(records.filter(x=>group(x)===group(r)&&x.date<=r.date))){
+   const k=f.track
+   if(used.has(k))continue
+   used.add(k)
+   const p=f.l.b
+   const aliases=[...new Set([f,...f.points].flatMap(x=>[clean(x.l.a.item),clean(x.l.b.item)]))]
+   lines.push({...p,aliases,id:'H'+lines.length,basis:r.tax,kind:'saved pack',raw:
+    [f.r.ref,f.r.date,'row '+p.row,p.item,p.count+' × '+p.size+' '+p.unit,'AUD '+p.price].join(' · ')})
+ }
+ check(lines.length<=300,'More than 300 saved products. Use two invoice files instead.')
+ return {record:r,lines}
+}

@@ -927,3 +927,25 @@ body.coffeeApp { background:radial-gradient(ellipse at 50% 15%,#fffcf4,transpare
 #mapStatus{display:block}
 #appReview legend{font:inherit}
 @media(max-width:550px){#quickDemo{font-size:13px;padding:10px 7px}}
+
+/* Supplier cost monitor */
+#ledger .watchTop,#watchTabs,#ledger .cta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+#ledger .watchTop{justify-content:space-between}
+#ledger .watchTop label{max-width:100%;flex:1 1 220px}
+#ledger h2{margin:0}
+#ledger details,#priorPanel{margin:14px 0;padding:16px;border:1px solid #ced7c7;border-radius:17px;background:#fffaf0}
+#ledger summary{font:700 17px DM,sans-serif;cursor:pointer;overflow-wrap:anywhere}
+#ledger summary span,#ledger summary small{display:block;font:400 15px/1.5 DM,sans-serif;margin-top:5px}
+#ledger summary small{color:#764124;font-weight:700}
+#ledger input:not([type=checkbox]),#ledger select,#ledger textarea,#priorPanel select{width:100%;max-width:100%;min-width:0;display:block;border:1px solid #99ac98;border-radius:12px;padding:11px;color:#173b30;background:white;font:400 16px DM,sans-serif;margin:5px 0 12px}
+#ledger input[hidden],#priorPanel[hidden],#ledger [hidden],.uploads .drop[hidden]{display:none!important}
+#ledger .watchConfirm{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+#ledger input[type=checkbox]{width:20px;flex-shrink:0;accent-color:#284833}
+#ledger button{color:#224334;background:#f7f5e9}
+#ledger button.primary,#watchTabs button[aria-pressed=true]{background:#234535;color:white}
+#ledger button:disabled{opacity:.55}
+#ledger .watchMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.watchMetrics div{background:#dae7d9;color:#163a2c;padding:18px;border-radius:15px}
+.watchMetrics strong{display:block;font:700 clamp(21px,3vw,34px) Roast,serif}
+#ledger #notice{font-weight:700;color:#83462e}
+@media(max-width:640px){#ledger .watchMetrics{grid-template-columns:1fr}.watchMetrics div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px}#ledger{padding:14px}#watchTabs button{flex:auto}}
