@@ -1,4 +1,4 @@
-import { compareCafeCoffee, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
+import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
 const $ = (id) => document.getElementById(id);
@@ -100,6 +100,8 @@ function statusOf(r) {
 }
 
 function render() {
+  setUsageEditor(false);
+  $("calculation").open = false;
   $("banner").hidden = !state.sample;
   renderSummary();
   renderTable();
@@ -145,11 +147,17 @@ function renderTable() {
   box.replaceChildren(head, ...rows.map(buildRow));
 }
 
+function usageSource(row) {
+  const usage = state.usage[rowKey(row)];
+  if (!state.sample || !usage) return '';
+  return usage === SAMPLE_WEEKLY_USAGE[row.b.item] ? 'Example' : 'Edited';
+}
+
 function impactLabel(row, impact) {
   if (impact === null) return "—";
   const usage = state.usage[rowKey(row)];
   const label = impact > 0 ? "extra" : impact < 0 ? "less" : "change";
-  return money(Math.abs(impact)) + " " + label + " per week at " + usage + " " + row.displayUnit;
+  return money(Math.abs(impact)) + " " + label + " per week at " + usage + " " + row.displayUnit + (state.sample ? " · " + usageSource(row) : "");
 }
 
 function buildRow(r) {
@@ -196,19 +204,7 @@ function buildDetail(r, st) {
       el("button", { class: "btn sm ghost", onclick: () => decide(r, "rejected"), text: dec === "rejected" ? "Rejected" : "No, different" })));
   }
   if (r.reliable && isCounted(r, state.decisions)) {
-    const key = rowKey(r);
-    const inp = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": `Weekly usage of ${r.b.item} in ${r.displayUnit}`, value: state.usage[rowKey(r)] ?? "" });
-    inp.addEventListener("input", () => {
-      const v = /^\d{1,9}(?:\.\d{1,6})?$/.test(inp.value)?Number(inp.value):NaN;
-      inp.setCustomValidity(inp.value&&!(v>0)?"Enter a positive decimal quantity.":"");
-      if(!inp.validity.valid)inp.reportValidity();
-      if (Number.isFinite(v) && v > 0 && v <= 1e9) state.usage[rowKey(r)] = v; else delete state.usage[rowKey(r)];
-      renderImpactOnly();
-      if($("qItem").value===key){$("qUse").value=state.usage[key]??"";$("qOutput").hidden=true;$("qVerify").checked=false}
-      const cell = inp.closest(".item").querySelector(".impact-cell");
-      const wv = weeklyImpact(r, state.usage);
-      cell.textContent = impactLabel(r, wv);
-    });
+    const inp = usageInput(r);
     d.append(el("label", { class: "use" }, "I use about", inp, `${r.displayUnit} per week`));
   }
   return d;
@@ -233,15 +229,68 @@ function renderUnmatched() {
     mk("Only on the new invoice", state.result.onlyB, "Everything on the new invoice was matched."));
 }
 
+function usageInput(r, inline = false) {
+    const key = rowKey(r);
+    const inp = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": `Weekly usage of ${r.b.item} in ${r.displayUnit}`, value: state.usage[rowKey(r)] ?? "" });
+    inp.addEventListener("input", () => {
+      const v = /^\d{1,9}(?:\.\d{1,6})?$/.test(inp.value)?Number(inp.value):NaN;
+      inp.setCustomValidity(inp.value&&!(v>0)?"Enter a positive decimal quantity.":"");
+      if(!inp.validity.valid)inp.reportValidity();
+      if (Number.isFinite(v) && v > 0 && v <= 1e9) state.usage[rowKey(r)] = v; else delete state.usage[rowKey(r)];
+      renderImpactOnly();
+      if($("qItem").value===key){$("qUse").value=state.usage[key]??"";$("qOutput").hidden=true;$("qVerify").checked=false}
+      if (inline) {
+        renderTable();
+        inp.closest("label").querySelector("small").textContent = usageSource(r);
+      } else {
+        inp.closest(".item").querySelector(".impact-cell").textContent = impactLabel(r, weeklyImpact(r, state.usage));
+      }
+    });
+    return inp;
+}
+
+function setUsageEditor(open) {
+  $("usageEditor").hidden = !open;
+  $("editUsage").setAttribute("aria-expanded", String(open));
+  $("editUsage").textContent = open ? "Close quantities" : "Use my actual quantities";
+  $("usageFields").replaceChildren();
+  if (!open) return;
+  $("usageHelp").textContent = (state.sample ? "Prices still come from sample invoices. " : "") +
+    "Totals update as you type. Clear a field to exclude it.";
+  const rows = eligible().sort((a,b) => Number(!!state.usage[rowKey(b)]) - Number(!!state.usage[rowKey(a)]));
+  $("usageFields").replaceChildren(...rows.map(r =>
+    el("label", {}, el("span", {}, r.b.item + " · " + r.displayUnit, el("small", {text:usageSource(r)})), usageInput(r,true))));
+  $("usageFields").querySelector("input")?.focus();
+}
+$("editUsage").onclick = () => setUsageEditor($("usageEditor").hidden);
+$("finishUsage").onclick = () => {
+  setUsageEditor(false);
+  $("editUsage").focus({preventScroll:true});
+  $("costSource").scrollIntoView({block:"center"});
+};
+
 function renderImpactOnly() {
   const s = summarise(state.result.rows, state.decisions, state.usage);
   const box = $("impact");
-  $("annual").textContent=s.impactRows?money(s.weeklyImpact*52):"—";
-  $("estimate").textContent=s.impactRows?"Estimated annual change · "+s.impactRows+" item(s) with weekly use":"Confirm an item and enter weekly use to estimate costs.";
+  $("costSource").textContent = state.sample ? "Sample invoices · AUD" : "Your invoices · AUD";
+  $("editUsage").hidden = !s.compared;
+  const change = s.weeklyImpact > 0 ? "extra" : s.weeklyImpact < 0 ? "less" : "change";
+  const cost = amount => "A$" + Math.abs(amount).toLocaleString("en-AU", {minimumFractionDigits:2,maximumFractionDigits:2}) + " " + change;
+  $("weeklyTotal").textContent = s.impactRows ? cost(s.weeklyImpact) + " per week" : "Add weekly usage";
+  $("annual").textContent = s.impactRows ? "Estimated " + cost(s.weeklyImpact * 52) + " per year" : "";
+  $("costLines").replaceChildren(...eligible().filter(r => weeklyImpact(r,state.usage)!==null).map(r =>
+    el("li", {text:r.b.item + " · " + impactLabel(r,weeklyImpact(r,state.usage))})));
+  const examples = state.sample ? state.result.rows.filter(row =>
+    isCounted(row, state.decisions) && weeklyImpact(row, state.usage) !== null && usageSource(row) === 'Example'
+  ).length : 0;
+  const breakdown = state.sample
+    ? examples + ' of ' + s.impactRows + ' use example quantities' + (s.impactRows > examples ? ' · ' + (s.impactRows - examples) + ' edited' : '')
+    : s.impactRows + " of " + s.compared + " items have weekly usage";
+  $("estimate").textContent = s.impactRows ? breakdown : "Only confirmed items with weekly use count towards the estimate.";
   rankActions();
   scenario();
-  if (!s.impactRows) { box.textContent = "Enter usage in the table to see an estimate."; return; }
-  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `Based on ${s.impactRows} item${s.impactRows > 1 ? "s" : ""} with ${state.sample ? "example or edited usage" : "entered usage"}. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
+  box.textContent = s.impactRows ? "Includes " + s.impactRows + " of " + s.compared + " compared items. Items without weekly use are excluded." : "Enter weekly quantities to rank costs.";
+
 }
 
 function renderOutputs() {
@@ -289,7 +338,7 @@ function rankActions(){
   const increases=rankedRises(state.result.rows,state.decisions,state.usage);
   const impact=r=>weeklyImpact(r,state.usage);
 
-  for(const r of increases.slice(0,3))list.append(el("li",{text:r.b.item+" · "+(impact(r)===null?"enter usage":money(impact(r))+"/week")+" · "+(r.sizeChanged?"Verify pack contents":"Check agreed pricing")}));
+  for(const r of increases.slice(0,3))list.append(el("li",{text:r.b.item+" · "+(impact(r)===null?"enter usage":money(impact(r))+"/week"+(state.sample?" · "+usageSource(r):""))+" · "+(r.sizeChanged?"Verify pack contents":"Check agreed pricing")}));
 }
 const hosted=false;
 async function request(endpoint,body){
@@ -447,7 +496,7 @@ if(local){
 historyView();
 
 const showcase=compareInvoices(SAMPLE_OLD,SAMPLE_NEW);
-const pantry=[['Coffee beans','coffee','Same $34 pack, now 900 g instead of 1 kg.'],['Full cream milk','milk','Six 2 L bottles rose from $19.80 to $21.00.'],['Butter','butter','A 5 kg pack rose from $50 to $55.'],['Plain flour','flour','The 25 kg bag stayed at $32.50.']].map(([name,key,detail])=>({name,key,detail,row:showcase.rows.find(r=>r.b.item.toLowerCase().includes(key))}));
+const pantry=[['Coffee beans','coffee','Same A$34 pack, now 900 g instead of 1 kg.'],['Full cream milk','milk','Six 2 L bottles rose from A$19.80 to A$21.00.'],['Butter','butter','A 5 kg pack rose from A$50 to A$55.'],['Plain flour','flour','The 25 kg bag stayed at A$32.50.']].map(([name,key,detail])=>({name,key,detail,row:showcase.rows.find(r=>r.b.item.toLowerCase().includes(key))}));
 let focusIndex=0;
 function pantrySlide(index){
  focusIndex=(index+4)%4;
@@ -696,6 +745,7 @@ $('qForm').addEventListener('submit',e=>{
 
 function stage(name){visit(name)}
 function showPane(name){
+ if(name!=="insights")setUsageEditor(false);
  for(const n of document.querySelectorAll('.pane'))n.hidden=n.id!==name;
  for(const b of document.querySelectorAll('.jump button'))b.setAttribute('aria-pressed',String(b.dataset.pane===name));
  enter($(name),0,8);
@@ -959,7 +1009,7 @@ function releaseUI(){
  };
  $('print').onclick=()=>{
    const p=$('paper');
-   p.replaceChildren(el('h1',{text:reportMark}),el('p',{text:(state.sample?'Synthetic example · ':'')+'AUD · '+$('estimate').textContent+' '+$('annual').textContent+' · 52 weeks at constant volume'}));
+   p.replaceChildren(el('h1',{text:reportMark}),el('p',{text:(state.sample?'Synthetic example · ':'')+'AUD · '+$('estimate').textContent+' · '+$('weeklyTotal').textContent+' · '+$('annual').textContent}));
    for(const r of state.result.rows){
      const w=weeklyImpact(r,state.usage);
      p.append(el('section',{},el('h3',{text:r.b.item}),el('p',{text:isCounted(r,state.decisions)?unitMoney(r.unitA)+' → '+unitMoney(r.unitB)+' / '+r.displayUnit+' · '+pctText(r.pct)+(w===null?' · Usage unknown':' · '+state.usage[rowKey(r)]+' '+r.displayUnit+'/week · '+money(w)+'/week'):'Excluded · '+(r.reason||statusOf(r))}),el('small',{text:'Old '+r.a.row+' · '+r.a.raw+' | New '+r.b.row+' · '+r.b.raw})));
@@ -1023,7 +1073,7 @@ function setupReview(){
    try{
      await recordEvent(event);completed=true;
      $('feedback').hidden=$('taskLink').hidden=$('taskLine').hidden=true;
-     $('feedbackStatus').textContent='Response recorded'+(remoteReady?' in aggregate.':' for this tab only.')+' The estimate is $1,964.44 a year at 10 kg per week. The supplier draft is in Actions.';
+     $('feedbackStatus').textContent='Response recorded'+(remoteReady?' in aggregate.':' for this tab only.')+' The estimate is A$1,964.44 a year at 10 kg per week. The supplier draft is in Actions.';
    }catch{$('feedbackStatus').textContent='Could not confirm submission. Check the totals before retrying.';$('sendReview').disabled=false}
  };
 }
@@ -1119,7 +1169,7 @@ function addBasketLine(row=null,demo={}){
    invalidateDesk('basket');
    const r=getRow(select.value);grid.replaceChildren();source.textContent=r?rowLabel(r):'';
    if(!r)return;
-   for(const [key,title] of [['demand','Demand ('+r.displayUnit+')'],['stock','On hand ('+r.displayUnit+')'],['expiry','Usable through'],['count','Units per quoted pack'],['size','Size per unit'],['unit','Quoted measure'],['price','Quoted pack ($)']]){
+   for(const [key,title] of [['demand','Demand ('+r.displayUnit+')'],['stock','On hand ('+r.displayUnit+')'],['expiry','Usable through'],['count','Units per quoted pack'],['size','Size per unit'],['unit','Quoted measure'],['price','Quoted pack (AUD)']]){
      const input=key==='unit'?el('select',{name:key}):el('input',{name:key,type:key==='expiry'?'date':'text',inputmode:key==='count'?'numeric':'decimal'});
      if(key==='unit')for(const u of ['','kg','g','L','mL','each','dozen'])input.add(new Option(u||'Choose unit',u));
      if(r===row&&demo[key]!==undefined)input.value=demo[key];
@@ -1155,7 +1205,7 @@ function calculateBasket(){
  panel.append(deskText('Order assumptions','h4'),deskText('Current fee / minimum '+terms.f0+' / '+terms.m0+' · Alternative '+terms.f1+' / '+terms.m1));
  result.purchases.forEach((p,i)=>{
    const {row,offer}=lines[i];
-   panel.append(deskText(rowLabel(row)+' · Demand '+p.demand+' '+p.unit+' · Stock '+p.stock+' '+p.unit+(+p.stock?' through '+p.expiry:'')+(p.excluded?' · '+p.excluded+' excluded due to date':'')+' · To buy '+p.net+' '+p.unit+(p.net?' · Quote '+offer.count+' × '+offer.size+' '+offer.unit+' at $'+offer.price:'')));
+   panel.append(deskText(rowLabel(row)+' · Demand '+p.demand+' '+p.unit+' · Stock '+p.stock+' '+p.unit+(+p.stock?' through '+p.expiry:'')+(p.excluded?' · '+p.excluded+' excluded due to date':'')+' · To buy '+p.net+' '+p.unit+(p.net?' · Quote '+offer.count+' × '+offer.size+' '+offer.unit+' at A$'+offer.price:'')));
  });
  panel.append(deskText('One order only. No extra purchases to meet minimums. Check shelf life of new stock before ordering.','small'));
  out.replaceChildren(panel,deskBtn('Download basket',()=>deskDownload('basket.txt',panel.innerText+'\n\n'+reportMark)));
@@ -1175,7 +1225,56 @@ function auditSource(){
  for(const id of ['agreed','invoiced','credit','creditRef','dealRef'])$(id).value='';
  if(r?.b.ordered)$('invoiced').value=r.b.ordered;
  invalidateDesk('audit');
+ previewVariance();
 }
+function previewVariance() {
+  const display = $('variancePreview');
+  display.textContent = '';
+  const row = getRow($('auditItem').value);
+  if (!row || !$('agreed').value || !$('invoiced').value) return;
+  try {
+    const {gap} = quoteVariance(row, $('agreed').value, $('invoiced').value);
+    const label = gap > 0 ? 'above quote' : gap < 0 ? 'below quote' : 'difference';
+    display.textContent = 'Preview · ' + cashCents(Math.abs(gap)) + ' ' + label + ' before credits. Verify to record.';
+  } catch (error) {
+    display.textContent = error.message;
+  }
+}
+
+function addDisputeDraft(card, list) {
+  const invoices = new Map();
+  for (const entry of list) {
+    if (!entry.outstanding) continue;
+    const id = entry.invoice.toLowerCase();
+    if (!invoices.has(id)) invoices.set(id, []);
+    invoices.get(id).push(entry);
+  }
+  for (const lines of invoices.values()) {
+    const first = lines[0];
+    const draft = el('textarea', {rows: 10, 'aria-label': 'Dispute draft for ' + first.invoice});
+    draft.hidden = true;
+    const button = deskBtn('Draft dispute email · ' + first.invoice, () => {
+      if (!draft.value) {
+        const details = lines.map(x => x.product + ' · ' + x.packs + (x.packs === 1 ? ' pack' : ' packs') + ' billed at ' +
+          cashCents(x.actual) + ' each, agreed ' + cashCents(x.agreed) + ' (' + x.agreement + ')' +
+          (x.credit ? ', credit ' + cashCents(x.credit) + ' (' + x.creditRef + ')' : '') +
+          '. Outstanding ' + cashCents(x.outstanding));
+        const amount = lines.reduce((sum, x) => sum + x.outstanding, 0);
+        draft.value = [
+          'Subject: ' + (first.sample ? '[Example] ' : '') + 'Price query for invoice ' + first.invoice,
+          '', 'Hello ' + first.supplier + ',', '',
+          'Could you review these charges against our agreed prices?', ...details, '',
+          'Total to clarify: ' + cashCents(amount) + ' AUD. Please confirm any adjustments or issue a credit if appropriate.',
+          '', 'Thank you.'
+        ].join('\n');
+      }
+      draft.hidden = false;
+      draft.focus();
+    });
+    card.append(button, draft);
+  }
+}
+
 function auditNow(){
  const row=getRow($('auditItem').value);
  const input={verified:$('auditOK').checked,packs:$('invoiced').value};
@@ -1221,6 +1320,7 @@ function renderChecks(){
    const later=list.filter(x=>x.followup);
    if(later.length)card.append(deskText(later.filter(x=>x.followup.met).length+' of '+later.length+' follow-up lines met the agreed price.'));
    for(const x of list)card.append(deskText(x.invoice+' · '+x.product+' · '+x.agreement+' · Billed minus agreed '+cashCents(x.gap)+(x.followup?' · Compared with '+x.followup.previousInvoice+' · '+cashCents(x.followup.change)+'/pack':'')+(x.creditRef?' · Credit '+x.creditRef+' '+cashCents(x.credit):'')));
+   addDisputeDraft(card, list);
    box.append(card);
  }
  if(!checks.size)box.textContent='No checks recorded yet.';
@@ -1274,6 +1374,7 @@ if(globalThis.matchMedia){
    $('dealRef').value=prior?.agreement||'';
    $('agreed').value=prior?(prior.agreed/100).toFixed(2):'';
    $('invoiced').value=getRow($('auditItem').value)?.b.ordered||'';
+   previewVariance();
  };
  $('addBasket').onclick=()=>addBasketLine();
  $('basketDemo').onclick=()=>{
@@ -1290,10 +1391,15 @@ if(globalThis.matchMedia){
    const coffee=eligible().find(r=>/coffee/i.test(r.b.item));if(!coffee){$('deskNote').textContent='Reload the example to restore coffee.';return}
    $('auditItem').value=rowKey(coffee);auditSource();
    for(const [id,value] of Object.entries({auditSupplier:'Sample Roasters',invoiceRef:'DEMO-12',dealRef:'OFFER-01',agreed:'32',invoiced:'10',credit:'8',creditRef:'CR-7'}))$(id).value=value;
+   previewVariance();
  };
  for(const [key,fn] of [['basket',calculateBasket],['audit',auditNow]]){
    const form=$(key+'Form'),out=$(key+'Result');
-   form.oninput=e=>{if(e.target!==$(key+'OK'))invalidateDesk(key);else out.hidden=true};
+   form.oninput = event => {
+     if (event.target !== $(key+'OK')) invalidateDesk(key);
+     else out.hidden = true;
+     if (key === 'audit') previewVariance();
+   };
    form.onsubmit=e=>{
      e.preventDefault();if($('results').hidden)return;
      out.hidden=false;
@@ -1306,29 +1412,11 @@ if(globalThis.matchMedia){
 }
 
 // Routes refer only to screens. Invoice data stays in the live tab.
-const coffeeForm = $('coffeeForm');
-if (coffeeForm) {
-  const output = $('coffeeResult');
-  coffeeForm.addEventListener('input', () => output.replaceChildren());
-  coffeeForm.addEventListener('submit', event => {
-    event.preventDefault();
-    try {
-      const {drink, size, cafes, cheaper, difference} = compareCafeCoffee(Object.fromEntries(new FormData(coffeeForm)));
-      const summary = cheaper === null ? 'Both cafés charge the same price.' :
-        cafes[cheaper].name + ' costs ' + money(difference / 100) + ' less per drink.';
-      output.replaceChildren(el('h3', {text: drink + ' · ' + size}), el('p', {text: summary}),
-        ...cafes.map(cafe => el('p', {text: cafe.name + ' · ' + money(cafe.cents / 100) +
-          (cafe.score === null ? ' · No taste score' : ' · Your taste score ' + cafe.score + '/5')})));
-    } catch (error) {
-      output.textContent = error.message;
-    }
-  });
-}
 const routes={
  shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan invoice',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
  buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Agreements and credits',scoresBox:'Supplier scorecard',
- cafeCoffee:'Compare café coffees',study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
+ study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
 };
 const resultScreens=['reviewPane','insights','simulate','actions'];
 const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
@@ -1391,7 +1479,7 @@ function visit(next,restore=false){
    const current=a.hash.slice(1)===next||a.hash==='#insights'&&result||a.hash==='#compare'&&input||a.hash==='#buyDesk'&&buy;
    if(current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  }
- for(const id of ['study','quotes','ledger','shift','cafeCoffee']){
+ for(const id of ['study','quotes','ledger','shift']){
    $(id).hidden=next!==id;
    $(id).classList.toggle('revealed',next===id);
  }
@@ -1453,7 +1541,13 @@ if(globalThis.matchMedia){
    run(SAMPLE_OLD,SAMPLE_NEW,true,false);
    visit(dest);
  };
- const loadRoute=()=>visit(location.hash.slice(1),true);
+ const loadRoute = () => {
+   if (location.hash === '#cafeCoffee') {
+     location.replace('coffee.html');
+     return;
+   }
+   visit(location.hash.slice(1), true);
+ };
  addEventListener('popstate',loadRoute);
  addEventListener('hashchange',()=>{if(validRoute(location.hash.slice(1))!==screenName)loadRoute()});
  let frame=0;
@@ -1489,7 +1583,7 @@ for(const button of document.querySelectorAll('.legalLink'))button.onclick=()=>$
 if(!globalThis.matchMedia)return;
 const el=id=>document.getElementById(id), root=el('shift');
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const price=c=>'$'+(c/100).toFixed(2);
+const price=c=>'A$'+(c/100).toFixed(2);
 const check=(b,msg)=>{if(!b)throw Error(msg)};
 function num(v,money=false,zero=false){
  check((money?/^\d{1,7}(\.\d{1,2})?$/:/^\d{1,7}$/).test(v)&&(zero||+v>0),money?'Enter a valid AUD amount, up to two decimal places.':'Use whole quantities up to seven digits. Use grams or mL for smaller amounts.');
@@ -1635,9 +1729,9 @@ function draw(note=''){
 
  else if(tab===4)panel='<div class="vCard"><h3>Gross profit '+price(rev-cost)+'</h3><p>Sales less product costs. After additional waste: '+price(net)+'. Labour and overheads excluded.</p></div><section class="vCard"><h3>Shift history</h3>'+events.slice().reverse().map(e=>'<p>'+esc(e.text.split(' · Import [')[0])+'</p>').join('')+'</section>';
  else{
- panel='<section class="vCard">'+(tab===0?stockList+form('add',field('New stock item','title','text')+'<label>Unit<select name="unit"><option>g</option><option>mL</option><option>each</option></select></label>'+field('Starting quantity','qty')+field('Total cost ($)','cost','decimal')+field('Reorder at','min'),'Add stock')+(stock.length?form('refill',pick('Delivery',list())+field('Quantity added','qty')+field('Total paid ($)','cost','decimal'),'Receive')+form('count',pick('Physical count',list())+field('Actual quantity','qty'),'Check variance'):''):
+ panel='<section class="vCard">'+(tab===0?stockList+form('add',field('New stock item','title','text')+'<label>Unit<select name="unit"><option>g</option><option>mL</option><option>each</option></select></label>'+field('Starting quantity','qty')+field('Total cost (AUD)','cost','decimal')+field('Reorder at','min'),'Add stock')+(stock.length?form('refill',pick('Delivery',list())+field('Quantity added','qty')+field('Total paid (AUD)','cost','decimal'),'Receive')+form('count',pick('Physical count',list())+field('Actual quantity','qty'),'Check variance'):''):
  !stock.length?action(0,'Add opening stock'):
- tab===1||tab===7?'<p>'+(tab===7?'Enter total inputs and actual output. Production deducts ingredients once. Sales deduct finished goods. Use a unique batch name.':'Enter amounts per sale. Leave unused inputs blank.')+'</p>'+form(tab===7?'batch':'recipe',field(tab===7?'Batch name':'Product','title','text')+field('Sale price ($)','price','decimal')+(tab===7?field('Units made','yield'):'')+stock.map((s,i)=>field(esc(s.name)+' ('+s.unit+')','u'+i).replace(' required','')).join(''),tab===7?'Produce batch':'Save product')+(kind===1&&tab===1?action(7,'Make batch'):'')+items.map(a=>'<p><b>'+esc(a.name)+'</b> · '+price(a.p)+' · '+a.parts.map(([i,u])=>u+' '+stock[i].unit+' '+esc(stock[i].name)).join(', ')+'</p>').join(''):
+ tab===1||tab===7?'<p>'+(tab===7?'Enter total inputs and actual output. Production deducts ingredients once. Sales deduct finished goods. Use a unique batch name.':'Enter amounts per sale. Leave unused inputs blank.')+'</p>'+form(tab===7?'batch':'recipe',field(tab===7?'Batch name':'Product','title','text')+field('Sale price (AUD)','price','decimal')+(tab===7?field('Units made','yield'):'')+stock.map((s,i)=>field(esc(s.name)+' ('+s.unit+')','u'+i).replace(' required','')).join(''),tab===7?'Produce batch':'Save product')+(kind===1&&tab===1?action(7,'Make batch'):'')+items.map(a=>'<p><b>'+esc(a.name)+'</b> · '+price(a.p)+' · '+a.parts.map(([i,u])=>u+' '+stock[i].unit+' '+esc(stock[i].name)).join(', ')+'</p>').join(''):
  tab===2?items.length?form('sell',pick('Product',items)+field('Units sold','qty'),'Record sale'):action(1,'Add a product'):
  form('waste',pick('Stock',list())+field('Quantity lost','qty')+field('Reason','title','text'),'Record waste'))+'</section>';
  }
@@ -1861,7 +1955,7 @@ function planPrice(values){
  return {margin:net/sale/100,gap:target/100-net/sale/100,floor:Math.ceil(cost*10000/left),weekly:Number((BigInt(net)*BigInt(qty)+(net<0?-5000n:5000n))/10000n)}
 }
 function updatePlan(){
- const out=$('planOut'),money=c=>'$'+(c/100).toFixed(2);
+ const out=$('planOut'),money=c=>'A$'+(c/100).toFixed(2);
  try{
  const r=planPrice([...$('pricePlan').querySelectorAll('input')].map(i=>i.value));
  out.textContent='Minimum price '+money(r.floor)+' · Margin '+r.margin.toFixed(2)+'% · '+(r.gap>0?r.gap.toFixed(2)+' points below target':'Target met')+' · Estimated weekly contribution '+money(r.weekly);
