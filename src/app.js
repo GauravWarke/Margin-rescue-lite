@@ -315,7 +315,25 @@ $("btn-export").addEventListener("click", () => {
 });
 
 const evidence={a:[],b:[]};
+const columnMaps = {};
+function refreshMapping(){
+  const {a,b}=columnMaps;
+  $('mapStatus').textContent='';
+  $('sharedMapping').hidden=!(a && b && a.names.every(n=>n.trim()) &&
+    new Set(a.names).size===a.names.length && JSON.stringify(a.names)===JSON.stringify(b.names) &&
+    !a.missing.size && !b.missing.size && a.controls.every((c,i)=>c.value===b.controls[i].value)) ||
+    Boolean(state.texts.a && state.texts.b);
+}
+$('applyBoth').onclick=()=>{
+  refreshMapping();
+  if($('sharedMapping').hidden)return;
+  columnMaps.a.apply.click();
+  columnMaps.b.apply.click();
+  if(!state.texts.a || !state.texts.b) $('mapStatus').textContent='Check the highlighted file messages below.';
+  else $('btn-compare').focus();
+};
 function resetSlot(k){
+  delete columnMaps[k];refreshMapping();
   $("map"+k).replaceChildren();
   reads[k]++;
   state.texts[k]=null;
@@ -488,7 +506,7 @@ $('exportLog').onclick=()=>{
 };
 for(const id of ['vendor','venue','threshold'])$(id).oninput=historyView;
 if(local){
- $('mode').textContent='Session only · PDF text is processed on this computer. Only use synthetic text for optional Nebius extraction.';
+ $('sessionNote').textContent='Session only · PDF text is processed on this computer. Only use synthetic text for optional Nebius extraction.';
  $('localNote').hidden=$('pdfTools').hidden=$('liveControls').hidden=false;
  $('source').readOnly=false;
  $('providerState').textContent='Local server · Live extraction requires a key';
@@ -1059,6 +1077,7 @@ function setupReview(){
  };
  $('taskStart').onclick=()=>{
    if(completed)return;
+   if(!$('results').hidden&&!state.sample&&!confirm('Replace your invoice comparison with the timed example?'))return;
    startedAt=performance.now();finishedAt=null;
    $('feedback').reset();$('feedback').hidden=$('taskLink').hidden=$('taskLine').hidden=false;
    $('taskStart').hidden=true; $('btn-sample').click();
@@ -1124,7 +1143,7 @@ function mapFile(k,text){
    });
  }
  missing.oninput=invalidate;
- grid.onchange=()=>{invalidate();counts()};counts();
+ grid.onchange=()=>{invalidate();counts();refreshMapping()};counts();
  invalidate();
  const apply=deskBtn('Apply mapping',()=>{
    invalidate();
@@ -1145,12 +1164,13 @@ function mapFile(k,text){
      const trace=names.map((name,i)=>name+' → '+(fields[i]||'ignored')).join(' · ');
      evidence[k]=rows.slice(1).map((r,i)=>trace+(manualCounts.has(i)?' | Original: '+r.source+' | Units per pack entered: '+manualCounts.get(i).value:''));
      $('btn-compare').disabled=!(state.texts.a&&state.texts.b);
-     msg.textContent='Mapping applied. Check GST before comparing.';
+     msg.textContent='Mapping applied. Check GST before comparing.';refreshMapping();
    }catch(e){msg.textContent=e.message}
  });
  const details=el('details',{},deskText((k==='a'?'Previous':'Current')+' CSV · Preview and confirm columns','summary'),
  deskText('Preview up to three rows on this device. Confirm each column before comparing. A pack price covers the whole pack. A unit price needs a price unit. A line total needs packs ordered. Only ignore unrelated columns.'),grid,missing,apply,msg);
  details.open=true;host.replaceChildren(details);
+ columnMaps[k]={names,controls,missing:manualCounts,apply};refreshMapping();
 }
 const checks=new Map(),menu=new Map();
 const getRow=id=>eligible().find(r=>rowKey(r)===id);
@@ -1413,16 +1433,16 @@ if(globalThis.matchMedia){
 
 // Routes refer only to screens. Invoice data stays in the live tab.
 const routes={
- shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan invoice',
+ shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan or paste',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
- buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Agreements and credits',scoresBox:'Supplier scorecard',
+ buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Check a credit',scoresBox:'Supplier scorecard',
  study:'Café challenge',quotes:'Supplier Comparison',ledger:'Price history'
 };
 const resultScreens=['reviewPane','insights','simulate','actions'];
 const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
 const inputScreens=['compare','manual','optional'];
 let screenName='',distance=1,lead=0,resizePending=false;
-const validRoute=s=>Object.hasOwn(routes,s)?s:'home';
+const validRoute=s=>s==='buyDesk'?'basketBox':Object.hasOwn(routes,s)?s:'home';
 function glide(){
  if($('journey').hidden||!moving())return;
  const p=Math.max(0,Math.min(1,(scrollY-lead)/distance));
@@ -1442,7 +1462,7 @@ function measureJourney(){
  journey.style.setProperty('--track',(lead+distance+Math.max(innerHeight,tools.offsetHeight))+'px');
  glide();
 }
-function endOfSlide(){return moving()?lead+distance:$('home').offsetHeight}
+function endOfSlide(){return moving()?lead+distance:$('toolHome').offsetTop}
 function focusPage(node){
  node.tabIndex=-1;
  node.focus({preventScroll:true});
@@ -1473,20 +1493,20 @@ function visit(next,restore=false){
  }
  const data=!$('results').hidden;
  const result=resultScreens.includes(next),buy=buyingScreens.includes(next),input=inputScreens.includes(next);
- const missing=(result||buy)&&!data;
+ const missing=(result||buy||next==='quotes')&&!data&&next!=='simulate';
  $('pageTitle').textContent=routes[next];
  for(const a of document.querySelectorAll('#pageBar nav a,.deskTabs a')){
-   const current=a.hash.slice(1)===next||a.hash==='#insights'&&result||a.hash==='#compare'&&input||a.hash==='#buyDesk'&&buy;
+   const current=a.hash.slice(1)===next||a.hash==='#insights'&&result&&data||a.hash==='#compare'&&input;
    if(current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  }
  for(const id of ['study','quotes','ledger','shift']){
-   $(id).hidden=next!==id;
+   $(id).hidden=next!==id||missing;
    $(id).classList.toggle('revealed',next===id);
  }
  $('pricePlan').hidden=next!=='simulate';$('pricePlan').classList.toggle('revealed',next==='simulate');
  $('emptyPage').hidden=!missing;
  if(missing){
-   $('emptyTitle').textContent=next==='simulate'?'Use invoice costs':routes[next];
+   $('emptyTitle').textContent=routes[next];
    $('emptyNote').textContent=next==='insights'?'No comparison yet. Compare two invoices or open the café example to see price changes.':'Compare invoices or use the café example to get started.';
  }
  $('compare').hidden=!input;
@@ -1507,7 +1527,7 @@ function visit(next,restore=false){
  if(buy&&data){
    for(const id of buyingScreens.slice(1)){
      const box=$(id);
-     box.classList.toggle('offPage',next!=='buyDesk'&&id!==next);
+     box.classList.toggle('offPage',id!==next);
      box.open=next===id&&!box.hidden;
    }
    $('deskNote').textContent=eligible().length?(state.sample?'Synthetic example · ':'')+eligible().length+' confirmed products available.':'Confirm a product in Review to use purchasing tools.';
@@ -1535,7 +1555,7 @@ if(globalThis.matchMedia){
    b.onclick=()=>visit(({csv:'compare',hand:'manual',lab:'optional'})[b.dataset.start]);
  }
  for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>visit(b.dataset.tool);
- $('quickDemo').onclick=()=>$('btn-sample').click();
+
  $('emptyDemo').onclick=()=>{
    const dest=screenName;
    run(SAMPLE_OLD,SAMPLE_NEW,true,false);
@@ -1577,6 +1597,36 @@ if(globalThis.matchMedia){
  loadRoute();
 }
 
+const feedbackBox=$('feedbackBox'),reviewForm=$('appReview');
+function openFeedback(){
+  if(!reviewForm.querySelector('button').disabled){
+    reviewForm.reset();
+    reviewForm.hidden=false;
+    $('reviewNotice').textContent='';
+    reviewForm.elements.area.value=screenName==='shift'?'overview':screenName==='simulate'?'pricing':
+      buyingScreens.includes(screenName)||screenName==='quotes'?'suppliers':
+      resultScreens.includes(screenName)||inputScreens.includes(screenName)||screenName==='ledger'?'invoices':'general';
+  }
+  feedbackBox.showModal();
+}
+for(const button of document.querySelectorAll('.feedbackOpen'))button.onclick=openFeedback;
+reviewForm.onsubmit=async event=>{
+  event.preventDefault();
+  const send=reviewForm.querySelector('button');
+  if(send.disabled)return;
+  send.disabled=true;
+  $('reviewNotice').textContent='Sending…';
+  try{
+    const response=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(Object.fromEntries(new FormData(reviewForm))),signal:AbortSignal.timeout(9000)});
+    if(response.status!==204)throw Error();
+    reviewForm.hidden=true;
+    $('reviewNotice').textContent='Thank you. Your feedback was sent.';
+    feedbackBox.querySelector('header button').focus();
+  }catch{
+    $('reviewNotice').textContent='Could not confirm delivery. Please try again later.';
+  }finally{send.disabled=false}
+};
 for(const button of document.querySelectorAll('.legalLink'))button.onclick=()=>$('rights').showModal();
 
 ;(()=>{
@@ -1735,8 +1785,8 @@ function draw(note=''){
  tab===2?items.length?form('sell',pick('Product',items)+field('Units sold','qty'),'Record sale'):action(1,'Add a product'):
  form('waste',pick('Stock',list())+field('Quantity lost','qty')+field('Reason','title','text'),'Record waste'))+'</section>';
  }
- root.innerHTML='<div class="vShell"><aside><a class="vBrand" href="#home">'+icon(1)+' Margin Rescue</a><nav aria-label="Business">'+[5,0,1,6,4].map(i=>action(i,i===5?'Overview':i===6?'Tools':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav><a class="homeButton" href="#home"><span aria-hidden="true">←</span> Home</a></aside><div class="vBody"><div class="vTop"><span>V3 PREVIEW &nbsp; / &nbsp; '+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
- '<div class="vTools"><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
+ root.innerHTML='<div class="vShell"><aside><span class="vBrand">'+icon(1)+' Margin Rescue</span><nav aria-label="Business">'+[5,0,1,6,4].map(i=>action(i,i===5?'Overview':i===6?'Tools':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav><a class="homeButton" href="#home"><span aria-hidden="true">←</span> Home</a></aside><div class="vBody"><div class="vTop"><span>'+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
+ '<div class="vTools"><button type="button" class="feedbackOpen">Give feedback</button><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
  wireImport();el('business').onchange=e=>{switchView(+e.target.value);draw()};
  el('restoreFile').onchange=async e=>{
  const file=e.target.files[0],entry=e.target;if(!file)return;
@@ -1747,6 +1797,7 @@ function draw(note=''){
 }
 root.onclick=e=>{
  const b=e.target.closest('button');if(!b||b.form||b.closest('#bulk'))return;
+ if(b.matches('.feedbackOpen'))return openFeedback();
  if(b.id==='loadDay')return el('restoreFile').click();
  if(b.dataset.entry!==undefined){el('vDetail').textContent=events[+b.dataset.entry].text.split(' · Import [')[0];return}
  if(b.dataset.tab==="8")return visit("compare");
@@ -1791,16 +1842,16 @@ document.addEventListener('click',e=>{
  if(e.target.closest('a[href="#shift"]:not(#goTopic)')){tab=5;draw()}
 },true);
 const intents=[
- ['Start a shift','start today daily track inventory stock delivery receive reorder low purchase supplies opening add quantity ingredient replenish restock','shift','Choose a business in Business Overview. Add each stock item in grams, mL or pieces with its total cost and reorder point. Receive adds deliveries.'],
+ ['Start a shift','start today daily track inventory stock delivery receive reorder low purchase supplies opening add quantity ingredient replenish restock','shift','Choose your business in Business Overview. Add each stock item in grams, mL or pieces with its total cost and reorder point. Receive adds deliveries.'],
  ['Record sales','sell sold sales selling revenue transaction till pos register checkout','shift','Save a recipe or product first. In Record sale, choose it and enter the number sold. This deducts its inputs immediately. There is no automatic till connection.'],
  ['Log waste','waste wastage spill spilled spoilage expire expired damaged loss losses shrinkage discard throw away','shift','In Log waste, choose stock, enter the lost amount in its displayed unit and give a reason. Avoid counting ingredients already deducted by sales.'],
  ['Compare invoices','invoice compare supplier prices higher increase upload csv files bills gst','compare','Upload an older and a newer CSV. Check pack sizes and GST, then confirm matches. Only confirmed comparisons count toward totals.'],
  ['Costs & margin','cost margin profit recipe ingredients servings calculate profitability gross formula','shift','In Products, list inputs per sale and the selling price excluding GST. Gross margin is sales less input costs, divided by sales. Waste is deducted separately.'],
- ['Privacy','private safe security store saved persist storage privacy login account refresh data download export history','shift','The shift lives in one tab. Download it before refreshing. Chat runs locally and does not read invoices. Keep downloaded reports private.'],
+ ['Privacy','private safe security store saved persist storage privacy login account refresh data download export history','shift','The shift lives in one tab. Download it before refreshing. Gemini receives general chat questions when enabled. Shift summaries stay on this device. Keep downloaded reports private.'],
  ['Café','coffee cafe café latte espresso cappuccino barista beans milk drink','shift','For a café, add beans in grams and milk in mL. Save a drink recipe using your measured portions. Record sales and log spills separately.'],
  ['Bakery','bakery bake bread pastry flour dough batch rolls yield croissant','shift','In Bakery, open Products and choose Make a batch. Enter ingredients used and actual yield. Sell the finished batch in Record sale.'],
  ['Grocery','grocery brand retail wholesale package packaging pouch supermarket packaged shop retailer','shift','In Grocery brand, add stock and packaging. Create a product per channel with its own price, then record units sold.'],
- ['Scan invoice','photo image scan camera ocr picture lab extraction','optional','Open Scan invoice, review the recognised text against the original and correct any uncertain values.'],
+ ['Scan or paste','photo image scan camera ocr picture lab extraction','optional','Open Scan invoice, review the recognised text against the original and correct any uncertain values.'],
  ['Manual entry','manual manually hand type single one product','manual','Enter the previous and current pack details for one product. Check that the units and GST basis match.'],
  ['Supplier message','negotiate negotiation email supplier message contact action report','actions','Compare invoices and confirm the matches first. Open Actions to review and edit a supplier message before sharing it.'],
  ['Invoice Results','results findings changes increases','insights','Open Invoice Results after confirming matches. Review shows the original lines. If there is no comparison, try the example first.'],
@@ -1832,21 +1883,27 @@ function classify(t){
 const chat=el('coach'),reply=el('coachReply'),ask=el('question'),go=el('goTopic'),topics=el('topics');
 const status=chat.querySelector('small');
 status.textContent='CHECKING GEMINI…';
-const cloud=el('cloudChat');
+const cloud=el('cloudChoice');
+let geminiEnabled=false;
 let questions=[],flight=null;
 const cloudNote=el('cloudStatus');
+function updateChatMode(){
+ status.textContent=geminiEnabled?'GEMINI':'LOCAL GUIDE';
+ cloud.textContent=geminiEnabled?'Use local guide':'Use Gemini';
+ cloudNote.textContent=geminiEnabled
+  ?'Sending a question shares up to four recent questions and this page’s name with Google. Leave out private details.'
+  :'Local guide only. Questions stay on this device.';
+}
+cloud.onclick=()=>{geminiEnabled=!geminiEnabled;questions=[];flight?.abort();updateChatMode()};
 fetch('/api/ready',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)})
- .then(async response=>{
-   if(!response.ok)throw new Error();
-   const ready=(await response.json()).enabled===true;
-   el('cloudChoice').hidden=!ready;
-   cloudNote.textContent=ready?'Gemini is available. Enable it for conversational replies.':'Gemini is unavailable on this deployment. You can still ask for directions.';
-   status.textContent=ready?'GEMINI AVAILABLE':'LOCAL GUIDE';
- }).catch(()=>{
-   cloudNote.textContent='Could not reach Gemini settings. You can still use the local guide.';
-   status.textContent='LOCAL GUIDE';
+ .then(async response=>response.ok&&(await response.json()).enabled===true)
+ .catch(()=>false)
+ .then(ready=>{
+   geminiEnabled=ready;
+   cloud.hidden=!ready;
+   updateChatMode();
+   if(!ready)cloudNote.textContent='Gemini is unavailable. Questions stay on this device.';
  });
-cloud.onchange=()=>{questions=[];flight?.abort();status.textContent=cloud.checked?'GEMINI':'LOCAL GUIDE'};
 async function cloudReply(question){
  const next=[...questions,question].slice(-4);
  const control=flight=new AbortController(),timer=setTimeout(()=>control.abort(),32000);
@@ -1854,8 +1911,8 @@ async function cloudReply(question){
  const r=await fetch('/api/guide',{method:'POST',credentials:'same-origin',referrerPolicy:'strict-origin-when-cross-origin',signal:control.signal,headers:{'Content-Type':'application/json','X-Rescue':'consent'},body:JSON.stringify({questions:next,page:screenName||'home'})});
  if(!r.ok)throw Error();
  const data=await r.json();
- if(!cloud.checked||typeof data.answer!=='string'||!data.answer.trim())throw Error();
- questions=next;status.textContent='GEMINI · '+data.ms+' ms';return data.answer
+ if(control.signal.aborted||!geminiEnabled||typeof data.answer!=='string'||!data.answer.trim())throw Error();
+ questions=next;status.textContent='GEMINI';return data.answer
  }finally{clearTimeout(timer);flight=null}
 }
 function say(t){const p=document.createElement('p');p.textContent=t;reply.append(p);reply.scrollTop=reply.scrollHeight}
@@ -1906,7 +1963,8 @@ async function respond(t){
  if(smallTalk)answer=/thank/i.test(t)?'You’re welcome. Want to keep going with '+(intents[prev]?.[0]||page)+'?':'Hi! You’re on '+page+'. Are you looking at costs, checking invoices or running a shift?';
  if(idx===prev&&idx>=0)answer='Next, '+({12:'open Review and check pack sizes before using the totals.',13:'change one fee at a time and watch the minimum price.',16:'use one row per product. Unit price is the amount per sale, excluding GST.',17:'open Shift log to check the entries behind the totals.'}[idx]||'use the link below. '+answer);
  if(/where am i/i.test(t))answer='You’re on '+page+'. What would you like to find?';
- const external=cloud.checked&&!/[\d$@\n\r\t]/.test(t);
+ // A question typed before the privacy notice was visible must stay local.
+ const external=geminiEnabled&&!/[\d$@\n\r\t]/.test(t);
  status.textContent=external?'ASKING GEMINI…':'CHECKING LOCAL AI…';
  try{
  if(external){answer=await cloudReply(t)}else{
@@ -1925,7 +1983,7 @@ async function respond(t){
 if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
 }
 for(const label of ['How do I compare invoices?','Show my shift summary','How much should I charge?','How do I log waste?']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
-ask.onsubmit=e=>{e.preventDefault();const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};
+ask.onsubmit=e=>{e.preventDefault();if(ask.dataset.busy)return;const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};
 })();
 
 function sheet(raw){

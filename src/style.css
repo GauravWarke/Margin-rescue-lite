@@ -136,7 +136,7 @@ aside i:first-of-type{background:#82b4a4}
 #ledger button{cursor:pointer;font:inherit;font-weight:600;padding:10px;border-radius:10px;border:1px solid #12614e}
 #history article{padding:14px 0;border-bottom:1px solid var(--line)}
 #history summary{cursor:pointer;font-weight:bold}
-#forecast,#mode{background:#e5efe6;padding:15px;border-radius:10px}
+#forecast,#sessionNote{background:#e5efe6;padding:15px;border-radius:10px}
 #bars i{background:#388272}#bars{overflow-wrap:anywhere}
 #ledger label,.grid label{font-size:14px;min-width:0;display:block}
 #notice{font-weight:bold}
@@ -198,7 +198,7 @@ aside i:first-of-type{background:#82b4a4}
 #dots button{width:23px}
 #dots button:before{content:'';display:block;background:#b89c88;border-radius:50%;width:7px;height:7px;margin:auto}
 #dots button[aria-pressed=true]:before{background:var(--ink);width:10px;height:10px}
-#mode,#forecast{background:#f3e7d9}
+#sessionNote,#forecast{background:#f3e7d9}
 #ledger button{border-color:var(--ink)}#bars i{background:#a4512c}
 #ledger input,.grid input{border-color:var(--line)}
 #compare,#ledger,#quotes{scroll-margin-top:20px}
@@ -422,7 +422,7 @@ main{
 }
 main .wrap,main .shelf{width:min(1160px,93%);max-width:none;margin-inline:auto}
 main .shelf{scroll-margin-top:24px}
-main #shelf{width:100%}
+main #toolGrid{width:100%}
 .swirl{display:block;width:100%;height:clamp(32px,4.5vw,76px);color:var(--bg);background:#dce3d7}
 .guide,.drinks{width:min(1160px,93%);margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .guide{padding:18px 0 36px;gap:16px}
@@ -464,8 +464,6 @@ main #shelf{width:100%}
 .bake:hover,.bake[aria-expanded=true]{border-color:#72957d;box-shadow:var(--shadow)}
 .bake:hover i:before{transform:scale(1.08)}
 .bake[aria-expanded=true] em{transform:rotate(45deg)}
-#starter{margin-top:16px;background:#e5eadc;padding:20px;border-radius:21px}
-#starter p{margin:0 0 10px}
 main #study{background:#cdd9c6;border-radius:30px;border:0;overflow:hidden;padding:0;box-shadow:var(--shadow)}
 .studyIntro{display:grid;grid-template-columns:1.16fr 1fr;align-items:stretch}
 .studyIntro>div:first-child{padding:clamp(22px,3.2vw,46px)}
@@ -480,7 +478,7 @@ main #study{background:#cdd9c6;border-radius:30px;border:0;overflow:hidden;paddi
 main .scorestrip div{background:#fff9ed}
 #study~#ledger,#study~#quotes{margin-block:28px}
 main:has(#results[hidden]) :is(#ledger,#quotes):not(.revealed){display:none}
-main #mode{background:none;color:var(--muted);margin:0;text-align:center;font-size:14px}
+main #sessionNote{background:none;color:var(--muted);margin:0;text-align:center;font-size:14px}
 main .panel{border-radius:26px;box-shadow:var(--shadow);padding:clamp(18px,3vw,36px)}
 main #compare{margin-top:30px}
 main .formHead{display:flex;align-items:center;justify-content:space-between;gap:20px}
@@ -536,7 +534,7 @@ main .btn+.btn,#insights>a.btn{margin-block:6px}
  main .btn{padding:11px 14px}main #tax label{width:100%}main #tax select{width:100%}
  main .drop{min-height:94px}
  main .shelf .bake b{font-size:17px}
- main #mode{padding-inline:0}
+ main #sessionNote{padding-inline:0}
 }
 
 /* Two landing scenes, then one focused workspace at a time. */
@@ -816,10 +814,6 @@ body[data-screen=shift] #askGuide{bottom:calc(82px + env(safe-area-inset-bottom)
 #coachTitle:focus{outline:none}
 #coach .coachSuggestions{font-size:.875rem;margin:12px 0 4px}
 #coachReply:empty{display:none}
-.coachSettings{margin-top:12px;font-size:.875rem}
-.coachSettings summary{cursor:pointer;min-height:44px;padding-block:10px}
-.coachSettings small{margin-inline-start:8px}
-.coachSettings label[hidden]{display:none}
 .impact-cell{white-space:normal;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
 
  .coffeeMast a { color:#254e3b; font-weight:700; text-decoration:none; padding:10px 14px; border:1px solid #a1b39f; border-radius:30px }
@@ -905,3 +899,31 @@ body.coffeeApp { background:radial-gradient(ellipse at 50% 15%,#fffcf4,transpare
 #usageFields input {width:100%;min-width:0;padding:10px;border-radius:12px;border:1px solid #779483;font:inherit}
 #usageFields input:invalid {border:2px solid #953a17}
 @media(max-width:550px){#insights .costbox .btn{width:100%;white-space:normal}}
+
+#quickDemo{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);line-height:1.3}
+#quickDemo:hover{color:white}
+.vShell aside .vBrand{display:flex;gap:8px;align-items:center}
+.footerLinks .feedbackOpen,.foot .feedbackOpen{font:700 15px DM,sans-serif;border:1px solid #a0b39d;background:#e1ebda;color:#214633;padding:11px 19px;border-radius:24px;margin:4px 10px;cursor:pointer}
+.footerLinks .feedbackOpen:hover,.foot .feedbackOpen:hover{background:#d0e2ca}
+#feedbackBox{margin:auto;border:none;border-radius:26px;background:#fbf6ec;color:#19392d;width:min(92vw,465px);padding:clamp(16px,4vw,28px);max-height:90dvh}
+#feedbackBox::backdrop{background:#13291f99}
+#feedbackBox h2{font:700 clamp(22px,5vw,30px) Roast,serif;margin:0}
+#appReview:not([hidden]){display:grid;gap:16px;margin-top:18px}
+#appReview select{display:block;width:100%;border:1px solid #9aa999;border-radius:12px;padding:11px;background:#fff;font:inherit;color:inherit;margin-top:6px}
+#appReview fieldset{border:0;padding:0;margin:0;min-width:0}
+#appReview legend{padding:0}
+#appReview fieldset label,.chatMode label:not([hidden]){display:inline-flex;align-items:center;gap:6px;min-height:42px;margin-right:8px}
+#appReview input,.chatMode input{accent-color:#27553d;width:18px;height:18px;margin:0}
+#appReview p,#coach #cloudStatus{font-size:14px;line-height:1.4;margin:0 0 10px;color:#44594a}
+#reviewNotice:empty{display:none}
+.chatMode{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:12px 0 4px;font-size:15px}
+.chatMode [hidden]{display:none}
+#coach .chatMode small{font-weight:700;font-size:12px}
+#feedbackBox .coachHeader button{padding:10px 14px}
+#workspace #buyDesk.offPage, #workspace #buyDesk .offPage{display:none}
+#cloudChoice{border:none;cursor:pointer;border-radius:20px;padding:10px 14px;background:#e1ebda;color:#204231;font:700 14px DM,sans-serif}
+#sharedMapping{background:#e6eedf;padding:14px 18px;border-radius:18px;margin:16px 0}
+#sharedMapping p{margin:0 0 12px}
+#mapStatus{display:block}
+#appReview legend{font:inherit}
+@media(max-width:550px){#quickDemo{font-size:13px;padding:10px 7px}}

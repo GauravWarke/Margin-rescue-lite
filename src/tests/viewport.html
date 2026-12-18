@@ -32,8 +32,8 @@ navDay(5);navDay(3);enterDay('waste',{qty:'200',title:'spill'});navDay(0);ok(q('
 q(".pageBrand").click();q("#askGuide").click();q("#topics button:nth-child(2)").click();ok(q("#coachReply").textContent.includes("$340.00"),"agent summary");q("#coach").close();q("#goTopic").click();
 q('#shift [data-tab="0"]').click();enterDay('refill',{qty:'1',cost:'1e2'});ok(q('#alertDay').textContent.includes('AUD'),'invalid price');
 q('.pageBrand').click();
-page('home');q('.explore').click();page('shelf');ok(q('.guide [href="#shift"]')&&q('.guide [href="#insights"]'),'direct routes');
-q('.guide [href="#simulate"]').click();page('simulate');q('#priceDemo').click();ok(q('#planOut').innerText.includes('15.18'),'independent pricing');q('#pageBar [href="#shelf"]').click();q('.guide [href="#shift"]').click();page('shift');q('.vShell [data-tab="6"]').click();page('shelf');q('.guide [href="#insights"]').click();page('insights');q('#pageBar [href="#shelf"]').click();page('shelf');
+page('home');q('.explore').click();page('shelf');ok(q('#home [href="#shift"]')&&q('#home [href="#insights"]'),'direct routes');
+q('.guide [href="#simulate"]').click();page('simulate');q('#priceDemo').click();ok(q('#planOut').innerText.includes('15.18'),'independent pricing');q('#pageBar [href="#shelf"]').click();q('#home [href="#shift"]').click();page('shift');q('.vShell [data-tab="6"]').click();page('shelf');q('#home [href="#insights"]').click();page('insights');q('#pageBar [href="#shelf"]').click();page('shelf');
 const pictures=Array.from(d.querySelectorAll('.brew i'),i=>f.contentWindow.getComputedStyle(i,'::before'));ok(pictures.length===3&&pictures.every(i=>(i.backgroundImage.includes('data:image/webp')||i.backgroundImage.includes('comparison.webp')))&&new Set(pictures.map(i=>i.backgroundPosition)).size===3,'tool pictures');
 q('[data-tool=basketBox]').click();page('basketBox');ok(!q('#emptyPage').hidden,'choice');q('#emptyDemo').click();ok(q('#basketBox').open,'basket shortcut');
 q('#pageBar [href="#shelf"]').click();q('[data-start=hand]').click();page('manual');ok(!q('#manual').hidden,'hand');
@@ -156,7 +156,10 @@ for(const slot of ['a','b']){
 q('#btn-compare').click();ok(q('.trow').textContent.includes('Check match'),'review stage');
 q('.trow').click();find('button','yes, same').click();ok(q('#draft').value.includes('37.78'),'sample rate');
 ok(q('#costSource').textContent==='Your invoices · AUD' && !q('#annual').textContent,'no example usage on import');
-q('#toolHome [href="#study"]').click();page('study');q('#taskStart').click();ok(!q('#taskLine').hidden,'task');
+q('.footerLinks .feedbackOpen').click();
+ok(q('#feedbackBox').open && d.body.dataset.screen!=='study','feedback stays in place');
+q('#feedbackBox').close();
+q('#quickDemo').click();page('study');f.contentWindow.confirm=()=>true;q('#taskStart').click();ok(!q('#taskLine').hidden,'task');
 q('#taskLine a').click();page('study');input(q('#answer'),'1');input(q('#help'),'0');input(q('#friction'),'3');q('#agree').click();q('#sendReview').click();
 await Promise.resolve();await Promise.resolve();ok(q('#feedbackStatus').textContent.includes('recorded'),'feedback');
 q('#reviewData').open=true;ok(q('#findings').textContent.includes('1 of 1'),'summary');q('#downloadStats').click();

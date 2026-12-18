@@ -14,3 +14,14 @@ assert.equal((await request(body,{AI:{run:async()=>{throw Error()}}})).status,50
 assert.equal((await request(body,{AI:{run:async()=>({response:'$999'})}})).status,502)
 assert.equal(calls,1)
 console.log('14 AI gateway checks passed with a simulated model')
+
+import feedback from './api/feedback.mjs'
+const choices={area:'invoices',rating:'yes',reason:'none'}
+const submit=(body,origin='https://demo.test')=>feedback({
+  method:'POST',headers:{host:'demo.test',origin,'content-type':'application/json'},body
+},{setHeader(){},status(code){return {end:()=>code}}})
+assert.equal(submit(choices),204)
+assert.equal(submit({...choices,invoice:'private'}),400)
+assert.equal(submit({...choices,rating:'unknown'}),400)
+assert.equal(submit(choices,'https://other.test'),403)
+console.log('Feedback submission checks passed')
