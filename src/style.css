@@ -315,7 +315,7 @@ input:focus,textarea:focus,select:focus,.drop:focus-within,.drop:hover{box-shado
 #negotiated{font-variant-numeric:tabular-nums}
 #bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .barlink{border:none;border-radius:10px;padding:11px;background:#faf4eb;text-align:left;color:var(--ink);cursor:pointer;font:700 14px DM;overflow-wrap:anywhere}
-.barlink:after{content:'View evidence →';font:400 13px DM;color:#80482f}
+
 .barlink:hover{background:#f5e7d5}
 #bars .barlink i{transform-origin:left;margin:10px 0;transition:background .2s}
 #bars .barlink:hover i{background:#592918}
@@ -492,7 +492,23 @@ main .drop{min-height:114px;justify-content:center;background:#fdfaf7;border-col
 main .drop .step{background:#7e4f31;left:20px;top:calc(50% - 18px);width:36px;height:36px}
 main .drop.has,main .drop:hover{background:#f9f2eb;border-color:#875535}
 main #optional,main #forecast,main .trow[aria-expanded=true],main .barlink,main .scorestrip div{background:#f9f3ec}
-main .barlink:after{color:#694129;content:'View evidence'}
+#bars{align-items:start;gap:12px;margin-block:18px}
+.priceFlag{min-width:0;border:1px solid #e5d5c2;background:#fffaf1;border-radius:16px;overflow:hidden}
+.priceFlag .barlink{display:block;padding:16px;list-style:none}
+.priceFlag .barlink::-webkit-details-marker{display:none}
+.priceFlag .barlink span{display:flex;align-items:center;justify-content:space-between;font:500 14px DM;color:#6c391f}
+.priceFlag .barlink span:after{content:'＋';font-size:18px}
+.priceFlag[open] .barlink span:after{content:'−'}
+.priceFlag summary:focus-visible{outline:3px solid #97502c;outline-offset:-4px}
+.priceFlag .btn{margin:0 14px 16px;white-space:normal;max-width:calc(100% - 28px)}
+.priceMath,.invoiceProof{padding:14px 16px;overflow-wrap:anywhere;line-height:1.45;font:400 15px/1.5 DM;color:#412719}
+.priceMath>div{display:grid;gap:2px;margin:0 0 10px}
+.priceMath>b{display:block;color:#863c1a;margin-bottom:10px}
+.priceMath small{color:#695341}
+.invoiceProof{padding-top:0}
+.invoiceProof summary{cursor:pointer;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.invoiceProof p{white-space:pre-wrap;font:14px/1.5 monospace}
+#ledger .priceMath{background:#f9f0e3;border-radius:14px;margin-top:12px}
 main #bars i{background:#9b623c}
 main #bars .barlink:hover i{background:#563522}
 main .costbox{background:radial-gradient(ellipse at 88% 140%,#c87e49,transparent 65%),#50311f;color:#f8efd9}

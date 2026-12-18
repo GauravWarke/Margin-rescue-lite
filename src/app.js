@@ -443,6 +443,62 @@ $("accept").onclick=()=>{
 };
 
 function eligible(){return state.result.rows.filter(r=>r.reliable&&isCounted(r,state.decisions))}
+// Use the original comparison rates for all maths, rounding only for display.
+function priceMath(row,usage,source,history=null){
+ const {a,b,unitA,unitB,displayUnit:u}=row
+ const divisor=u==='each'?1:1000
+ const fmt=n=>Number(n.toPrecision(8)).toString()
+ const price=n=>'A$'+(Math.abs(n)<0.000001&&n!==0?fmt(n):n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:6}))
+ const rate=n=>price(n)+'/'+u
+ const delta=unitB-unitA
+ const box=el('div',{class:'priceMath'})
+ const line=(label,text)=>box.append(el('div',{},el('strong',{text:label}),el('span',{text})))
+ function pack(label,p,qty,unit){
+   line(label+' · row '+p.row,p.item+' · '+p.count+' × '+p.size+' '+p.unit)
+   line('Unit price',price(p.price)+' ÷ '+fmt(qty/divisor)+' '+u+' ≈ '+rate(unit))
+ }
+ pack('Previous',a,row.baseQtyA,unitA)
+ pack('Current',b,row.baseQtyB,unitB)
+ if(row.flags.length)box.append(el('b',{text:row.flags.join(' · ')}))
+ line('Unit change','('+price(unitB)+' ÷ '+price(unitA)+' − 1) × 100 ≈ '+pctText(row.pct))
+ if(usage>0){
+   const weekly=delta*usage
+   line('Weekly estimate'+(source?' · '+source:''),'('+price(unitB)+' − '+price(unitA)+') × '+usage+' '+u+' ≈ '+money(weekly))
+   line('52 weeks at the same usage',money(weekly*52))
+ }else line('Weekly estimate','No weekly quantity recorded. Excluded from the weekly total.')
+ if(history){
+   line('Since first baseline','('+price(unitB)+' ÷ '+price(history.initial)+' − 1) × 100 ≈ '+pctText(history.cumulative))
+   if(history.agreement)line('Against agreed rate',price(unitB)+' − '+price(history.agreement.amount/100)+' ≈ '+rate(history.over))
+   if(history.recovery)line(history.recovery.type,amount(history.recovery.amount)+' · '+history.recovery.ref+' · Confirmed by the owner, separate from estimates.')
+ }
+ box.append(el('small',{text:'AUD · Calculations use unrounded rates. Displayed amounts are rounded.'}))
+ return box
+}
+let chartResult
+function drawPriceFlags(rises){
+ const bars=$('bars')
+ const signature=JSON.stringify(rises.map(rowKey))
+ if(chartResult!==state.result||bars.dataset.signature!==signature){
+   chartResult=state.result
+   bars.dataset.signature=signature
+   bars.replaceChildren(...rises.map(r=>{
+     const label=el('summary',{class:'barlink'},r.b.item+' · '+pctText(r.pct),
+       el('i',{style:'width:'+100*r.pct/rises[0].pct+'%'}),
+       el('span',{text:'Check the maths'}))
+     const evidence=el('details',{class:'invoiceProof'},el('summary',{text:'Original rows'}),
+       ...[r.a,r.b].map(p=>el('p',{text:p.raw})))
+     return el('details',{class:'priceFlag'},label,el('div',{class:'mathSlot'}),evidence,
+       el('button',{class:'btn sm ghost',text:'Review match and usage',onclick:()=>showEvidence(r)}))
+   }))
+ }
+ rises.forEach((r,i)=>{
+   const slot=bars.children[i].querySelector('.mathSlot')
+   const usage=state.usage[rowKey(r)]
+   if(slot.dataset.usage===String(usage))return
+   slot.dataset.usage=String(usage)
+   slot.replaceChildren(priceMath(r,usage,usageSource(r)))
+ })
+}
 function scenario(){
  if(!state.result)return;
  const rows=eligible(), impacts=rows.map(r=>weeklyImpact(r,state.usage)).filter(v=>v!==null);
@@ -461,12 +517,7 @@ function scenario(){
    $('remaining').style && ($('remaining').style.transform='scaleX('+(1-p/100)+')');
    $('recoverText').textContent=money(spend*(1-p/100))+' of '+money(spend)+' in weekly increases remaining before any price decreases.';
  }
- const bars=$('bars'),signature=JSON.stringify(rises.map(r=>[rowKey(r),r.b.item,r.pct]));
- if(bars.dataset.signature!==signature){
-  bars.dataset.signature=signature;
-  bars.replaceChildren(...rises.map(r=>el('button',{class:'barlink',onclick:()=>showEvidence(r)},r.b.item+' · '+pctText(r.pct),el('i',{style:'width:'+100*r.pct/rises[0].pct+'%'}))));
- }
-
+ drawPriceFlags(rises)
 }
 for(const id of ['sales','cost','reverse'])$(id).oninput=scenario;
 const local=location.origin==='http://127.0.0.1:8765';
@@ -616,7 +667,7 @@ function historyView(){
      const sub=recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
        tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
      const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+' · '+pctText(m.pct)}),
-       el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)})))
+       el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)+' · Check the maths'})))
      card.ontoggle=()=>{if(card.open&&card.childElementCount===1)expandFinding(card,f)}
      list.append(card)
    }
@@ -629,10 +680,8 @@ function expandFinding(card,f){
  const rate=x=>unitMoney(x)+'/'+m.displayUnit
  const desc=p=>p.item+' · row '+p.row+' · '+p.count+' × '+p.size+' '+p.unit+' at '+unitMoney(p.price)+(p.sku?' · '+p.sku:'')
  const [a,b,c,min]=stats(f).map(x=>x===null?'—':rate(x))
- card.append(bodyLine('Previous · '+desc(l.a)),bodyLine('Current · '+desc(l.b)),
-  bodyLine(rate(m.unitA)+' → '+rate(m.unitB)+' · First baseline '+rate(f.initial)+' · '+f.points.length+' earlier purchases'),
-  bodyLine('Earlier average per purchase · 30 days '+a+' · 90 days '+b+' · 365 days '+c+' · Lowest '+min),
-  bodyLine(l.usage===null?'No weekly usage recorded.':'Price difference × '+l.usage+' '+m.displayUnit+'/week = '+money(f.weekly)+'/week · '+money(f.weekly*52)+' over 52 weeks at constant use.'))
+ card.append(priceMath(m,l.usage,r.sample?'Sample invoices':'',f),
+  bodyLine(f.points.length+' earlier purchases · Average per purchase over 30 days '+a+' · 90 days '+b+' · 365 days '+c+' · Lowest '+min))
  if(agreement)card.append(bodyLine('Agreed rate '+rate(agreement.amount/100)+' · '+agreement.ref+(f.over>1e-9?' · Check excess '+rate(f.over):' · Within agreement')))
  const target=agreement?agreement.amount/100:m.unitA
  const packTarget=money(target*m.baseQtyB/(m.displayUnit==='each'?1:1000))
