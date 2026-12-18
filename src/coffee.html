@@ -21,12 +21,12 @@
 <section data-tool-page="compare" id="cafeCoffee" class="wrap panel" aria-labelledby="coffeeTitle">
 <div id="tasting">
  <span id="watermark" aria-hidden="true">Iced latte</span>
- <div class="pourIntro"><small>COFFEE COMPARE</small><h1 id="featured">Iced latte</h1>
+ <div class="pourIntro"><small>COFFEE COMPARE</small><h1 id="featured" aria-live="polite">Iced latte</h1>
  <p>Two cafés, one order. Compare prices and rate each cup.</p>
  <button type="button" id="chooseCup">Compare this drink ↓</button></div>
  <div class="glass" aria-hidden="true"></div>
  <div class="drinkMenu"><em>Pick your drink</em><div id="flavours"></div><small>Or type your own below</small></div>
- <i></i><i></i><i></i><i></i>
+ <i></i><i></i><i></i><i></i><i></i><i></i>
 </div>
 <h2 id="coffeeTitle">Compare café coffees</h2>
 <p>Choose the same drink and size for both cafés. Include any surcharges in the prices.</p>
@@ -70,28 +70,43 @@
   <span id="saveNote" role="status"></span>
 </div>
 <section class="wrap panel companion" data-tool-page="budget" hidden>
-  <h2>Weekly coffee budget</h2>
-  <p>See how your usual order fits your spending limit.</p>
+  <div class="cupStory">
+    <div><small>Weekly budget</small><h2>Your coffee budget</h2>
+    <p>Check how much you’ll spend at each café and what’s left for the week.</p><div class="activeOrder"></div>
+    <div class="cupInputs">
   <div class="coffeePair order">
     <label>Drinks per week<input id="cups" inputmode="numeric" maxlength="3" placeholder="e.g. 5"></label>
     <label>Weekly limit (AUD)<input id="limit" inputmode="decimal" maxlength="9" placeholder="e.g. 25.00"></label>
   </div>
+</div></div>
+    <div class="saucer" aria-hidden="true"></div>
+  </div>
   <div id="budgetOutput" role="status"></div>
 </section>
 <section class="wrap panel companion" data-tool-page="rewards" hidden>
-  <h2>Compare loyalty cards</h2>
-  <p>Start with an empty card. Each reward covers one full drink of the same size. Free drinks earn no stamps.</p>
+  <div class="cupStory">
+    <div><small>Loyalty cards</small><h2>Which card pays off?</h2>
+    <p>Compare the cost of the same order after free drinks. Start with empty cards. Free drinks earn no stamps.</p><div class="activeOrder"></div>
+    <div class="cupInputs">
   <label>Total drinks, including free ones<input id="visits" inputmode="numeric" maxlength="4" placeholder="e.g. 20"></label>
   <div class="coffeePair order">
     <label><span id="rewardNameA">First café</span><input id="stampsA" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
     <label><span id="rewardNameB">Second café</span><input id="stampsB" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
   </div>
-  <p>Enter the number of paid drinks needed for one free drink. Enter 0 for no loyalty card.</p>
+  <small>Enter 0 for a café without a loyalty card.</small>
+</div></div>
+    <div class="saucer" aria-hidden="true"></div>
+  </div>
   <div id="rewardOutput" role="status"></div>
 </section>
 <section class="wrap panel companion" data-tool-page="shortlist" hidden>
-  <h2>My shortlist</h2>
-  <p>Keep favourite comparisons in this tab. Closing or refreshing the tab clears the list.</p>
+  <div class="cupStory">
+    <div><small>Saved orders</small><h2>My shortlist</h2>
+    <p>Revisit your favourite pairs. They stay in this tab until you refresh or close it.</p><div class="activeOrder"></div>
+    <div class="cupInputs">
+</div></div>
+    <div class="saucer" aria-hidden="true"></div>
+  </div>
   <div id="savedCoffee"></div>
 </section>
 </main>

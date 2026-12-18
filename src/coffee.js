@@ -94,11 +94,13 @@ function startPrompt(box) {
 function showCosts(box, totals, details) {
   const gap = Math.abs(totals[0] - totals[1]);
   const best = current.cafes[totals[0] < totals[1] ? 0 : 1];
-  box.replaceChildren(el('h3', {text: gap ? best.name + ' costs ' + cash(gap) + ' less' : 'Same total at both cafés'}));
-  box.append(el('p', {text: current.drink + ' · ' + current.size}));
+  const verdict=el('div',{class:'verdict'});
+  box.replaceChildren(verdict);
+  verdict.append(el('h3', {text: gap ? best.name + ' costs ' + cash(gap) + ' less' : 'Same total at both cafés'}));
+  verdict.append(el('p', {text: box.id==='budgetOutput'?'Per week at your usual number of drinks':'Across all visits, including free drinks'}));
   current.cafes.forEach((cafe, index) => {
     const line = el('article', {});
-    line.append(el('strong', {text:cafe.name + ' · ' + cash(totals[index])}), el('div',{text:details[index]}));
+    line.append(el('strong', {text:cafe.name}), el('div',{text:details[index]}),el('b',{text:cash(totals[index])}));
     box.append(line);
   });
 }
@@ -186,6 +188,15 @@ function showTool() {
   const links = [...document.querySelectorAll('#coffeeNav a')];
   const active = links.find(link => link.hash === location.hash) || links[0];
   const name = active.hash.slice(1);
+  document.body.dataset.coffeePage = name;
+  const panel = document.querySelector('[data-tool-page="'+name+'"]');
+  if (name !== 'compare') {
+    panel.querySelector('.cupInputs').hidden = !current || name === 'shortlist';
+    const info = panel.querySelector('.activeOrder');
+    info.replaceChildren();
+    if(name === 'shortlist') info.textContent = saved.size + (saved.size === 1 ? ' saved comparison' : ' saved comparisons');
+    else if(current) info.append(el('strong',{text:current.drink+' · '+current.size}),el('a',{href:'#compare',text:'Edit order ↗'}));
+  }
   for (const link of links) {
     if (link === active) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
@@ -206,16 +217,62 @@ showTool();
 const flavours = ['Iced latte','Iced mocha','Iced matcha','Lemon tea'];
 const drinkField = coffeeForm.elements.drink;
 const menu = byId('flavours');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const stage = byId('tasting');
+const cup = stage.querySelector('.glass');
+const particles = [...stage.querySelectorAll('i')];
+const animations = new Set();
+function stopSwitch(){
+  for(const a of animations) a.cancel();
+  animations.clear();
+  stage.querySelector('.departing')?.remove();
+}
+still.addEventListener('change',stopSwitch);
+function play(node,frames,duration,delay=0){
+  const a=node.animate(frames,{duration,delay,easing:'cubic-bezier(.2,.72,.2,1)',fill:'backwards'});
+  animations.add(a);
+  a.onfinish=()=>animations.delete(a);
+  return a;
+}
 function feature(index) {
   const page = document.body;
+  const previous = page.dataset.flavour;
+  [...menu.children].forEach((button,i)=>button.setAttribute('aria-pressed', String(i===index)));
+  if (previous === String(index)) return;
+  stopSwitch();
+  const move=previous!==undefined && !still.matches && stage.offsetWidth>0;
+  if(move){
+    const old = cup.cloneNode(false);
+    old.classList.add('departing');
+    old.style.setProperty('--cup',getComputedStyle(page).getPropertyValue('--cup'));
+    cup.before(old);
+    const exit=play(old,[{transform:'none'},{transform:'translateY(110%)',opacity:.1}],270);
+    exit.onfinish=()=>{old.remove();animations.delete(exit)};
+  }
   page.dataset.flavour = index;
   byId('featured').textContent = byId('watermark').textContent = flavours[index];
-  [...menu.children].forEach((button,i)=>button.setAttribute('aria-pressed', String(i===index)));
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    document.querySelector('.glass').animate([{opacity:.2,transform:'translateY(16px) rotate(-4deg)'},{opacity:1,transform:'none'}],{duration:380,easing:'ease-out'});
-  }
+  if(!move)return;
+  play(cup,[{transform:'translateY(110%)'},{transform:'translateY(-2%)',offset:.83},{transform:'none'}],540,145);
+  play(byId('watermark'),[{translate:'16% 0',opacity:0},{translate:'0 0',opacity:1}],670);
+  play(byId('featured'),[{opacity:0,translate:'-26px 0'},{opacity:1,translate:'0 0'}],440,120);
+  particles.forEach((node,i)=>play(node,[
+    {transform:'translateY(80px) rotate(-60deg)',opacity:0},
+    {transform:'none',opacity:1}],600,40*i));
 }
+let swipeStart;
+stage.addEventListener('touchstart',e=>{
+  swipeStart=e.touches.length===1 && !e.target.closest('button') ? e.touches[0] : null;
+},{passive:true});
+stage.addEventListener('touchend',e=>{
+  if(!swipeStart)return;
+  const dx=e.changedTouches[0].clientX-swipeStart.clientX;
+  const dy=e.changedTouches[0].clientY-swipeStart.clientY;
+  swipeStart=null;
+  if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5)
+    choose((Number(document.body.dataset.flavour)+(dx<0?1:-1)+flavours.length)%flavours.length);
+},{passive:true});
 function choose(index) {
+  if(drinkField.value===flavours[index])return;
   drinkField.value=flavours[index];
   drinkField.dispatchEvent(new Event('input',{bubbles:true}));
 }
