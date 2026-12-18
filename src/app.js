@@ -100,6 +100,8 @@ function statusOf(r) {
 }
 
 function render() {
+  setUsageEditor(false);
+  $("calculation").open = false;
   $("banner").hidden = !state.sample;
   renderSummary();
   renderTable();
@@ -202,19 +204,7 @@ function buildDetail(r, st) {
       el("button", { class: "btn sm ghost", onclick: () => decide(r, "rejected"), text: dec === "rejected" ? "Rejected" : "No, different" })));
   }
   if (r.reliable && isCounted(r, state.decisions)) {
-    const key = rowKey(r);
-    const inp = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": `Weekly usage of ${r.b.item} in ${r.displayUnit}`, value: state.usage[rowKey(r)] ?? "" });
-    inp.addEventListener("input", () => {
-      const v = /^\d{1,9}(?:\.\d{1,6})?$/.test(inp.value)?Number(inp.value):NaN;
-      inp.setCustomValidity(inp.value&&!(v>0)?"Enter a positive decimal quantity.":"");
-      if(!inp.validity.valid)inp.reportValidity();
-      if (Number.isFinite(v) && v > 0 && v <= 1e9) state.usage[rowKey(r)] = v; else delete state.usage[rowKey(r)];
-      renderImpactOnly();
-      if($("qItem").value===key){$("qUse").value=state.usage[key]??"";$("qOutput").hidden=true;$("qVerify").checked=false}
-      const cell = inp.closest(".item").querySelector(".impact-cell");
-      const wv = weeklyImpact(r, state.usage);
-      cell.textContent = impactLabel(r, wv);
-    });
+    const inp = usageInput(r);
     d.append(el("label", { class: "use" }, "I use about", inp, `${r.displayUnit} per week`));
   }
   return d;
@@ -239,21 +229,68 @@ function renderUnmatched() {
     mk("Only on the new invoice", state.result.onlyB, "Everything on the new invoice was matched."));
 }
 
+function usageInput(r, inline = false) {
+    const key = rowKey(r);
+    const inp = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": `Weekly usage of ${r.b.item} in ${r.displayUnit}`, value: state.usage[rowKey(r)] ?? "" });
+    inp.addEventListener("input", () => {
+      const v = /^\d{1,9}(?:\.\d{1,6})?$/.test(inp.value)?Number(inp.value):NaN;
+      inp.setCustomValidity(inp.value&&!(v>0)?"Enter a positive decimal quantity.":"");
+      if(!inp.validity.valid)inp.reportValidity();
+      if (Number.isFinite(v) && v > 0 && v <= 1e9) state.usage[rowKey(r)] = v; else delete state.usage[rowKey(r)];
+      renderImpactOnly();
+      if($("qItem").value===key){$("qUse").value=state.usage[key]??"";$("qOutput").hidden=true;$("qVerify").checked=false}
+      if (inline) {
+        renderTable();
+        inp.closest("label").querySelector("small").textContent = usageSource(r);
+      } else {
+        inp.closest(".item").querySelector(".impact-cell").textContent = impactLabel(r, weeklyImpact(r, state.usage));
+      }
+    });
+    return inp;
+}
+
+function setUsageEditor(open) {
+  $("usageEditor").hidden = !open;
+  $("editUsage").setAttribute("aria-expanded", String(open));
+  $("editUsage").textContent = open ? "Close quantities" : "Use my actual quantities";
+  $("usageFields").replaceChildren();
+  if (!open) return;
+  $("usageHelp").textContent = (state.sample ? "Prices still come from sample invoices. " : "") +
+    "Totals update as you type. Clear a field to exclude it.";
+  const rows = eligible().sort((a,b) => Number(!!state.usage[rowKey(b)]) - Number(!!state.usage[rowKey(a)]));
+  $("usageFields").replaceChildren(...rows.map(r =>
+    el("label", {}, el("span", {}, r.b.item + " · " + r.displayUnit, el("small", {text:usageSource(r)})), usageInput(r,true))));
+  $("usageFields").querySelector("input")?.focus();
+}
+$("editUsage").onclick = () => setUsageEditor($("usageEditor").hidden);
+$("finishUsage").onclick = () => {
+  setUsageEditor(false);
+  $("editUsage").focus({preventScroll:true});
+  $("costSource").scrollIntoView({block:"center"});
+};
+
 function renderImpactOnly() {
   const s = summarise(state.result.rows, state.decisions, state.usage);
   const box = $("impact");
-  $("annual").textContent=s.impactRows?money(s.weeklyImpact*52):"—";
+  $("costSource").textContent = state.sample ? "Sample invoices · AUD" : "Your invoices · AUD";
+  $("editUsage").hidden = !s.compared;
+  const change = s.weeklyImpact > 0 ? "extra" : s.weeklyImpact < 0 ? "less" : "change";
+  const cost = amount => "A$" + Math.abs(amount).toLocaleString("en-AU", {minimumFractionDigits:2,maximumFractionDigits:2}) + " " + change;
+  $("weeklyTotal").textContent = s.impactRows ? cost(s.weeklyImpact) + " per week" : "Add weekly usage";
+  $("annual").textContent = s.impactRows ? "Estimated " + cost(s.weeklyImpact * 52) + " per year" : "";
+  $("costLines").replaceChildren(...eligible().filter(r => weeklyImpact(r,state.usage)!==null).map(r =>
+    el("li", {text:r.b.item + " · " + impactLabel(r,weeklyImpact(r,state.usage))})));
   const examples = state.sample ? state.result.rows.filter(row =>
     isCounted(row, state.decisions) && weeklyImpact(row, state.usage) !== null && usageSource(row) === 'Example'
   ).length : 0;
   const breakdown = state.sample
-    ? examples + ' of ' + s.impactRows + ' estimates use example quantities · ' + (s.impactRows - examples) + ' edited'
-    : s.impactRows + ' item(s) with weekly use';
-  $("estimate").textContent=s.impactRows?"Estimated annual change · "+breakdown:"Confirm an item and enter weekly use to estimate costs.";
+    ? examples + ' of ' + s.impactRows + ' use example quantities' + (s.impactRows > examples ? ' · ' + (s.impactRows - examples) + ' edited' : '')
+    : s.impactRows + " of " + s.compared + " items have weekly usage";
+  $("estimate").textContent = s.impactRows ? breakdown : "Only confirmed items with weekly use count towards the estimate.";
   rankActions();
   scenario();
-  if (!s.impactRows) { box.textContent = "Enter usage in the table to see an estimate."; return; }
-  box.replaceChildren(`${s.weeklyImpact >= 0 ? "+" : "-"}${money(Math.abs(s.weeklyImpact))} per week`, el("span", { text: `${breakdown}. About ${money(s.weeklyImpact*52/12)} per month and ${money(s.weeklyImpact * 52)} over a year if usage stays the same. Estimate only.` }));
+  box.textContent = s.impactRows ? "Includes " + s.impactRows + " of " + s.compared + " compared items. Items without weekly use are excluded." : "Enter weekly quantities to rank costs.";
+
 }
 
 function renderOutputs() {
@@ -459,7 +496,7 @@ if(local){
 historyView();
 
 const showcase=compareInvoices(SAMPLE_OLD,SAMPLE_NEW);
-const pantry=[['Coffee beans','coffee','Same $34 pack, now 900 g instead of 1 kg.'],['Full cream milk','milk','Six 2 L bottles rose from $19.80 to $21.00.'],['Butter','butter','A 5 kg pack rose from $50 to $55.'],['Plain flour','flour','The 25 kg bag stayed at $32.50.']].map(([name,key,detail])=>({name,key,detail,row:showcase.rows.find(r=>r.b.item.toLowerCase().includes(key))}));
+const pantry=[['Coffee beans','coffee','Same A$34 pack, now 900 g instead of 1 kg.'],['Full cream milk','milk','Six 2 L bottles rose from A$19.80 to A$21.00.'],['Butter','butter','A 5 kg pack rose from A$50 to A$55.'],['Plain flour','flour','The 25 kg bag stayed at A$32.50.']].map(([name,key,detail])=>({name,key,detail,row:showcase.rows.find(r=>r.b.item.toLowerCase().includes(key))}));
 let focusIndex=0;
 function pantrySlide(index){
  focusIndex=(index+4)%4;
@@ -708,6 +745,7 @@ $('qForm').addEventListener('submit',e=>{
 
 function stage(name){visit(name)}
 function showPane(name){
+ if(name!=="insights")setUsageEditor(false);
  for(const n of document.querySelectorAll('.pane'))n.hidden=n.id!==name;
  for(const b of document.querySelectorAll('.jump button'))b.setAttribute('aria-pressed',String(b.dataset.pane===name));
  enter($(name),0,8);
@@ -971,7 +1009,7 @@ function releaseUI(){
  };
  $('print').onclick=()=>{
    const p=$('paper');
-   p.replaceChildren(el('h1',{text:reportMark}),el('p',{text:(state.sample?'Synthetic example · ':'')+'AUD · '+$('estimate').textContent+' '+$('annual').textContent+' · 52 weeks at constant volume'}));
+   p.replaceChildren(el('h1',{text:reportMark}),el('p',{text:(state.sample?'Synthetic example · ':'')+'AUD · '+$('estimate').textContent+' · '+$('weeklyTotal').textContent+' · '+$('annual').textContent}));
    for(const r of state.result.rows){
      const w=weeklyImpact(r,state.usage);
      p.append(el('section',{},el('h3',{text:r.b.item}),el('p',{text:isCounted(r,state.decisions)?unitMoney(r.unitA)+' → '+unitMoney(r.unitB)+' / '+r.displayUnit+' · '+pctText(r.pct)+(w===null?' · Usage unknown':' · '+state.usage[rowKey(r)]+' '+r.displayUnit+'/week · '+money(w)+'/week'):'Excluded · '+(r.reason||statusOf(r))}),el('small',{text:'Old '+r.a.row+' · '+r.a.raw+' | New '+r.b.row+' · '+r.b.raw})));
@@ -1035,7 +1073,7 @@ function setupReview(){
    try{
      await recordEvent(event);completed=true;
      $('feedback').hidden=$('taskLink').hidden=$('taskLine').hidden=true;
-     $('feedbackStatus').textContent='Response recorded'+(remoteReady?' in aggregate.':' for this tab only.')+' The estimate is $1,964.44 a year at 10 kg per week. The supplier draft is in Actions.';
+     $('feedbackStatus').textContent='Response recorded'+(remoteReady?' in aggregate.':' for this tab only.')+' The estimate is A$1,964.44 a year at 10 kg per week. The supplier draft is in Actions.';
    }catch{$('feedbackStatus').textContent='Could not confirm submission. Check the totals before retrying.';$('sendReview').disabled=false}
  };
 }
@@ -1131,7 +1169,7 @@ function addBasketLine(row=null,demo={}){
    invalidateDesk('basket');
    const r=getRow(select.value);grid.replaceChildren();source.textContent=r?rowLabel(r):'';
    if(!r)return;
-   for(const [key,title] of [['demand','Demand ('+r.displayUnit+')'],['stock','On hand ('+r.displayUnit+')'],['expiry','Usable through'],['count','Units per quoted pack'],['size','Size per unit'],['unit','Quoted measure'],['price','Quoted pack ($)']]){
+   for(const [key,title] of [['demand','Demand ('+r.displayUnit+')'],['stock','On hand ('+r.displayUnit+')'],['expiry','Usable through'],['count','Units per quoted pack'],['size','Size per unit'],['unit','Quoted measure'],['price','Quoted pack (AUD)']]){
      const input=key==='unit'?el('select',{name:key}):el('input',{name:key,type:key==='expiry'?'date':'text',inputmode:key==='count'?'numeric':'decimal'});
      if(key==='unit')for(const u of ['','kg','g','L','mL','each','dozen'])input.add(new Option(u||'Choose unit',u));
      if(r===row&&demo[key]!==undefined)input.value=demo[key];
@@ -1167,7 +1205,7 @@ function calculateBasket(){
  panel.append(deskText('Order assumptions','h4'),deskText('Current fee / minimum '+terms.f0+' / '+terms.m0+' · Alternative '+terms.f1+' / '+terms.m1));
  result.purchases.forEach((p,i)=>{
    const {row,offer}=lines[i];
-   panel.append(deskText(rowLabel(row)+' · Demand '+p.demand+' '+p.unit+' · Stock '+p.stock+' '+p.unit+(+p.stock?' through '+p.expiry:'')+(p.excluded?' · '+p.excluded+' excluded due to date':'')+' · To buy '+p.net+' '+p.unit+(p.net?' · Quote '+offer.count+' × '+offer.size+' '+offer.unit+' at $'+offer.price:'')));
+   panel.append(deskText(rowLabel(row)+' · Demand '+p.demand+' '+p.unit+' · Stock '+p.stock+' '+p.unit+(+p.stock?' through '+p.expiry:'')+(p.excluded?' · '+p.excluded+' excluded due to date':'')+' · To buy '+p.net+' '+p.unit+(p.net?' · Quote '+offer.count+' × '+offer.size+' '+offer.unit+' at A$'+offer.price:'')));
  });
  panel.append(deskText('One order only. No extra purchases to meet minimums. Check shelf life of new stock before ordering.','small'));
  out.replaceChildren(panel,deskBtn('Download basket',()=>deskDownload('basket.txt',panel.innerText+'\n\n'+reportMark)));
@@ -1545,7 +1583,7 @@ for(const button of document.querySelectorAll('.legalLink'))button.onclick=()=>$
 if(!globalThis.matchMedia)return;
 const el=id=>document.getElementById(id), root=el('shift');
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const price=c=>'$'+(c/100).toFixed(2);
+const price=c=>'A$'+(c/100).toFixed(2);
 const check=(b,msg)=>{if(!b)throw Error(msg)};
 function num(v,money=false,zero=false){
  check((money?/^\d{1,7}(\.\d{1,2})?$/:/^\d{1,7}$/).test(v)&&(zero||+v>0),money?'Enter a valid AUD amount, up to two decimal places.':'Use whole quantities up to seven digits. Use grams or mL for smaller amounts.');
@@ -1691,9 +1729,9 @@ function draw(note=''){
 
  else if(tab===4)panel='<div class="vCard"><h3>Gross profit '+price(rev-cost)+'</h3><p>Sales less product costs. After additional waste: '+price(net)+'. Labour and overheads excluded.</p></div><section class="vCard"><h3>Shift history</h3>'+events.slice().reverse().map(e=>'<p>'+esc(e.text.split(' · Import [')[0])+'</p>').join('')+'</section>';
  else{
- panel='<section class="vCard">'+(tab===0?stockList+form('add',field('New stock item','title','text')+'<label>Unit<select name="unit"><option>g</option><option>mL</option><option>each</option></select></label>'+field('Starting quantity','qty')+field('Total cost ($)','cost','decimal')+field('Reorder at','min'),'Add stock')+(stock.length?form('refill',pick('Delivery',list())+field('Quantity added','qty')+field('Total paid ($)','cost','decimal'),'Receive')+form('count',pick('Physical count',list())+field('Actual quantity','qty'),'Check variance'):''):
+ panel='<section class="vCard">'+(tab===0?stockList+form('add',field('New stock item','title','text')+'<label>Unit<select name="unit"><option>g</option><option>mL</option><option>each</option></select></label>'+field('Starting quantity','qty')+field('Total cost (AUD)','cost','decimal')+field('Reorder at','min'),'Add stock')+(stock.length?form('refill',pick('Delivery',list())+field('Quantity added','qty')+field('Total paid (AUD)','cost','decimal'),'Receive')+form('count',pick('Physical count',list())+field('Actual quantity','qty'),'Check variance'):''):
  !stock.length?action(0,'Add opening stock'):
- tab===1||tab===7?'<p>'+(tab===7?'Enter total inputs and actual output. Production deducts ingredients once. Sales deduct finished goods. Use a unique batch name.':'Enter amounts per sale. Leave unused inputs blank.')+'</p>'+form(tab===7?'batch':'recipe',field(tab===7?'Batch name':'Product','title','text')+field('Sale price ($)','price','decimal')+(tab===7?field('Units made','yield'):'')+stock.map((s,i)=>field(esc(s.name)+' ('+s.unit+')','u'+i).replace(' required','')).join(''),tab===7?'Produce batch':'Save product')+(kind===1&&tab===1?action(7,'Make batch'):'')+items.map(a=>'<p><b>'+esc(a.name)+'</b> · '+price(a.p)+' · '+a.parts.map(([i,u])=>u+' '+stock[i].unit+' '+esc(stock[i].name)).join(', ')+'</p>').join(''):
+ tab===1||tab===7?'<p>'+(tab===7?'Enter total inputs and actual output. Production deducts ingredients once. Sales deduct finished goods. Use a unique batch name.':'Enter amounts per sale. Leave unused inputs blank.')+'</p>'+form(tab===7?'batch':'recipe',field(tab===7?'Batch name':'Product','title','text')+field('Sale price (AUD)','price','decimal')+(tab===7?field('Units made','yield'):'')+stock.map((s,i)=>field(esc(s.name)+' ('+s.unit+')','u'+i).replace(' required','')).join(''),tab===7?'Produce batch':'Save product')+(kind===1&&tab===1?action(7,'Make batch'):'')+items.map(a=>'<p><b>'+esc(a.name)+'</b> · '+price(a.p)+' · '+a.parts.map(([i,u])=>u+' '+stock[i].unit+' '+esc(stock[i].name)).join(', ')+'</p>').join(''):
  tab===2?items.length?form('sell',pick('Product',items)+field('Units sold','qty'),'Record sale'):action(1,'Add a product'):
  form('waste',pick('Stock',list())+field('Quantity lost','qty')+field('Reason','title','text'),'Record waste'))+'</section>';
  }
@@ -1917,7 +1955,7 @@ function planPrice(values){
  return {margin:net/sale/100,gap:target/100-net/sale/100,floor:Math.ceil(cost*10000/left),weekly:Number((BigInt(net)*BigInt(qty)+(net<0?-5000n:5000n))/10000n)}
 }
 function updatePlan(){
- const out=$('planOut'),money=c=>'$'+(c/100).toFixed(2);
+ const out=$('planOut'),money=c=>'A$'+(c/100).toFixed(2);
  try{
  const r=planPrice([...$('pricePlan').querySelectorAll('input')].map(i=>i.value));
  out.textContent='Minimum price '+money(r.floor)+' · Margin '+r.margin.toFixed(2)+'% · '+(r.gap>0?r.gap.toFixed(2)+' points below target':'Target met')+' · Estimated weekly contribution '+money(r.weekly);

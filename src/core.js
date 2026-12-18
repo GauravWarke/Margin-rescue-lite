@@ -289,8 +289,8 @@ export function isCounted(r, decisions) {
 }
 
 // ---------- Outputs ----------
-export const money = (n) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US",{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2});
-export const unitMoney = (n) => (n < 1 ? "$" + n.toFixed(3) : money(n));
+export const money = (n) => (n < 0 ? "-" : "") + "A$" + Math.abs(n).toLocaleString("en-US",{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2});
+export const unitMoney = (n) => (n < 1 ? "A$" + n.toFixed(3) : money(n));
 export const pctText = (n) => Math.abs(n)>1e-10&&Math.abs(n)<0.05?(n>0?"+":"-")+"<0.05%": (n > 0 ? "+" : "") + n.toFixed(1) + "%";
 
 export function supplierDraft(rows, decisions, supplier = "your team") {
@@ -313,7 +313,7 @@ export function toCSV(result, decisions, usage) {
     lines.push([
       status, r.a.item, r.b.item,
       counted && r.reliable ? r.unitA.toFixed(4) : "", counted && r.reliable ? r.unitB.toFixed(4) : "", r.displayUnit || "",
-      counted && r.reliable ? r.pct.toFixed(2) : "", counted ? usage[rowKey(r)] ?? "" : "", w === null ? "" : money(w).replace("$",""),
+      counted && r.reliable ? r.pct.toFixed(2) : "", counted ? usage[rowKey(r)] ?? "" : "", w === null ? "" : money(w).replace("A$",""),
       counted && r.reliable ? r.flags.join("; ") : r.reason, r.a.raw, r.b.raw,
     ].map(esc).join(","));
   }

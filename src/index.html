@@ -40,7 +40,7 @@
 <nav aria-label="Workspace"><a href="#shift">Business Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a><a href="#compare">Compare</a></nav></header>
 <div id="crumbs"><button type="button" id="returnPage">Back</button><span id="pageTitle"></span></div>
 
-<section id="pricePlan" hidden class="wrap panel"><h2>Pricing &amp; Profit</h2><p>What price covers your costs? Use AUD excluding GST. Enter 0 for fees that don’t apply. Each rate is a percentage of the sale price.</p><button class="btn ghost" id="priceDemo">Try sample numbers</button><div class="deskGrid"><label>Cost per item ($)<input inputmode="decimal" maxlength="9"></label><label>Selling price ($)<input inputmode="decimal" maxlength="9"></label><label>Platform fee (%)<input inputmode="decimal" maxlength="9"></label><label>Shipping (%)<input inputmode="decimal" maxlength="9"></label><label>Payment fee (%)<input inputmode="decimal" maxlength="9"></label><label>Target margin (%)<input inputmode="decimal" maxlength="9"></label><label>Units per week<input inputmode="decimal" maxlength="9"></label></div><p id="planOut" role="status">Enter values to see your minimum price and contribution before overheads.</p></section>
+<section id="pricePlan" hidden class="wrap panel"><h2>Pricing &amp; Profit</h2><p>What price covers your costs? Use AUD excluding GST. Enter 0 for fees that don’t apply. Each rate is a percentage of the sale price.</p><button class="btn ghost" id="priceDemo">Try sample numbers</button><div class="deskGrid"><label>Cost per item (AUD)<input inputmode="decimal" maxlength="9"></label><label>Selling price (AUD)<input inputmode="decimal" maxlength="9"></label><label>Platform fee (%)<input inputmode="decimal" maxlength="9"></label><label>Shipping (%)<input inputmode="decimal" maxlength="9"></label><label>Payment fee (%)<input inputmode="decimal" maxlength="9"></label><label>Target margin (%)<input inputmode="decimal" maxlength="9"></label><label>Units per week<input inputmode="decimal" maxlength="9"></label></div><p id="planOut" role="status">Enter values to see your minimum price and contribution before overheads.</p></section>
 <section id="emptyPage" class="wrap panel" hidden><h2 id="emptyTitle"></h2><p id="emptyNote"></p><button class="btn primary" id="emptyDemo">Use example invoices</button> <a href="#compare" class="btn ghost" id="emptyLink">Compare invoices</a></section>
 <section hidden id="compare" class="wrap panel" aria-labelledby="h-compare">
   <div class="formHead"><h2 id="h-compare">Compare two invoices</h2><button type="button" aria-label="Close invoice options" id="closeCompare">×</button></div>
@@ -90,7 +90,7 @@
 </section>
 
 <section id="results" class="wrap" hidden aria-live="polite">
-  <div id="banner" class="banner" hidden>Demo · Clear matches pre-confirmed. Example weekly usage is prefilled for four price rises. Edit it in Review. The scenario assumes $5,000 in sales and $2,000 in costs.</div>
+  <div id="banner" class="banner" hidden>Demo · Clear matches pre-confirmed. Example weekly usage is prefilled for four price rises. Edit it in Review. The scenario assumes A$5,000 in sales and A$2,000 in costs.</div>
 <div hidden id="taskLine"><b>Timed example</b> · Find the annual coffee increase and supplier draft. <a href="#study">Answer questions</a></div><div class="jump"><button data-pane="reviewPane">Review</button><button data-pane="insights">Results</button><button data-pane="simulate">Pricing</button><button data-pane="actions">Actions</button></div>
 <div class="pane" id="reviewPane">
 <h2>Review your matches</h2><p>Open a row, check both invoice lines and confirm the product. Enter weekly use to see its cost impact.</p><div id="needs" class="notice" hidden></div>
@@ -109,7 +109,26 @@
 <div id="unmatched" class="two"></div>
 
 <button class="btn primary" data-pane="insights">See results →</button></div>
-<div class="pane" id="insights"><a href="#ledger" class="btn ghost">Price history ↗</a><div class="costbox"><div><small id="estimate"></small><strong id="annual"></strong></div><button class="btn ghost" data-pane="reviewPane">Review items ↗</button></div><h2 class="res-h">What changed</h2>
+<div class="pane" id="insights"><a href="#ledger" class="btn ghost">Price history ↗</a><section class="costbox" aria-label="Estimated cost change">
+  <div class="costSummary" aria-live="polite" aria-atomic="true">
+    <span id="costSource"></span>
+    <strong id="weeklyTotal"></strong>
+    <div id="annual"></div>
+    <div id="estimate"></div>
+  </div>
+  <details id="calculation">
+    <summary>How is this calculated?</summary>
+    <p>For each confirmed item, we subtract the old unit price from the new one and multiply by weekly use. We add the changes, including decreases, before rounding. The annual estimate assumes the same prices and usage for 52 weeks.</p>
+    <ul id="costLines"></ul>
+  </details>
+  <button class="btn" id="editUsage" aria-expanded="false" aria-controls="usageEditor">Use my actual quantities</button>
+  <button class="btn ghost" data-pane="reviewPane">Review items ↗</button>
+</section>
+<section hidden id="usageEditor" class="panel inner">
+  <h3>Weekly quantities</h3><p id="usageHelp"></p>
+  <div id="usageFields"></div>
+  <button class="btn primary" id="finishUsage">Done</button>
+</section><h2 class="res-h">What changed</h2>
   <div id="cards" class="cards"></div>
 <div id="bars" aria-label="Largest unit price rises"></div>  <div class="panel inner">
     <h3 id="weekly">Cost priorities and estimated impact</h3>
@@ -119,12 +138,12 @@
 
 <a class="btn ghost" href="#buyDesk">Compare a basket or check an agreement</a> <button class="btn primary" data-pane="simulate">Explore margins →</button></div>
 <div class="pane" id="simulate">  <section class="inner panel"><h3>Margin scenario</h3><p>Only approved, comparable rows with weekly use contribute. Adjust usage in Review. Use the same GST basis for all values. All figures are estimates.</p>
-<div class="grid"><label>Weekly sales ($)<input id="sales" type="number" min="0"></label><label>Previous weekly cost of goods ($)<input id="cost" type="number" min="0"></label><label>Rise reversed (%)<input id="reverse" type="number" min="0" max="100" value="0"></label></div>
+<div class="grid"><label>Weekly sales (AUD)<input id="sales" type="number" min="0"></label><label>Previous weekly cost of goods (AUD)<input id="cost" type="number" min="0"></label><label>Rise reversed (%)<input id="reverse" type="number" min="0" max="100" value="0"></label></div>
 <div class="adjust"><label for="slider">Negotiate back <b id="negotiated">0%</b> of the increase</label><input type="range" id="slider" min="0" max="100" step="1" value="0"></div>
 <div id="recovery" hidden><div class="measure"><i id="remaining"></i></div><small id="recoverText"></small></div><p id="forecast"></p></section>
 <section class="panel inner"><h2>Menu profitability</h2><p>Build one serving from confirmed products. Use the same GST basis for sales and costs. Contribution excludes labour and overheads.</p>
 <label class="checkline"><input type="checkbox" id="wasteOn"> Include preparation waste</label><label id="wasteBox" hidden>Waste as % of purchased ingredients <input id="waste" inputmode="decimal" placeholder="0 to under 100"></label><div id="ingredients"></div><button id="more" class="btn ghost">+ Ingredient</button>
-<div class="fields"><label>Menu price ($)<input id="sale" inputmode="decimal"></label><label>Other cost per serving ($)<input id="other" inputmode="decimal" placeholder="Enter 0 if none"></label><label>Weekly servings<input id="serves" inputmode="numeric"></label></div>
+<div class="fields"><label>Menu price (AUD)<input id="sale" inputmode="decimal"></label><label>Other cost per serving (AUD)<input id="other" inputmode="decimal" placeholder="Enter 0 if none"></label><label>Weekly servings<input id="serves" inputmode="numeric"></label></div>
 <div class="fields"><label>Dish name (for comparison)<input id="dishName" maxlength="60"></label><label>Target contribution margin (%)<input id="dishTarget" inputmode="decimal"></label></div>
 <button id="calculate" class="btn primary">Calculate contribution</button><div id="recipe" role="status"></div><button type="button" id="dishSave" class="btn ghost">Add to menu comparison</button><div class="desk" id="dishBoard" aria-live="polite"></div></section>
 <button class="btn primary" data-pane="actions">Plan next steps →</button></div>
@@ -138,7 +157,7 @@
   <a href="#study" id="taskLink" hidden>Return to feedback</a>
   <details id="reply"><summary>Check a supplier offer</summary>
 <form id="replyForm"><label>Product<select id="offerPick"></select></label><p id="packNote"></p>
-<div class="fields"><label>Offer per pack ($)<input id="replyPrice" inputmode="decimal" autocomplete="off"></label>
+<div class="fields"><label>Offer per pack (AUD)<input id="replyPrice" inputmode="decimal" autocomplete="off"></label>
 <label><span id="useLabel">Weekly use</span><input id="replyUse" inputmode="decimal" autocomplete="off"></label></div>
 <label><input type="checkbox" id="termsMatch"> Same product, current pack size, GST and delivery terms</label>
 <button class="btn primary">Compare offer</button> <a href="#quotes">Different terms?</a></form>
@@ -161,8 +180,8 @@
 <details id="basketBox"><summary>Compare a basket across two suppliers</summary>
 <p>One delivery each. We check every way to buy each product from one supplier in whole packs. We exclude stock that won’t last through the last day of use. Enter 0 for no stock, fee or minimum.</p>
 <form id="basketForm" autocomplete="off">
-<div class="deskGrid"><fieldset><legend>Current supplier</legend><label>Delivery ($)<input id="f0" inputmode="decimal"></label><label>Minimum goods ($)<input id="m0" inputmode="decimal"></label></fieldset>
-<fieldset><legend>Alternative supplier</legend><label>Delivery ($)<input id="f1" inputmode="decimal"></label><label>Minimum goods ($)<input id="m1" inputmode="decimal"></label></fieldset></div>
+<div class="deskGrid"><fieldset><legend>Current supplier</legend><label>Delivery (AUD)<input id="f0" inputmode="decimal"></label><label>Minimum goods (AUD)<input id="m0" inputmode="decimal"></label></fieldset>
+<fieldset><legend>Alternative supplier</legend><label>Delivery (AUD)<input id="f1" inputmode="decimal"></label><label>Minimum goods (AUD)<input id="m1" inputmode="decimal"></label></fieldset></div>
 <label>Last day of use, if using stock<input type="date" id="through"></label>
 <div id="basketRows"></div>
 <div class="row-actions"><button class="btn ghost" id="addBasket" type="button">Add product</button><button class="btn ghost" id="basketDemo" type="button">Try a split order</button></div>
@@ -181,9 +200,9 @@
 <label>Supplier<input id="auditSupplier" maxlength="70"></label>
 <label>Invoice reference<input id="invoiceRef" maxlength="80"></label>
 <label>Agreement reference<input id="dealRef" maxlength="80"></label>
-<label>Quoted price per pack ($)<input id="agreed" inputmode="decimal"></label>
+<label>Quoted price per pack (AUD)<input id="agreed" inputmode="decimal"></label>
 <label>Invoiced packs<input id="invoiced" inputmode="numeric"></label>
-<label>Posted credit ($)<input id="credit" inputmode="decimal"></label>
+<label>Posted credit (AUD)<input id="credit" inputmode="decimal"></label>
 <label>Credit reference<input id="creditRef" maxlength="80"></label>
 </div>
 <p id="variancePreview" role="status"></p><label class="checkline"><input id="auditOK" type="checkbox"> I verified the invoice quantity, exact pack, agreement, GST and any posted credit against the documents.</label>
@@ -205,7 +224,7 @@
 <button class="btn primary" id="taskStart">Start timed example</button>
 </div><div class="studyPhoto" aria-hidden="true"></div></div><form id="feedback" hidden>
 <div class="fields">
-<label>Annual increase for coffee<select id="answer" required><option value="">Select amount</option><option value="0">$37.78</option><option value="1">$1,964.44</option><option value="2">Unsure</option></select></label>
+<label>Annual increase for coffee<select id="answer" required><option value="">Select amount</option><option value="0">A$37.78</option><option value="1">A$1,964.44</option><option value="2">Unsure</option></select></label>
 <label>Did you find the supplier draft?<select id="help" required><option value="">Choose one</option><option value="0">On my own</option><option value="1">With help</option><option value="2">Couldn’t find it</option></select></label>
 <label>Hardest step<select id="friction" required><option value="">Choose one</option><option value="0">Reviewing products</option><option value="1">Reading costs</option><option value="2">Finding actions</option><option value="3">None</option></select></label>
 </div>

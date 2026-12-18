@@ -46,6 +46,16 @@ ok(f.contentWindow.getComputedStyle(q('.pack')).animationName==='none','animatio
 q("#forward").click();ok(q("#caption").textContent.includes("bottles"),"carousel");q("#backward").click();q(".pos0").click();ok(q(".detail").textContent.toLowerCase().includes("coffee"),"coffee evidence");
 q('#motion').click();
 q('#btn-sample').click();
+ok(q('#costSource').textContent==='Sample invoices · AUD','sample currency');
+ok(q('#weeklyTotal').textContent==='A$55.98 extra per week' && q('#annual').textContent.includes('A$2,910.84'),'annualise before rounding');
+q('#editUsage').click();
+const quickUse=q('#usageFields input[aria-label*="Espresso"]');
+input(quickUse,'5');
+ok(q('#weeklyTotal').textContent.includes('A$37.09') && q('#estimate').textContent.includes('3 of 4'),'inline weekly totals');
+ok(q('#costLines').textContent.includes('A$18.89 extra per week at 5 kg'),'calculation evidence');
+ok(d.documentElement.scrollWidth<=w,'usage editor width');
+input(quickUse,'10');q('#finishUsage').click();
+ok(q('#usageEditor').hidden && q('#estimate').textContent.includes('4 of 4'),'close editor');
 input(q('#slider'),'50');ok(q('#recoverText').textContent.includes('27.99'),'remaining increase');ok(q('#forecast').textContent.includes('59.44%'),'slider');
 input(q('#slider'),'0');
 q('.barlink').click();ok(q('.detail')!==null,'bar navigation');
@@ -89,7 +99,7 @@ q('[data-pane=reviewPane]').click();find('.trow','coffee').click();const coffeeI
 input(coffeeInput,'5');
 ok(find('.trow','coffee').textContent.includes('18.89 extra per week at 5 kg'),'edited weekly cost');
 ok(q('#estimate').textContent.includes('3 of 4')&&find('.trow','coffee').textContent.includes('Edited'),'edited usage source');
-ok(q('#annual').textContent.includes('1928.62'),'edited annual total');
+ok(q('#annual').textContent.includes('1,928.62'),'edited annual total');
 input(coffeeInput,'');
 ok(!find('.trow','coffee').textContent.includes('extra per week'),'cleared weekly cost');
 input(coffeeInput,'10');
@@ -112,7 +122,7 @@ const choices=q('#focusItem');choices.value=[...choices.options].find(x=>/coffee
 ok(q('#draft').value.includes('30.60')&&!/almond/i.test(q('#draft').value),'focused ask');
 input(q('#draft'),'edited ask');choices.value='';choices.onchange();ok(/almond/i.test(q('#draft').value),'full ask');
 choices.value=[...choices.options].find(x=>/coffee/i.test(x.text)).value;choices.onchange();ok(q('#draft').value==='edited ask','draft retained');
-let blob;const win=f.contentWindow;let printed=false;win.print=()=>printed=true;q('#print').click();ok(printed&&q('#paper').textContent.includes('2910.84'),'print');win.URL.createObjectURL=b=>{blob=b;return old.call(frame.URL,b)};
+let blob;const win=f.contentWindow;let printed=false;win.print=()=>printed=true;q('#print').click();ok(printed&&q('#paper').textContent.includes('A$2,910.84'),'print');win.URL.createObjectURL=b=>{blob=b;return old.call(frame.URL,b)};
 d.addEventListener('click',e=>{if(e.target.download)e.preventDefault()});
 q('#saveChecks').click();ok(JSON.parse(await blob.text()).checks[0].outstanding===1200,'credit export');
 q('#btn-export').click();let csv=await blob.text();ok(csv.includes('rejected')&&csv.includes('37.78'),'export blob');
@@ -145,6 +155,7 @@ for(const slot of ['a','b']){
 }
 q('#btn-compare').click();ok(q('.trow').textContent.includes('Check match'),'review stage');
 q('.trow').click();find('button','yes, same').click();ok(q('#draft').value.includes('37.78'),'sample rate');
+ok(q('#costSource').textContent==='Your invoices · AUD' && !q('#annual').textContent,'no example usage on import');
 q('#toolHome [href="#study"]').click();page('study');q('#taskStart').click();ok(!q('#taskLine').hidden,'task');
 q('#taskLine a').click();page('study');input(q('#answer'),'1');input(q('#help'),'0');input(q('#friction'),'3');q('#agree').click();q('#sendReview').click();
 await Promise.resolve();await Promise.resolve();ok(q('#feedbackStatus').textContent.includes('recorded'),'feedback');

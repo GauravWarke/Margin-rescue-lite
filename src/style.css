@@ -888,3 +888,20 @@ body.coffeeApp { background:radial-gradient(ellipse at 50% 15%,#fffcf4,transpare
 .coffeeApp .companion article button {margin:4px 8px 0 0}
 .coffeeApp .companion a {color:var(--accent);font-weight:bold}
 @media(max-width:500px){#coffeeNav a{font-size:13px}#coffeeNav{padding:3px}#nextCoffee .btn{width:100%}}
+
+/* Invoice Results */
+#insights .costbox {justify-content:flex-start;gap:12px}
+.costSummary,#calculation {flex:1 0 100%;min-width:0}
+#costSource {display:inline-block;border-radius:20px;padding:5px 12px;background:#e0eedc;color:#173c30;font-weight:700}
+#weeklyTotal {font-size:clamp(25px,4vw,44px);line-height:1.15;margin:12px 0 6px;text-wrap:balance}
+#annual {font-weight:700}
+#estimate {margin-top:5px;font-size: .95rem}
+#calculation summary {cursor:pointer;padding:9px 0;text-decoration:underline;text-underline-offset:4px}
+#calculation :is(summary,p,li) {color:#fffaf0;overflow-wrap:anywhere}
+#costLines {padding-left:20px}
+#usageFields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px 24px;margin:16px 0}
+#usageFields label {display:grid;grid-template-columns:minmax(0,1fr) 6rem;align-items:center;gap:10px;overflow-wrap:anywhere}
+#usageFields small {display:block;color:#415f50}
+#usageFields input {width:100%;min-width:0;padding:10px;border-radius:12px;border:1px solid #779483;font:inherit}
+#usageFields input:invalid {border:2px solid #953a17}
+@media(max-width:550px){#insights .costbox .btn{width:100%;white-space:normal}}
