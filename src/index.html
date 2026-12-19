@@ -13,7 +13,7 @@
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
 <a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
-<nav aria-label="Main"><a href="#shift">Business Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a></nav>
+<nav aria-label="Main"><a href="#shift">Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a></nav>
 <button type="button" class="upload" id="openGuide" aria-haspopup="dialog">How to use</button>
 </header><button type="button" id="motion" aria-label="Pause motion" title="Pause motion">Ⅱ</button>
 <section class="splash" aria-label="Illustrative supplier price changes">
@@ -32,17 +32,21 @@
 </div>
 <main id="toolHome">
 <div class="toolTop"><a class="homeButton" href="#home"><span aria-hidden="true">←</span> Home</a><a class="coffeeLink" href="coffee.html" target="_blank" rel="noopener" aria-label="Coffee Compare (opens in a new tab)"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h14v5a7 7 0 0 1-14 0zM17 9h2a3 3 0 0 1 0 6h-2M7 5V2m5 3V2M3 22h15"/></svg>Coffee Compare <span aria-hidden="true">↗</span></a><h2>Business Tools</h2></div>
-<div class="shelf" id="toolGrid">
-<svg class="swirl" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path fill="#eed8c5" d="M0 0H1440V54Q1100 15 770 39T0 32Z"/><path fill="currentColor" d="M0 35C170 -20 350 116 728 18Q1120 66 1440 49V70H0Z"/></svg>
-<nav class="guide" aria-label="Quick tools"><a href="#ledger"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg><b>Cost monitor</b><span>Price history and savings</span></a><a href="#scoresBox"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-6M13 17V6M18 17V9"/></svg><b>Supplier scorecard</b><span>Review supplier checks</span></a><a href="#simulate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20L20 4M6 3a3 3 0 1 0 .1 0M18 15a3 3 0 1 0 .1 0"/></svg><b>Pricing &amp; Profit</b><span>Set a target selling price</span></a><a href="#quotes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6H15V17H3ZM15 9H19L22 13V17H15M7 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4"/></svg><b>Supplier Comparison</b><span>Check one product and delivery</span></a></nav><section class="drinks" aria-label="Invoice options">
-<div><h2>Start a<br>comparison</h2><p>Choose an input method or try the timed example.</p><a id="quickDemo" href="#study">Café challenge</a></div><button class="brew" data-start="csv" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:0%"></i><b>Upload CSVs</b><span>Use supplier files</span></button><button class="brew" data-start="hand" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:50%"></i><b>Manual entry</b><span>Check one product</span></button><button class="brew" data-start="lab" aria-controls="compare" aria-expanded="false"><i aria-hidden="true" style="--col:100%"></i><b>Scan or paste</b><span>Photo or pasted rows</span></button></section></div>
-<section class="shelf" id="extras"><h2><span>Orders and credits</span></h2><div class="bakes"><button data-tool="basketBox" class="bake"><i aria-hidden="true" style="--col:0%"></i><span><b>Plan an order</b>Compare a basket of products</span><em aria-hidden="true">+</em></button><button data-tool="auditBox" class="bake"><i aria-hidden="true" style="--col:100%"></i><span><b>Check a credit</b>Verify agreed prices</span><em aria-hidden="true">+</em></button></div></section>
+<div class="wrap hub">
+  <nav id="businessHub" aria-label="Business sections"></nav>
+  <section class="hubIntro">
+    <div><small>CAFÉ CHALLENGE</small><h3>Can you spot the price rise?</h3>
+    <a href="#study">Try the timed example <span aria-hidden="true">→</span></a></div>
+  </section>
+
+</div>
 <footer class="footerLinks"><button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button><button type="button" class="feedbackOpen" aria-haspopup="dialog">Give feedback</button></footer></main></div>
 <main id="workspace" hidden>
 <header id="pageBar">
 <a href="#home" class="pageBrand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
-<nav aria-label="Workspace"><a href="#shift">Business Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a><a href="#compare">Compare invoices</a></nav></header>
-<div id="crumbs"><button type="button" id="returnPage">Back</button><span id="pageTitle"></span></div>
+<nav id="sections" aria-label="Workspace"></nav></header>
+<div id="crumbs"><button type="button" id="returnPage">Back</button><span id="pageTitle"></span><a href="#shelf">All tools</a></div>
+<nav id="related" class="wrap" aria-label="Section tools" hidden></nav>
 
 <section id="offset" class="wrap panel" hidden>
   <small id="offsetSource"></small>
@@ -58,7 +62,40 @@
   </div>
   <a class="link" href="#insights">Check invoice results and weekly usage →</a>
 </section>
-<section id="pricePlan" hidden class="wrap panel"><h2 id="priceHeading">Pricing &amp; Profit</h2><p>What price covers your costs? Use AUD excluding GST. Enter 0 for fees that don’t apply. Each rate is a percentage of the sale price.</p><button class="btn ghost" id="priceDemo">Try sample numbers</button><div class="deskGrid"><label>Cost per item (AUD)<input inputmode="decimal" maxlength="9"></label><label>Selling price (AUD)<input inputmode="decimal" maxlength="9"></label><label>Platform fee (%)<input inputmode="decimal" maxlength="9"></label><label>Shipping (%)<input inputmode="decimal" maxlength="9"></label><label>Payment fee (%)<input inputmode="decimal" maxlength="9"></label><label>Target margin (%)<input inputmode="decimal" maxlength="9"></label><label>Units per week<input inputmode="decimal" maxlength="9"></label></div><p id="planOut" role="status">Enter values to see your minimum price and contribution before overheads.</p></section>
+<section id="pricePlan" hidden class="wrap panel">
+  <details id="singleItem" open>
+    <summary><span id="priceHeading">Pricing &amp; Profit</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <div class="priceLayout">
+      <div class="priceForm">
+        <div class="priceToolbar"><span>AUD · Excludes GST</span>
+          <button type="button" id="priceDemo">Try sample numbers</button>
+          <button type="button" id="priceClear">Reset</button>
+        </div>
+        <div class="priceFields">
+          <label>Cost per item<span class="priceInput"><input name="cost" inputmode="decimal" maxlength="9" placeholder="0.00"><span>A$</span></span></label><label>Selling price<span class="priceInput"><input name="sale" inputmode="decimal" maxlength="9" placeholder="0.00"><span>A$</span></span></label><label>Target margin<span class="priceInput"><input name="target" inputmode="decimal" maxlength="9" placeholder="e.g. 30"><span>%</span></span></label><label>Units per week<span class="priceInput"><input name="qty" inputmode="numeric" maxlength="9" placeholder="e.g. 100"><span>units</span></span></label>
+        </div>
+        <h3>Sales fees <small>Optional</small></h3>
+        <p>Enter each fee as a percentage of the selling price. Blank fees count as zero.</p>
+        <div class="priceFields rates">
+          <label>Platform<span class="priceInput"><input name="fee" inputmode="decimal" maxlength="9" placeholder="0"><span>%</span></span></label><label>Shipping<span class="priceInput"><input name="ship" inputmode="decimal" maxlength="9" placeholder="0"><span>%</span></span></label><label>Payment<span class="priceInput"><input name="pay" inputmode="decimal" maxlength="9" placeholder="0"><span>%</span></span></label>
+        </div>
+      </div>
+      <div id="planOut" role="status" aria-atomic="true">
+        <div class="priceKicker">Minimum price <span id="priceSource"></span></div>
+        <strong id="priceFloor">—</strong>
+        <span id="priceGoal">Per item at your target margin</span>
+        <p id="priceHint">Enter your costs, price, target and weekly sales, or try the sample.</p>
+        <dl>
+          <div><dt>Current margin</dt><dd id="priceMargin">—</dd></div>
+          <div><dt>Weekly contribution</dt><dd id="priceWeek">—</dd></div>
+        </dl>
+        <small>At your current selling price, after item costs and fees, before overheads.</small>
+      </div>
+    </div>
+  </details>
+</section>
 <section id="emptyPage" class="wrap panel" hidden><h2 id="emptyTitle"></h2><p id="emptyNote"></p><button class="btn primary" id="emptyDemo">Use example invoices</button> <a href="#compare" class="btn ghost" id="emptyLink">Compare invoices</a></section>
 <section hidden id="compare" class="wrap panel" aria-labelledby="h-compare">
   <div class="formHead"><h2 id="h-compare">Compare two invoices</h2><button type="button" aria-label="Close invoice options" id="closeCompare">×</button></div>
@@ -112,7 +149,7 @@
 </section>
 
 <section id="results" class="wrap" hidden aria-live="polite">
-  <div id="banner" class="banner" hidden>Demo · Clear matches pre-confirmed. Example weekly usage is prefilled for four price rises. Edit it in Review. The scenario assumes A$5,000 in sales and A$2,000 in costs.</div>
+  <div id="banner" class="banner" hidden>Demo · Clear matches are pre-confirmed. Edit example quantities in Results. The margin scenario uses A$5,000 sales and A$2,000 costs.</div>
 <div hidden id="taskLine"><b>Timed example</b> · Find the annual coffee increase and supplier draft. <a href="#study">Answer questions</a></div><div class="jump"><button data-pane="reviewPane">Review</button><button data-pane="insights">Results</button><button data-pane="simulate">Margins</button><button data-pane="actions">Actions</button></div>
 <div class="pane" id="reviewPane">
 <h2>Review your matches</h2><p>Open a row, check both invoice lines and confirm the product. Enter weekly use to see its cost impact.</p><div id="needs" class="notice" hidden></div>
@@ -131,7 +168,7 @@
 <div id="unmatched" class="two"></div>
 
 <button class="btn primary" data-pane="insights">See results →</button></div>
-<div class="pane" id="insights"><a href="#ledger" class="btn ghost">Cost monitor ↗</a><section class="costbox" aria-label="Estimated cost change">
+<div class="pane" id="insights"><section class="costbox" aria-label="Estimated cost change">
   <div class="costSummary" aria-live="polite" aria-atomic="true">
     <span id="costSource"></span>
     <strong id="weeklyTotal"></strong>
@@ -150,7 +187,9 @@
   <h3>Weekly quantities</h3><p id="usageHelp"></p>
   <div id="usageFields"></div>
   <button class="btn primary" id="finishUsage">Done</button>
-</section><h2 class="res-h">What changed</h2>
+</section>
+<nav class="invoiceLinks" aria-label="Purchase tools"><a href="#compare">New comparison</a><a href="#basketBox">Plan an order</a><a href="#ledger">Cost monitor</a></nav>
+<h2 class="res-h">What changed</h2>
   <p id="comparisonPeriod"></p>
   <div id="cards" class="cards"></div>
 <p id="averageNote">Each item counts once in the average, regardless of how much you buy.</p>
@@ -200,7 +239,7 @@
  <nav class="nextTools" aria-label="More supplier tools"><a href="#basketBox">Plan an order</a><a href="#auditBox">Check credits</a><a href="#quotes">Compare quotes</a></nav>
 </div><section id="buyDesk" class="panel inner desk">
 
-<p id="deskNote"></p><nav class="deskTabs" aria-label="Order tools"><a href="#basketBox">Plan an order</a><a href="#auditBox">Check a credit</a><a href="#scoresBox">Supplier scorecard</a><a href="#quotes">Supplier Comparison</a></nav>
+<p id="deskNote"></p>
 <details id="basketBox"><summary>Compare a basket across two suppliers</summary>
 <p>One delivery each. We check every way to buy each product from one supplier in whole packs. We exclude stock that won’t last through the last day of use. Enter 0 for no stock, fee or minimum.</p>
 <form id="basketForm" autocomplete="off">
@@ -241,6 +280,25 @@
 </section>
 </section>
 <section id="shift" hidden></section>
+<section id="settings" class="wrap panel" hidden>
+  <h2>Business settings</h2>
+  <p>Choose defaults for this tab. Your invoices and shift records stay separate.</p>
+  <div class="grid">
+    <label>Default venue<input id="defaultVenue" maxlength="60" placeholder="Business or location"></label>
+    <label>Highlight cost rises from (%)<input id="riseLimit" type="number" min="0" step="any" value="5" required></label>
+  </div>
+  <button class="btn primary" id="applyDefaults">Apply to this tab</button>
+  <p id="defaultStatus" role="status"></p>
+  <p><a href="#shift">Choose business type and manage shift backups →</a></p>
+  <hr>
+  <h3>Cost monitor storage</h3>
+  <strong id="storageState"></strong>
+ <p>Optional browser storage keeps product names, pack details, prices, usage, invoice and recovery references on this device. It is unencrypted and visible to anyone using this browser profile. Use a private device. No original invoice files are stored.</p>
+ <div class="cta"><button id="remember">Remember on this device</button><button id="exportLog">Export backup</button><button id="restoreLog">Restore backup</button><input type="file" accept=".json" hidden id="watchFile"><button id="erase">Delete all history</button></div>
+
+  <p id="storageNotice" role="status"></p>
+  <a href="#ledger">Open cost monitor →</a>
+</section>
 <section class="wrap panel inner" id="study">
 <div class="studyIntro"><div><small>THE CAFÉ CHALLENGE</small>
 <h2>Could you spot the change?</h2>
@@ -280,14 +338,11 @@
  </details>
  <p role="status" id="notice"></p>
  <div class="watchTop"><label>View<select id="watchScope"></select></label>
- <label>Highlight cumulative rises from (%)<input id="threshold" type="number" min="0" value="5"></label></div>
+ <a href="#settings" id="limitLink">Alerts from 5% · Settings and backups</a></div>
  <nav id="watchTabs" aria-label="Cost monitor views">
  <button value="alerts">Action centre</button><button value="trends">Price history</button><button value="benefits">Savings</button></nav>
  <p id="watchHint"></p><div id="history"></div>
- <details><summary>Private storage and backup</summary>
- <p>Optional browser storage keeps product names, pack details, prices, usage, invoice and recovery references on this device. It is unencrypted and visible to anyone using this browser profile. Use a private device. No original invoice files are stored.</p>
- <div class="cta"><button id="remember">Remember on this device</button><button id="exportLog">Export backup</button><button id="restoreLog">Restore backup</button><input type="file" accept=".json" hidden id="watchFile"><button id="erase">Delete all history</button></div>
- </details>
+
 </section>
 <section id="quotes" class="wrap panel inner">
 <small class="sectionLabel">BEFORE YOU SWITCH</small><h2>Supplier quote check</h2>
