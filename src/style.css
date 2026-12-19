@@ -966,10 +966,15 @@ body.coffeeApp { background:radial-gradient(ellipse at 50% 15%,#fffcf4,transpare
 @media(max-width:640px){#ledger .watchMetrics{grid-template-columns:1fr}.watchMetrics div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px}#ledger{padding:14px}#watchTabs button{flex:auto}}
 
 html.optMotion .aroma{display:block}
-#home #motion{width:auto;min-width:44px;height:44px;padding:0 13px;border-radius:30px;font:700 13px DM;background:#fff8eb;color:#512e1b;right:2%}
+#home #motion{display:grid;place-items:center;width:44px;height:44px;padding:0;background:none;border:0;color:#603c27;right:2%;font-size:0}
+#home #motion::before,#home #motion::after{content:"";grid-area:1/1}
+#home #motion::before{width:28px;height:28px;border-radius:50%;background:#fff8edbd;border:1px solid #62371533}
+#home #motion::after{box-sizing:border-box;width:9px;height:11px;border-inline:3px solid currentColor}
+#home #motion[data-paused=true]::after{width:10px;height:12px;border:0;background:currentColor;clip-path:polygon(10% 0,100% 50%,10% 100%);margin-left:2px}
+#home #motion:is(:hover,:focus-visible)::before{background:#fff8ed;border-color:currentColor}
 #home .counter{transform:translateX(-50%) translateY(var(--lift,0px)) rotate(var(--cupTilt,0deg))}
 #toolHome .brew i:before{translate:0 var(--arrival,0px)}
-@media(max-width:560px){#home #motion{font-size:12px;padding:0 8px;bottom:40px}#home .explore{left:38%}}
+@media(max-width:560px){#home #motion{bottom:calc(84px + env(safe-area-inset-bottom))}#home .explore{left:38%}}
 
 /* Coffee Compare */
 body.coffeeApp{--glow:#713f24;--glint:#ffcc94;--cup:0%;background:#160e0b;color:#fff2de}
@@ -1037,9 +1042,9 @@ body[data-flavour="3"]{--glow:#854408;--glint:#ffda78;--cup:100%}
  .coffeeApp .coffeeMast small{font-size:12px}
 }
 @media(max-width:750px){
- #home .mast nav{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:4px}
+ #home .mast nav{display:grid;grid-template-columns:auto auto auto;width:100%;gap:4px}
  #home .mast nav a{padding:0 3px}
- #home .mast nav #motion{position:static;justify-self:stretch;padding:0 3px;font-size:12px}
+
 }
 @media(max-width:560px){
  #home .caption{left:0;width:calc(100% - 80px);text-align:center;bottom:1%;padding-inline:10px;line-height:1.25}

@@ -953,15 +953,13 @@ function toggleEvidence(button,row,status){
 function wireMotion(){
  const root=document.documentElement,control=$('motion');
  let paused=reduce.matches;
- const compact=matchMedia('(max-width:750px)');
- function placeControl(){if(compact.matches)document.querySelector('#home .mast nav').append(control);else document.querySelector('#home .mast').after(control)}
- compact.addEventListener('change',placeControl);placeControl();
+ control.replaceChildren();
  function sync(){
   root.classList.toggle('still',paused);
   root.classList.toggle('optMotion',!paused&&reduce.matches);
   control.hidden=false;
-  control.textContent=paused?'▷ Enable motion':'Ⅱ Pause';
-  control.title=paused?'Enable motion':'Pause motion';
+  control.dataset.paused=String(paused);
+  control.title=paused?'Play animation':'Pause animation';
   control.setAttribute('aria-label',control.title);
   if(!moving())document.getAnimations().forEach(a=>{if(a.effect?.getTiming().iterations!==Infinity)a.finish()});
  }
