@@ -1,0 +1,121 @@
+"""Run after npm run build with Python Playwright and Chromium. No live endpoints."""
+import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+def verify(browser, width, height, motion):
+    page = browser.new_page(viewport=dict(width=width,height=height),reduced_motion=motion)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.set_default_timeout(15000)
+    page.set_default_navigation_timeout(30000)
+    page.goto(url+'#home')
+    page.click('.mast a[href="#shelf"]')
+    page.wait_for_function("document.querySelector('#toolHome').getBoundingClientRect().left < 1 && Math.abs(document.querySelector('#toolHome').getBoundingClientRect().top)<2")
+    assert page.locator('#businessHub a').count()==6
+    def capture(name):
+        if os.getenv("CAPTURE"):
+            page.screenshot(path=f'/tmp/{name}{width}.png')
+    capture('hub')
+    page.click('#businessHub a[href="#settings"]')
+    page.fill('#defaultVenue','West')
+    page.fill('#riseLimit','-1')
+    page.click('#applyDefaults')
+    assert not page.inner_text('#defaultStatus')
+    page.fill('#riseLimit','8')
+    page.click('#applyDefaults')
+    assert 'Applied' in page.inner_text('#defaultStatus')
+    capture('prefs')
+    page.click('#remember')
+    assert 'Saved' in page.inner_text('#storageState')
+    page.click('#remember')
+    assert 'Session' in page.inner_text('#storageState')
+    for n, target in enumerate(['shift','compare','quotes','simulate','ledger','settings'],1):
+        page.click(f'#sections a:nth-child({n})')
+        page.wait_for_url(url+'#'+target)
+        assert page.locator('#sections [aria-current]').count()==1
+        assert page.is_visible('#'+dict(quotes='emptyPage',simulate='pricePlan').get(target,target))
+        if target=='ledger':
+            assert '8%' in page.inner_text('#limitLink')
+        if target=='simulate':
+            assert page.is_visible('#priceDemo')
+            page.click('#priceDemo')
+            assert 'Minimum price' in page.inner_text('#planOut')
+        if target=='shift':
+            capture('shift')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.click('#sections a[href="#quotes"]')
+    page.click('#emptyDemo')
+    page.wait_for_selector('#quotes')
+    page.click('#sections a[href="#insights"]')
+    assert '55.98' in page.inner_text('#weeklyTotal')
+    capture('results')
+    page.click('#sections a[href="#simulate"]')
+    assert not page.is_visible('#priceDemo')
+    page.fill('#offsetUnits','100')
+    for target in ['reviewPane','insights','basketBox','auditBox','scoresBox','actions','ledger','study','optional','manual','compare']:
+        page.goto(url+'#'+target)
+        page.wait_for_selector('#'+target)
+        assert not page.is_visible('#settings')
+    assert not page.input_value('#venue')
+    page.goto(url+'#simulate')
+    assert '0.56' in page.inner_text('#offsetAction')
+    page.click('#sections a[href="#settings"]')
+    page.go_back()
+    page.wait_for_selector('#offset')
+    assert page.input_value('#offsetUnits')=='100'
+    page.goto(url+'#compare')
+    for side,price in [('a',10),('b',11)]:
+        csv=f'item,pack_size,unit,pack_count,pack_price\nMilk,1,L,1,{price}'
+        page.set_input_files('#file-'+side,dict(name=side+'.csv',mimeType='text/csv',buffer=csv.encode()))
+        page.click('#map'+side+' button')
+        page.select_option('#gst-'+side,'ex')
+    page.click('#btn-compare')
+    page.click('#sections a[href="#ledger"]')
+    assert page.input_value('#venue')=='West'
+    if width==390:
+        page.goto(url+'#reviewPane')
+        page.click('.trow')
+        page.locator('.decide button').first.click()
+        page.goto(url+'#ledger')
+        page.fill('#vendor','Test supplier')
+        page.fill('#when','2025-07-15')
+        page.fill('#watchRef','TEST-1')
+        page.click('#save')
+        assert 'Saved confirmed' in page.inner_text('#notice')
+        page.click('#limitLink')
+        page.click('#remember')
+        page.reload()
+        page.wait_for_selector('#storageState')
+        assert 'Saved' in page.inner_text('#storageState')
+        assert not page.input_value('#defaultVenue')
+        page.goto(url+'#ledger')
+        assert 'Test supplier' in page.inner_text('#watchScope')
+        page.click('#limitLink')
+        page.click('#remember')
+        page.reload()
+        page.goto(url+'#ledger')
+        assert 'Test supplier' not in page.inner_text('#watchScope')
+    assert not errors, errors
+    page.close()
+    print(width,motion,'passed',flush=True)
+
+class TestServer(ThreadingHTTPServer):
+    request_queue_size = 64
+
+with TestServer(('127.0.0.1',0),partial(Quiet,directory=str(Path(__file__).resolve().parents[1]/'public'))) as server:
+    url=f'http://127.0.0.1:{server.server_port}/'
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+        for w,h in [(390,844),(1366,768),(320,640),(768,1024),(1024,768),(1920,1080)]:
+            verify(browser,w,h,'no-preference' if w in (1366,320) else 'reduce')
+        browser.close()
+    server.shutdown()

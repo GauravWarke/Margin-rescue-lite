@@ -13,7 +13,9 @@ assert.equal((await request(body,{AI:null})).status,503)
 assert.equal((await request(body,{AI:{run:async()=>{throw Error()}}})).status,503)
 assert.equal((await request(body,{AI:{run:async()=>({response:'$999'})}})).status,502)
 assert.equal(calls,1)
-console.log('14 AI gateway checks passed with a simulated model')
+assert.equal((await request({...body,page:'settings'})).status,200)
+assert.equal((await request({...body,page:'unknown'})).status,400)
+console.log('16 AI gateway checks passed with a simulated model')
 
 import feedback from './api/feedback.mjs'
 const choices={area:'invoices',rating:'yes',reason:'none'}
