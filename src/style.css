@@ -598,7 +598,10 @@ main #pageBar .pageBrand{font:700 23px Roast;gap:9px}
 #workspace .privacyNote{margin-top:25px}
 #workspace #results.purchasing{padding:0}
 #workspace .purchasing details{scroll-margin-top:10px}
-#workspace .panel,#workspace #results{animation:unfold .28s var(--ease) backwards}
+#workspace .panel,#workspace #results{animation:none}
+#sampleNotice:not([hidden]){display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 auto 14px;padding:10px 16px;border-radius:14px;background:#f6e5cd;color:#492715;font:500 14px/1.4 DM}
+#sampleNotice b{background:#60351f;color:#fff7ea;border-radius:20px;padding:5px 12px}
+#sampleNotice a{margin-left:auto;color:inherit;font-weight:700}
 #toolHome .guide{padding:10px 0 19px}
 #toolHome #extras{margin-block:24px}
 #toolHome .drinks{padding-block:clamp(16px,2.1vw,28px)}
@@ -628,7 +631,7 @@ main #pageBar .pageBrand{font:700 23px Roast;gap:9px}
  main #pageBar nav a{font-size:13px;padding:10px 5px}
  .toolTop h2{font-size:18px}
 }
-body[data-screen=actions] #banner,#sampleChip{display:none}
+#sampleChip{display:none}
 #results:has(#banner:not([hidden])) #sampleChip{display:inline-block;background:#ffefc5;color:#764c0d;border-radius:22px;padding:4px 11px;font:700 13px DM}
 body[data-screen=actions] #results{max-width:700px;margin:0 auto}
 body[data-screen=actions] #workspace .jump{margin:0 auto 16px;box-shadow:none}
@@ -1322,4 +1325,47 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
  #cupGuide .cupAmounts label{font-size:12px}
  #cupGuide .cupAmounts select{padding:3px}
  .dosePills b{font-size:16px}
+}
+
+/* Fade the drink colour into the surrounding espresso canvas on three sides. */
+.coffeeApp[data-coffee-page=compare] #cafeCoffee{box-shadow:none;background:linear-gradient(#160e0b 0 110px,#fff6e7 110px)}
+.coffeeApp #tasting{
+ border-radius:0;
+ background:linear-gradient(to bottom,#160e0b,transparent 26%),
+ linear-gradient(90deg,#160e0b,transparent 14% 86%,#160e0b),
+ radial-gradient(ellipse at 50% 63%,var(--glow),#24150f 62%,#160e0b 85%);
+}
+.coffeeApp #watermark{mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent);opacity:.72}
+.coffeeApp[data-coffee-page=compare] #coffeeNav{background:#ffffff08;border-color:#ffead729;box-shadow:none}
+.coffeeApp #tasting:before{box-shadow:0 -12px 32px #ffe3bf14}
+.coffeeApp #tasting i{pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .coffeeApp #coffeeNav a{transition:background-color .5s,color .4s}
+}
+
+/* Single purchase, with a separate check before anything enters history. */
+.startBusiness+.startBusiness{margin-left:16px}
+.billLayout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start;gap:clamp(16px,3vw,36px);margin-top:22px}
+#intake :is(.billSide,fieldset,.billDrop){border-radius:20px;border:1px solid #dbc5ab;padding:clamp(14px,2vw,24px);background:#faf0e3;margin:18px 0;min-width:0}
+#intake .billDrop{display:block;border:1px dashed #aa7751;background:#fff9ef;font:700 21px Roast;margin-top:0}
+#intake .billDrop span{display:block;font:400 14px DM;margin-top:6px}
+#intake .billSide{margin:0;background:#f6e8d7}
+#intake .billSide h3{margin:0;font:700 26px Roast}
+#intake p{line-height:1.5;margin:10px 0 16px}
+#intake .billGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0;align-items:end}
+#intake label{font:700 15px/1.4 DM;overflow-wrap:anywhere;min-width:0}
+#intake :is(input:not([type=checkbox]),select){display:block;width:100%;min-width:0;border:1px solid #c9ac91;background:#fffdfa;border-radius:12px;padding:11px;margin-top:6px;font:400 16px DM;min-height:48px;color:#3b2216;box-sizing:border-box}
+#intake input[type=file]::file-selector-button{font:700 14px DM;border:none;border-radius:8px;padding:8px 12px;background:#56301d;color:#fff8ec;cursor:pointer}
+#intake legend{padding:0 6px;font:700 20px Roast}
+#intake output{grid-column:1/-1;font-weight:700}
+#intake .btn{margin:4px 0}
+#billCheck:not(:empty){background:#49291d;color:#fff4de;padding:16px;margin:15px 0;border-radius:15px;overflow-wrap:anywhere}
+#billCheck p{color:inherit}
+#billPreview pre{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#billPreview,#readStatus{overflow-wrap:anywhere}
+@media(max-width:830px){.billLayout{grid-template-columns:100%}}
+@media(max-width:480px){
+ #intake .billGrid{grid-template-columns:100%;gap:10px}
+ .startBusiness,.startBusiness+.startBusiness{font-size:13px}
+ .startBusiness+.startBusiness{margin-left:6px}
 }
