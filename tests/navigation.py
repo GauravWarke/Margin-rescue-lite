@@ -10,6 +10,35 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
+def check_servings(page):
+    coffee = page.locator('.priceFlag').filter(has_text='Espresso blend')
+    coffee.locator('summary.barlink').click()
+    size = coffee.locator('.portionCalc input')
+    assert size.input_value()=='18'
+    assert '6.8¢ more per cup' in coffee.inner_text()
+    assert 'A$0.037778/g' in coffee.inner_text()
+    size.fill('20')
+    assert '7.5556¢ more per cup' in coffee.inner_text()
+    size.fill('0')
+    assert 'positive amount' in coffee.inner_text()
+    size.fill('18')
+    almond = page.locator('.priceFlag').filter(has_text='Almond meal')
+    almond.locator('summary.barlink').click()
+    amount = almond.locator('.portionCalc input')
+    assert not amount.input_value()
+    amount.fill('25')
+    assert '5.75¢ more per serve' in almond.inner_text()
+    assert 'A$9.20' in almond.inner_text() and 'A$478.40' in almond.inner_text()
+    assert 'A$55.98' in page.inner_text('#weeklyTotal')
+    assert '2,910.84' in page.inner_text('#annual')
+    for flag in [coffee,almond]:
+        assert flag.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    if os.getenv('CAPTURE'):
+        coffee.screenshot(path=f"/tmp/coffee-{page.viewport_size['width']}.png")
+    coffee.locator('summary.barlink').click()
+    almond.locator('summary.barlink').click()
+
+
 def verify(browser, width, height, motion):
     page = browser.new_page(viewport=dict(width=width,height=height),reduced_motion=motion)
     errors = []
@@ -67,6 +96,7 @@ def verify(browser, width, height, motion):
     page.click('#sections a[href="#insights"]')
     assert '55.98' in page.inner_text('#weeklyTotal')
     capture('results')
+    check_servings(page)
     page.click('#sections a[href="#simulate"]')
     assert not page.is_visible('#priceDemo')
     page.fill('#offsetUnits','100')

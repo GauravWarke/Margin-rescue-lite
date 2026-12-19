@@ -1275,3 +1275,13 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
  #crumbs #askGuide{padding:8px 12px}
 }
 #crumbs #askGuide i{display:none}
+
+/* Ingredient cost per serving in invoice evidence and saved comparisons. */
+.priceMath .portionCalc{display:grid;gap:9px;background:#f5e7d6;padding:16px;border:1px solid #e7ceb2;border-radius:16px;margin-bottom:18px;color:#432518}
+.priceMath .portionCalc label{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin:0}
+.priceMath .portionCalc label span{display:flex;align-items:center;gap:8px;background:#fffdf8;padding:0 12px;border:1px solid #b9977c;border-radius:12px;color:#684126}
+.priceMath .portionCalc label span:focus-within{outline:2px solid #834326;outline-offset:2px}
+#workspace .portionCalc label input{background:none;border:none;width:9ch;min-width:0;min-height:44px;font:700 16px DM;color:#432518;outline:none;margin:0;padding:0;box-shadow:none}
+.portionResult{display:grid;gap:4px;border-top:1px solid #dec4ab;padding-top:10px}
+.portionResult strong{font:700 22px Roast,serif}
+.portionResult span{font-variant-numeric:tabular-nums}

@@ -509,6 +509,45 @@ $("accept").onclick=()=>{
 };
 
 function eligible(){return state.result.rows.filter(r=>r.reliable&&isCounted(r,state.decisions))}
+// A serving is a what-if calculation, independent of weekly purchasing volume.
+const servingSizes=new WeakMap()
+function servingEstimate(row,example){
+ const mass=row.dimension==='mass'
+ const coffee=mass&&/\b(coffee|espresso)\b/i.test(row.b.item)
+ const unit=mass?'g':'mL'
+ const serving=coffee?'cup':'serve'
+ const label=(mass?'Grams':'Millilitres')+' per '+serving
+ const input=el('input',{type:'text',inputmode:'decimal',maxlength:10,
+   'aria-label':label+' of '+row.b.item,placeholder:coffee?'e.g. 18':mass?'e.g. 25':'e.g. 150'})
+ const demo=example&&coffee?'18':''
+ input.value=servingSizes.get(row)??demo
+ const source=el('small')
+ const result=el('div',{class:'portionResult',role:'status','aria-atomic':'true'})
+ const panel=el('section',{class:'portionCalc'},
+   el('label',{},el('strong',{text:label}),el('span',{},input,unit)),source,result)
+ const cents=value=>value>0&&value<0.0001?'<0.0001¢':
+   value.toLocaleString('en-AU',{maximumFractionDigits:4})+'¢'
+ function refresh(){
+   const value=input.value.trim()
+   source.textContent=demo&&!servingSizes.has(row)?'Example dose · Adjust to your recipe.':''
+   source.hidden=!source.textContent
+   result.replaceChildren()
+   if(!value){result.textContent='Enter an amount to compare the cost per '+serving+'.';return}
+   if(!/^(?:\d{1,6}(?:\.\d{1,3})?|\.\d{1,3})$/.test(value)||Number(value)<=0){
+     result.textContent='Use a positive amount below 1,000,000 with up to three decimal places.'
+     return
+   }
+   const qty=Number(value)/1000
+   const change=(row.unitB-row.unitA)*qty*100
+   const description=change===0?'No change':cents(Math.abs(change))+(change>0?' more':' less')
+   result.append(el('strong',{text:description+' per '+serving}),
+     el('span',{text:cents(row.unitA*qty*100)+' before → '+cents(row.unitB*qty*100)+' now'}))
+ }
+ input.oninput=()=>{servingSizes.set(row,input.value);refresh()}
+ refresh()
+ return panel
+}
+
 // Use the original comparison rates for all maths, rounding only for display.
 function priceMath(row,usage,source,history=null){
  const {a,b,unitA,unitB,displayUnit:u}=row
@@ -518,18 +557,22 @@ function priceMath(row,usage,source,history=null){
  const rate=n=>price(n)+'/'+u
  const delta=unitB-unitA
  const box=el('div',{class:'priceMath'})
+ const smallUnit=u==='kg'?'g':u==='L'?'mL':null
+ if(smallUnit)box.append(servingEstimate(row,history?history.r.sample:state.sample))
  const line=(label,text)=>box.append(el('div',{},el('strong',{text:label}),el('span',{text})))
  function pack(label,p,qty,unit){
    line(label+(p.invoiceDate?' · '+invoiceDay(p.invoiceDate):'')+' · row '+p.row,p.item+' · '+p.count+' × '+p.size+' '+p.unit)
-   line('Unit price',price(p.price)+' ÷ '+fmt(qty/divisor)+' '+u+' ≈ '+rate(unit))
+   if(smallUnit)line('Cost per '+(smallUnit==='g'?'gram':'millilitre'),
+     price(p.price)+' ÷ '+fmt(qty)+' '+smallUnit+' ≈ '+price(unit/1000)+'/'+smallUnit)
+   else line('Unit price',price(p.price)+' ÷ '+fmt(qty/divisor)+' '+u+' ≈ '+rate(unit))
  }
  pack('Previous',a,row.baseQtyA,unitA)
  pack('Current',b,row.baseQtyB,unitB)
  if(row.flags.length)box.append(el('b',{text:row.flags.join(' · ')}))
- line('Unit change','('+price(unitB)+' ÷ '+price(unitA)+' − 1) × 100 ≈ '+pctText(row.pct))
+ line('Unit change','('+price(unitB/divisor)+' ÷ '+price(unitA/divisor)+' − 1) × 100 ≈ '+pctText(row.pct))
  if(usage>0){
    const weekly=delta*usage
-   line('Weekly estimate'+(source?' · '+source:''),'('+price(unitB)+' − '+price(unitA)+') × '+usage+' '+u+' ≈ '+money(weekly))
+   line('Weekly estimate'+(source?' · '+source:''),'('+price(unitB/divisor)+' − '+price(unitA/divisor)+') × '+fmt(usage*divisor)+' '+(smallUnit||u)+' ≈ '+money(weekly))
    line('52 weeks at the same usage',money(weekly*52))
  }else line('Weekly estimate','No weekly quantity recorded. Excluded from the weekly total.')
  if(history){
