@@ -1,1 +1,11 @@
-{"private":true,"scripts":{"build":"node stage.mjs","test":"node tests-cloud.mjs && cd src && node tests/v3.mjs && node tests/monitor.mjs","deploy":"npm run build && npx wrangler deploy"}}
+{
+  "private": true,
+  "scripts": {
+    "build": "node stage.mjs",
+    "test": "node tests/intake.mjs && node tests/baseline.mjs && node tests-cloud.mjs && cd src && node tests/v3.mjs && node tests/monitor.mjs",
+    "deploy": "npm run build && npx wrangler deploy"
+  },
+  "dependencies": {
+    "pdfjs-dist": "5.6.205"
+  }
+}

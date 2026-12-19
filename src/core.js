@@ -231,7 +231,11 @@ export function compareMatch(m) {
   }
   const d = DISPLAY[qa.dimension];
   const unitA = (m.a.price / qa.baseQty) * d.per;
-  const unitB = (m.b.price / qb.baseQty) * d.per;
+  const measuredB = (m.b.price / qb.baseQty) * d.per;
+  // Cancelling line totals and pack counts can leave a few floating-point bits.
+  // Keep genuine sub-cent changes, including those multiplied by large volumes.
+  const unitB = Math.abs(measuredB-unitA) <= 8*Number.EPSILON*Math.max(unitA,measuredB)
+    ? unitA : measuredB;
   const pct = ((unitB - unitA) / unitA) * 100;
   out.reliable = true;
   out.dimension = qa.dimension;

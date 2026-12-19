@@ -33,6 +33,10 @@ export function validate(records){
     typeof r.sample==='boolean'&&(r.sample?r.tax==='example':['ex','inc','free'].includes(r.tax))&&
     /^\d{4}-\d\d-\d\d$/.test(r.date)&&Number.isFinite(Date.parse(r.date))&&new Date(r.date).toISOString().slice(0,10)===r.date&&
     Array.isArray(r.lines)&&r.lines.length>0&&r.lines.length<=300,'Check venue, supplier, invoice reference, date and GST.')
+  if(r.intake){
+    check(!r.sample&&r.currency==='AUD'&&validText(r.source,20)&&[r.subtotal,r.total,r.freight,r.discount].every(n=>Number.isSafeInteger(n)&&n>=0))
+    check(r.total>0&&r.discount<=r.subtotal&&r.total===r.subtotal+r.freight-r.discount&&r.lines.reduce((n,l)=>n+Math.round(l.b.price*100)*l.b.ordered,0)===r.subtotal,'Check saved invoice totals.')
+  }
   ids.add(r.id)
   const doc=key(r.sample,clean(r.venue),clean(r.vendor),ref(r.ref))
   check(!docs.has(doc),'Already saved this invoice reference for this venue and supplier.')
@@ -40,12 +44,14 @@ export function validate(records){
   const products=new Set()
   for(const l of r.lines){
    check(++count<=10000,'History limit reached. Export your records before clearing.')
-   for(const p of [l.a,l.b]){
+   if(r.intake)check(Number.isSafeInteger(l.b.ordered)&&l.b.ordered>0&&(!l.a||(/^\d{4}-\d\d-\d\d$/.test(l.priorDate)&&Number.isFinite(Date.parse(l.priorDate))&&l.priorDate<r.date)))
+   if(l.a===null)check(r.intake===true&&!r.sample&&l.usage===null&&l.events.length===0)
+   for(const p of l.a===null?[l.b]:[l.a,l.b]){
     check(validText(p.item,500)&&validText(p.unit,30)&&typeof p.sku==='string'&&p.sku.length<=100&&
       Number.isSafeInteger(p.row)&&p.row>0&&Number.isSafeInteger(p.count)&&
       (p.ordered===null||Number.isSafeInteger(p.ordered)&&p.ordered>0)&&normaliseQuantity(p).ok)
    }
-   const m=compareMatch(l)
+   const m=compareMatch(l.a===null?{a:l.b,b:l.b}:l)
    check(m.reliable&&m.unitA>0&&m.unitB>0&&Number.isFinite(m.pct)&&Number.isFinite(m.unitB)&&Number.isFinite(m.unitA)&&
      (l.usage===null||Number.isFinite(l.usage)&&l.usage>0&&l.usage<=1e9))
    const product=l.b.sku?'sku:'+l.b.sku:'item:'+clean(l.b.item)
@@ -82,8 +88,12 @@ export function analyse(records){
  const tracks=new Map(),findings=[]
  for(const r of [...records].sort((a,b)=>a.date.localeCompare(b.date)||a.created.localeCompare(b.created))){
   for(const l of r.lines){
-   const m=compareMatch(l),name=p=>key(group(r),m.displayUnit,p.sku?'sku':'item',p.sku||clean(p.item))
-   const prior=tracks.get(name(l.b))||tracks.get(name(l.a))||[]
+   const m=compareMatch(l.a===null?{a:l.b,b:l.b}:l),name=p=>key(group(r),m.displayUnit,p.sku?'sku':'item',p.sku||clean(p.item))
+   if(r.intake){
+     m.b={...l.b,invoiceDate:r.date}
+     if(l.a)m.a={...l.a,invoiceDate:l.priorDate}
+   }
+   const prior=tracks.get(name(l.b))||tracks.get(name(l.a??l.b))||[]
    const points=prior.filter(x=>x.r!==r)
    const initial=points[0]?.m.unitA??m.unitA
    const latest=points.at(-1)
@@ -95,8 +105,8 @@ export function analyse(records){
    const cumulative=(m.unitB/initial-1)*100
    const consecutive=m.unitB>previous+1e-9?(latest?.consecutive||0)+1:0
    const severity=[]
-   if(m.baseQtyB<m.baseQtyA&&same(l.a.price,l.b.price))severity.push('Smaller pack, same price')
-   else if(m.sizeChanged||l.a.count!==l.b.count)severity.push('Pack change')
+   if(m.baseQtyB<m.baseQtyA&&same((l.a??l.b).price,l.b.price))severity.push('Smaller pack, same price')
+   else if(m.sizeChanged||(l.a??l.b).count!==l.b.count)severity.push('Pack change')
    if(over>1e-9)severity.push('Above agreed rate')
    if(consecutive>=2)severity.push(consecutive+' consecutive rises')
    if(m.direction==='up'&&!severity.length)severity.push('Price rise')
@@ -108,7 +118,7 @@ export function analyse(records){
      tags:severity,status,recovery,open:!!severity.length&&!closed.includes(status)&&!recovery,
      weekly:l.usage===null?null:(m.unitB-m.unitA)*l.usage}
    prior.push(entry)
-   for(const s of [l.b,l.a])tracks.set(name(s),prior)
+   for(const s of [l.b,l.a??l.b])tracks.set(name(s),prior)
    findings.push(entry)
   }
  }
@@ -131,7 +141,7 @@ export function reference(records,id){
    if(used.has(k))continue
    used.add(k)
    const p=f.l.b
-   const aliases=[...new Set([f,...f.points].flatMap(x=>[clean(x.l.a.item),clean(x.l.b.item)]))]
+   const aliases=[...new Set([f,...f.points].flatMap(x=>[clean((x.l.a??x.l.b).item),clean(x.l.b.item)]))]
    lines.push({...p,aliases,invoiceDate:f.r.date,id:'H'+lines.length,basis:r.tax,kind:'saved pack',raw:
     [f.r.ref,f.r.date,'row '+p.row,p.item,p.count+' × '+p.size+' '+p.unit,'AUD '+p.price].join(' · ')})
  }
