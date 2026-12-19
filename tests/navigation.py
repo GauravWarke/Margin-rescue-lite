@@ -47,7 +47,17 @@ def verify(browser, width, height, motion):
         if target=='simulate':
             assert page.is_visible('#priceDemo')
             page.click('#priceDemo')
-            assert 'Minimum price' in page.inner_text('#planOut')
+            assert page.inner_text('#priceFloor')=='A$15.18'
+            assert page.inner_text('#priceMargin')=='9.30%'
+            assert page.inner_text('#priceWeek')=='A$93.00'
+            assert page.is_visible('#crumbs #askGuide')
+            page.fill('#pricePlan [name=target]','75')
+            assert page.inner_text('#priceFloor')=='—'
+            page.click('#priceClear')
+            for key,value in dict(cost='3',sale='5',target='40',qty='100').items():
+                page.fill(f'#pricePlan [name={key}]',value)
+            assert page.inner_text('#priceFloor')=='A$5.00'
+            assert page.inner_text('#priceWeek')=='A$200.00'
         if target=='shift':
             capture('shift')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

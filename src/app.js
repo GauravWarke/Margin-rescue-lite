@@ -1834,6 +1834,10 @@ function visit(next,restore=false){
  screenName=next;
  document.title=routes[next]+' · Margin Rescue Lite™';
  document.body.dataset.screen=next;
+ // Dock help beside the breadcrumb so it cannot cover live pricing results.
+ const help=$('askGuide')
+ if(next==='simulate')$('crumbs').append(help)
+ else if(help.parentNode===$('crumbs'))document.body.append(help)
  $('journey').hidden=!front;$('workspace').hidden=front;
  document.querySelector('.foot').hidden=front;
  if(front){
@@ -2364,11 +2368,36 @@ function planPrice(values){
  return {margin:net/sale/100,gap:target/100-net/sale/100,floor:Math.ceil(cost*10000/left),weekly:Number((BigInt(net)*BigInt(qty)+(net<0?-5000n:5000n))/10000n)}
 }
 function updatePlan(){
- const out=$('planOut'),money=c=>'A$'+(c/100).toFixed(2);
+ const fields=$('pricePlan').querySelectorAll('input')
+ const values=Object.fromEntries([...fields].map(i=>[i.name,i.value.trim()]))
+ const {cost,sale,target,qty,fee,ship,pay}=values
+ const money=c=>(c<0?'−':'')+'A$'+(Math.abs(c)/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2})
+ const hint=$('priceHint')
+ for(const id of ['priceFloor','priceMargin','priceWeek'])$(id).textContent='—'
+ $('priceGoal').textContent='Per item at your target margin'
+ if(!cost||!sale||!target||!qty){
+   hint.textContent='Enter your costs, price, target and weekly sales, or try the sample.'
+   return
+ }
  try{
- const r=planPrice([...$('pricePlan').querySelectorAll('input')].map(i=>i.value));
- out.textContent='Minimum price '+money(r.floor)+' · Margin '+r.margin.toFixed(2)+'% · '+(r.gap>0?r.gap.toFixed(2)+' points below target':'Target met')+' · Estimated weekly contribution '+money(r.weekly);
- }catch(e){out.textContent=e.message}
+   const r=planPrice([cost,sale,fee||'0',ship||'0',pay||'0',target,qty])
+   const change=r.floor-Math.round(Number(sale)*100)
+   $('priceFloor').textContent=money(r.floor)
+   $('priceGoal').textContent='Per item for a '+Number(target)+'% margin'
+   $('priceMargin').textContent=r.margin.toFixed(2)+'%'
+   $('priceWeek').textContent=money(r.weekly)
+   hint.textContent=change>0?'Raise your price by '+money(change)+' per item to reach your target.':
+     change===0?'Your price meets the target at the minimum price.':'Your price is '+money(-change)+' above the minimum per item.'
+ }catch(e){hint.textContent=e.message}
 }
-$('pricePlan').oninput=updatePlan;
-$('priceDemo').onclick=()=>{[...$('pricePlan').querySelectorAll('input')].forEach((e,i)=>e.value=['6.07','10','15','12','3','30','100'][i]);updatePlan()};
+function loadPrice(values){
+ for(const i of $('pricePlan').querySelectorAll('input'))i.value=values?.[i.name]??''
+ $('priceSource').textContent=values?'Example':''
+ updatePlan()
+}
+$('pricePlan').oninput=()=>{
+ if($('priceSource').textContent)$('priceSource').textContent='Edited example'
+ updatePlan()
+}
+$('priceDemo').onclick=()=>loadPrice({cost:'6.07',sale:'10',fee:'15',ship:'12',pay:'3',target:'30',qty:'100'})
+$('priceClear').onclick=()=>{loadPrice();$('pricePlan').querySelector('input').focus()}
