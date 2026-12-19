@@ -790,10 +790,15 @@ function historyView(){
  }
  for(const b of $('watchTabs').children)b.setAttribute('aria-pressed',String(b.value===watchTab))
  const list=$('history');list.replaceChildren()
- $('watchHint').textContent=empty?'Save a reviewed comparison to start tracking costs.':watchTab==='benefits'?
+ $('watchHint').textContent=empty?'Start with one purchase or save a reviewed comparison.':watchTab==='benefits'?
    'Credits '+amount(credits)+' · Price corrections '+amount(corrected)+' · Total '+amount(credits+corrected)+'. Estimates are excluded.':
    watchTab==='alerts'?'Agreed price exceptions first, then the largest estimated weekly increases.':'Each entry shows the previous invoice and earlier saved purchases. Open a product to set an agreed rate.'
- if(empty){list.append(el('a',{href:'#insights',class:'btn ghost',text:'Open invoice results'}));return}
+ if(empty){list.append(el('a',{href:'#purchase',class:'btn ghost',text:'Enter one purchase'}));return}
+ if(all[0]?.r.intake){
+   const bill=all[0].r
+   panel.append(bodyLine(bill.source+' · '+bill.date+' · '+amount(bill.subtotal)+' goods + '+amount(bill.freight)+' freight − '+amount(bill.discount)+' discount = '+amount(bill.total)),el('a',{class:'btn ghost',href:'#purchase',text:'Record next purchase →'}))
+ }
+ if(all.length&&all.every(f=>f.l.a===null)&&watchTab!=='benefits')$('watchHint').textContent='Waiting for next purchase. Use a newer bill from this supplier to compare.'
  const view=watchTab==='benefits'?paid:watchTab==='trends'?all:issues.sort((a,b)=>Number(b.over>1e-9)-Number(a.over>1e-9)||(b.weekly||0)-(a.weekly||0))
  if(!view.length)list.append(bodyLine(watchTab==='benefits'?'No verified recoveries. Record a credit or correction against a finding after taking action.':'No open findings.'))
  const limit=Number($('riseLimit').defaultValue)
@@ -803,6 +808,13 @@ function historyView(){
    more.remove()
    for(const f of view.slice(shown,shown+30)){
      const {r,l,m,recovery}=f
+     if(l.a===null){
+       list.append(el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+' · Starting price'}),
+          el('span',{text:r.date+' · '+r.ref+' · '+unitMoney(m.unitB)+'/'+m.displayUnit})),
+          bodyLine(l.b.ordered+' pack(s) bought · '+l.b.count+' × '+l.b.size+' '+l.b.unit+' · '+money(l.b.price)+' per pack · Source row '+l.b.row),
+          bodyLine('First purchase. No earlier price to compare.')))
+       continue
+     }
      const tag=f.tags.join(' · ')||'Price check'
      const sub=recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
        tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
@@ -820,6 +832,7 @@ function expandFinding(card,f){
  const rate=x=>unitMoney(x)+'/'+m.displayUnit
  const desc=p=>p.item+' · row '+p.row+' · '+p.count+' × '+p.size+' '+p.unit+' at '+unitMoney(p.price)+(p.sku?' · '+p.sku:'')
  const [a,b,c,min]=stats(f).map(x=>x===null?'—':rate(x))
+ if(r.intake)card.append(bodyLine(r.source+' · '+l.b.ordered+' pack(s) bought · '+r.ref))
  card.append(priceMath(m,l.usage,r.sample?'Sample invoices':'',f),
   bodyLine(f.points.length+' earlier purchases · Average per purchase over 30 days '+a+' · 90 days '+b+' · 365 days '+c+' · Lowest '+min))
  if(agreement)card.append(bodyLine('Agreed rate '+rate(agreement.amount/100)+' · '+agreement.ref+(f.over>1e-9?' · Check excess '+rate(f.over):' · Within agreement')))
@@ -905,7 +918,7 @@ const moving=()=>!!reduce&&!document.documentElement.classList.contains('still')
 const easing='cubic-bezier(.2,.75,.2,1)';
 function enter(node,delay=0,offset=14){
  if(!moving()||!node?.animate)return;
- node.animate([{opacity:0,translate:'0 '+offset+'px'},{opacity:1,translate:'0 0'}],{duration:360,easing,delay,fill:'backwards'});
+ node.animate([{opacity:0,translate:'0 '+offset+'px'},{opacity:1,translate:'0 0'}],{duration:145,easing,delay:Math.min(delay,45),fill:'backwards'});
 }
 function animateGroup(selector){
  if(!moving())return;
@@ -957,7 +970,7 @@ function wireMotion(){
  const sections=document.querySelectorAll('#mode,.panel,#unmatched,#matches,footer');
  const view=new IntersectionObserver(entries=>{
    for(const e of entries)if(e.isIntersecting){
-    view.unobserve(e.target);enter(e.target);
+    view.unobserve(e.target);if(!e.target.closest("#workspace"))enter(e.target);
     if(e.target.id==='compare')animateGroup('.drop');
    }
  },{threshold:0});
@@ -1002,7 +1015,7 @@ function wireMotion(){
   if(!moving())return;
   for(const entry of entries)if(entry.isIntersecting)entry.target.querySelectorAll('i').forEach((bar,i)=>{
    if(bar.dataset.drawn)return;bar.dataset.drawn='1';
-   bar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:540,easing,delay:i*70,fill:'backwards'});
+   bar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:220,easing,delay:i*16,fill:'backwards'});
   });
  });
  bars.observe($('bars'));
@@ -1124,7 +1137,7 @@ function showPane(name){
  if(name!=="insights")setUsageEditor(false);
  for(const n of document.querySelectorAll('.pane'))n.hidden=n.id!==name;
  for(const b of document.querySelectorAll('.jump button'))b.setAttribute('aria-pressed',String(b.dataset.pane===name));
- enter($(name),0,8);
+
 }
 function addIngredient(){
  const rowBox=el('div',{class:'ingredient fields'});
@@ -1791,14 +1804,14 @@ if(globalThis.matchMedia){
 
 // Routes refer only to screens. Invoice data stays in the live tab.
 const routes={
- shift:'Business Overview',home:'Home',shelf:'Business Tools',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan or paste',
+ shift:'Business Overview',home:'Home',shelf:'Business Tools',purchase:'Enter one purchase',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan or paste',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
  buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Check a credit',scoresBox:'Supplier scorecard',
  study:'Café challenge',quotes:'Supplier Comparison',ledger:'Cost monitor',settings:'Business settings'
 };
 const resultScreens=['reviewPane','insights','simulate','actions'];
 const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
-const inputScreens=['compare','manual','optional'];
+const inputScreens=['compare','manual','optional','purchase'];
 // One shared map for the directory, persistent navigation and active section.
 const sections=[
  ['Overview','Sales, stock and waste',['shift'],'M3 20h18M6 16v-5m6 5V4m6 12V8'],
@@ -1833,7 +1846,7 @@ function sectionNav(next,data){
  }
  const siblings=purchases?['compare','insights','basketBox']:group
  const current=inputScreens.includes(next)?'compare':next==='reviewPane'?'insights':next
- $('related').hidden=siblings.length<2||(data&&resultScreens.includes(next))
+ $('related').hidden=next==='purchase'||siblings.length<2||(data&&resultScreens.includes(next))
  $('related').replaceChildren(...siblings.map(id=>el('a',{href:'#'+id,
    text:id==='compare'?'Compare invoices':routes[id],
    ...(current===id?{'aria-current':'page'}:{})})))
@@ -1888,7 +1901,7 @@ function visit(next,restore=false){
  document.body.dataset.screen=next;
  // Dock help beside the breadcrumb so it cannot cover live pricing results.
  const help=$('askGuide')
- if(next==='simulate')$('crumbs').append(help)
+ if(next==='simulate'||next==='purchase')$('crumbs').append(help)
  else if(help.parentNode===$('crumbs'))document.body.append(help)
  $('journey').hidden=!front;$('workspace').hidden=front;
  document.querySelector('.foot').hidden=front;
@@ -1910,6 +1923,8 @@ function visit(next,restore=false){
    $(id).hidden=next!==id||missing;
    $(id).classList.toggle('revealed',next===id);
  }
+ $('banner').textContent=next==='simulate'?'The example starts with A$5,000 sales and A$2,000 costs.':next==='reviewPane'?'Clear matches are pre-confirmed for this example.':'These figures use example invoices.'
+ $('sampleNotice').hidden=!(state.sample&&data&&(result||buy||next==='quotes'));
  $('offset').hidden=next!=='simulate'||!data;
  $('offset').classList.toggle('revealed',!$('offset').hidden);
  if(!data)$('singleItem').open=true;
@@ -1923,13 +1938,15 @@ function visit(next,restore=false){
  $('compare').hidden=!input;
  if(input){
    const hand=next==='manual',lab=next==='optional';
-   $('manual').hidden=!hand;$('uploadsPane').hidden=hand;
+   $('manual').hidden=!hand;$('uploadsPane').hidden=hand||next==='purchase';
+   $('intake').hidden=next!=='purchase';
+   $('oneBill').className='btn '+(next==='purchase'?'primary':'ghost');
    $('optional').open=lab;
    $('optional').hidden=!lab;
    $('optional').parentElement.classList.toggle('labFirst',lab);
-   $('h-compare').textContent=hand?'Compare one product':lab?'Review invoice text':'Compare two invoices';
-   for(const k of ['manual','upload'])$(k+'Mode').className='btn '+((k==='manual'?hand:!hand&&!lab)?'primary':'ghost');
-   document.querySelector('.choices a').className='btn '+(lab?'primary':'ghost');
+   $('h-compare').textContent=next==='purchase'?'Record a purchase':hand?'Compare one product':lab?'Review invoice text':'Compare two invoices';
+   for(const k of ['manual','upload'])$(k+'Mode').className='btn '+((k==='manual'?hand:next==='compare')?'primary':'ghost');
+   document.querySelector('.choices a[href="#optional"]').className='btn '+(lab?'primary':'ghost');
    if(leaving!==next)$('errors').hidden=true;
  }
  $('results').classList.toggle('offPage',!result&&!buy);
@@ -1949,7 +1966,7 @@ function visit(next,restore=false){
  const panel=missing?$('emptyPage'):input?$('compare'):buy?$('buyDesk'):result?$('results'):$(next);
  scrollTo({top:0,behavior:'instant'});
  focusPage($('pageTitle'));
- if(moving()&&leaving!==next)panel.animate([{opacity:.25,transform:'translateX('+(restore?-24:24)+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:330,easing});
+ if(moving()&&leaving!==next)panel.animate([{opacity:.78},{opacity:1}],{duration:140,easing});
 }
 if(globalThis.matchMedia){
  history.scrollRestoration='manual';
@@ -2559,3 +2576,193 @@ function setupCupGuide(){
  reset(false)
 }
 setupCupGuide()
+
+import {purchase,readTable,sheetRows,recognise} from './intake.js'
+import {readDocument} from './documents.js'
+function setupPurchase(){
+ const root=$('intake')
+ root.innerHTML=`
+ <p>Start with today’s bill. You can check one price now and compare it when the next order arrives.</p>
+ <div class="billLayout">
+ <div>
+ <label class="billDrop">Read a bill on this device
+ <span>CSV, Excel (.xlsx), PDF or photo · 8 MB max</span>
+ <input id="billFile" type="file" accept=".csv,.xlsx,.pdf,.jpg,.jpeg,.png,.webp"></label>
+ <p id="readStatus" role="status">Or enter a purchase below. For one bag of beans, use 1 unit per pack and 1 pack bought.</p>
+ <div id="billPreview"></div>
+ <div class="billGrid">
+ <label>Venue<input id="billVenue" maxlength="60" placeholder="Shop name"></label>
+ <label>Supplier<input id="billVendor" maxlength="60" placeholder="Supplier name"></label>
+ <label>Purchase date<input id="billDate" type="date"></label>
+ <label>Bill reference<input id="billRef" maxlength="80" placeholder="Invoice or unique receipt ID"></label>
+ </div>
+ <div id="billItems"></div>
+ <button class="btn ghost" id="addBillItem">+ Add item</button>
+ </div>
+ <div class="billSide">
+ <h3>Check the total</h3>
+ <p>Use AUD and the same GST basis for every amount. Split mixed tax bills first.</p>
+ <label>GST basis<select id="billTax"><option value="">Choose GST</option><option value="ex">Excluding GST</option><option value="inc">Including GST</option><option value="free">GST-free</option></select></label>
+ <div class="billGrid">
+ <label>Freight (A$)<input id="billFreight" inputmode="decimal" value="0"></label>
+ <label>Discount (A$)<input id="billDiscount" inputmode="decimal" value="0"></label>
+ </div>
+ <label>Bill total (A$)<input id="billTotal" inputmode="decimal" placeholder="From the invoice"></label>
+ <p>Goods + freight − discount. Unit prices use the pack price before these bill adjustments.</p>
+ <button class="btn primary" id="reviewBill">Review purchase →</button>
+ <div id="billCheck" role="status"></div>
+ <div id="billApproval" hidden>
+ <label class="checkline"><input type="checkbox" id="billVerified"> I checked the source, quantities, prices, matches and GST.</label>
+ <p id="billPrivacy"></p><button class="btn primary" id="postBill" disabled>Save purchase</button></div>
+ <button class="btn ghost" id="clearBill">Clear entry</button>
+ </div></div>`
+ const list=$('billItems'),check=$('billCheck'),preview=$('billPreview'),status=$('readStatus')
+ let reviewed=null,source='Manual',ticket=0,sourceTax='',sourceDate=''
+ const get=id=>$(id).value.trim()
+ function invalidate(){
+   reviewed=null
+   check.replaceChildren()
+   $('billApproval').hidden=true
+   $('billVerified').checked=false
+   $('postBill').disabled=true
+ }
+ function add(v={}){
+   if(list.children.length>=100){status.textContent='Maximum 100 items.';return}
+   const row=el('fieldset',{class:'billGrid'})
+   row.innerHTML=`<legend>Purchase item</legend>
+    <label>Product<input name="item" maxlength="160" placeholder="Coffee beans"></label>
+    <label>Code (optional)<input name="sku" maxlength="80"></label>
+    <label>Size per unit<input name="size" inputmode="decimal" placeholder="e.g. 900"></label>
+    <label>Measure<select name="unit"><option value="">Choose unit</option><option>g</option><option>kg</option><option>mL</option><option>L</option><option>each</option><option>dozen</option></select></label>
+    <label>Units per pack<input name="count" inputmode="numeric" placeholder="e.g. 1"></label>
+    <label>Packs bought<input name="ordered" inputmode="numeric" placeholder="e.g. 1"></label>
+    <label>Price per pack (A$)<input name="price" inputmode="decimal" placeholder="e.g. 34.00"></label>
+    <button class="btn ghost" type="button">Remove</button>
+    <output></output>`
+   if(v.row){row.dataset.row=v.row;row.querySelector('legend').textContent='Source row '+v.row}
+   for(const field of row.querySelectorAll('input,select')){
+     const val=v[field.name]||''
+     field.value=field.name==='unit'?[...field.options].find(o=>o.value.toLowerCase()===val.toLowerCase())?.value||'':val
+   }
+   row.querySelector('button').onclick=()=>{row.remove();if(!list.children.length)add();invalidate()}
+   list.append(row)
+   row.oninput=()=>{
+     const {size,count,unit,price,ordered}=row.elements
+     const out=row.querySelector('output')
+     out.textContent=''
+     if(![size,count,price].every(i=>/^\d+(\.\d+)?$/.test(i.value)))return
+     const b={size:+size.value,count:+count.value,unit:unit.value,price:+price.value}
+     const m=compareMatch({a:b,b})
+     if(m.reliable)out.textContent='Pack rate · '+unitMoney(m.unitB)+'/'+m.displayUnit+(/^[1-9]\d{0,5}$/.test(ordered.value)?' · '+money(b.price*Number(ordered.value))+' for this line':'')
+   }
+   row.oninput()
+   return row
+ }
+ function fields(){
+   const meta={source}
+   for(const key of ['Venue','Vendor','Date','Ref','Tax','Freight','Discount','Total'])meta[key.toLowerCase()]=get('bill'+key)
+   if(sourceTax&&meta.tax!==sourceTax)throw Error('GST differs from the source. Check your file.')
+   if(sourceDate&&meta.date!==sourceDate)throw Error('Check the purchase date against the file. Use YYYY-MM-DD.')
+   const items=[...list.children].map((row,i)=>({row:Number(row.dataset.row)||i+1,...Object.fromEntries([...row.querySelectorAll('input,select')].map(x=>[x.name,x.value.trim()]))}))
+   return purchase(meta,items,records)
+ }
+ function loadItems(items){
+   if(!items.length||items.length>100)throw Error('Check the source and enter the items manually.')
+   if(list.querySelector('input:not([type=hidden])')&&[...list.querySelectorAll('input,select')].some(x=>x.value)&&!confirm('Replace the current item rows with this file?'))return
+   invalidate()
+   list.replaceChildren()
+   sourceTax=items[0].tax||'';sourceDate=items[0].date||''
+   $('billTax').value=sourceTax
+   $('billDate').value=sourceDate
+   items.forEach(add)
+   status.textContent='Review '+items.length+' suggested row(s). Fill missing fields and check for omitted items.'
+   $('reviewBill').disabled=false
+ }
+ function map(rows,roles){
+   const choices=['item','sku','pack_size','unit','pack_count','packs_ordered','pack_price','gst_basis','invoice_date']
+   const grid=el('div',{class:'billGrid'})
+   const selects=rows[0].map((h,i)=>{
+     const sel=el('select')
+     sel.add(new Option('Skip column',''))
+     for(const key of choices)sel.add(new Option(key.replaceAll('_',' '),key))
+     sel.value=choices.includes(roles[i])?roles[i]:''
+     grid.append(el('label',{},h+' · '+rows[1][i],sel))
+     return sel
+   })
+   preview.append(bodyLine('Match columns using the first row. Use full pack prices. Convert line totals to pack prices before import.'),grid,
+   el('button',{class:'btn ghost',text:'Load item rows',onclick:()=>{
+     try{loadItems(readTable(rows,selects.map(s=>s.value)))}catch(e){status.textContent=e.message}
+   }}))
+   grid.oninput=()=>{$('reviewBill').disabled=true}
+ }
+ function reset(){
+   ticket++
+   invalidate();preview.replaceChildren();list.replaceChildren();list.inert=false
+   source='Manual';sourceDate=sourceTax=''
+   for(const input of root.querySelectorAll('input,select'))if(input.type!=='checkbox')input.value=input.defaultValue||''
+   $('billVenue').value=$('defaultVenue').defaultValue||''
+   $('reviewBill').disabled=false
+   add()
+   status.textContent='Or enter a purchase below. For one bag of beans, use 1 unit per pack and 1 pack bought.'
+ }
+ $('billFile').onchange=async e=>{
+   const file=e.target.files[0]
+   if(!file)return
+   if(([...list.querySelectorAll('input,select')].some(i=>i.value)||get('billRef')||get('billTotal')||get('billVendor')||get('billDate')||get('billTax')||get('billVenue')!==$('defaultVenue').defaultValue)&&!confirm('Clear the current entry and read this file?')){e.target.value='';return}
+   reset()
+   const request=ticket
+   $('reviewBill').disabled=true
+   source=file.name.split('.').pop().toUpperCase()
+   status.textContent='Reading on this device…'
+   list.inert=true
+   try{
+     const data=await readDocument(file,scanImage)
+     if(ticket!==request)return
+     if(data.table!==undefined){
+       const {rows,roles}=sheetRows(data.table)
+       status.textContent=rows.length-1+' rows found. Check the columns below.'
+       map(rows,roles)
+     }else{
+       const text=data.text||''
+       if(text.length>150000)throw Error('Use a shorter document.')
+       preview.append(el('details',{open:''},el('summary',{text:'Check extracted text'}),el('pre',{text:text||'No readable text.'})))
+       const matches=recognise(text)
+       if(matches.length)loadItems(matches)
+       else{status.textContent='No clear pack lines. Enter the purchase from the preview below.';$('reviewBill').disabled=false}
+     }
+   }catch(err){
+     if(ticket!==request)return
+     status.textContent='Could not read this bill. '+err.message+' Clear entry to type it manually.'
+   }finally{if(ticket===request)list.inert=false}
+ }
+ root.addEventListener('input',e=>{if(!['billVerified','billFile'].includes(e.target.id))invalidate()})
+ $('addBillItem').onclick=()=>{invalidate();add()?.querySelector('input').focus()}
+ $('clearBill').onclick=()=>{reset();$('billVenue').focus()}
+ $('billVerified').onchange=()=>{$('postBill').disabled=!reviewed||!$('billVerified').checked}
+ $('reviewBill').onclick=()=>{
+   invalidate()
+   try{
+     reviewed=fields()
+     check.append(el('strong',{text:amount(reviewed.total)+' · Total matches'}))
+     for(const l of reviewed.lines){
+       const m=compareMatch({a:l.a||l.b,b:l.b})
+       check.append(bodyLine(l.b.item+' · '+(l.a?l.priorDate+' · '+unitMoney(m.unitA)+' → '+unitMoney(m.unitB)+'/'+m.displayUnit+' · '+pctText(m.pct):unitMoney(m.unitB)+'/'+m.displayUnit+' · Waiting for next purchase')))
+     }
+     $('billPrivacy').textContent=savedCopy===null?'Tab only. Reloading clears history. Enable device storage in Business settings to keep prices.':'Confirmed prices will be kept on this device. The file is never saved.'
+     $('billApproval').hidden=false
+   }catch(e){check.textContent=e.message}
+   check.scrollIntoView({block:'nearest'})
+ }
+ $('postBill').onclick=()=>{
+   if(!reviewed||!$('billVerified').checked)return
+   try{
+     const record=fields()
+     persist([...records,record])
+     if(state.sample){$('results').hidden=true;clearQuote()}
+     watchTab='trends';syncWatch(seriesId(record))
+     reset();visit('ledger');note('Purchase recorded · '+record.ref)
+   }catch(e){invalidate();check.textContent=e.message}
+ }
+ reset()
+}
+setupPurchase()
