@@ -10,6 +10,32 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
+def check_batch(page):
+    page.click('#cupGuide summary')
+    page.click('#cupExample')
+    assert '18 g / cup' in page.inner_text('#cupRows')
+    assert '180 mL / cup' in page.inner_text('#cupRows')
+    assert 'A$100.80' in page.inner_text('#cupTotal')
+    assert 'A$1.01 per cup made' in page.inner_text('#cupAverage')
+    assert page.locator('#cupGuide').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    if os.getenv('CAPTURE'):
+        page.locator('#cupGuide').screenshot(path=f"/tmp/batch{page.viewport_size['width']}.png")
+    page.click('#cupApply')
+    assert page.input_value('#singleItem [name=cost]')=='1.01'
+    page.select_option('#cupBasis','sold')
+    page.fill('#cupCount','90')
+    assert 'A$1.12 per cup sold' in page.inner_text('#cupAverage')
+    page.click('#cupAdd')
+    assert page.is_disabled('#cupApply')
+    page.locator('.cupRow button').last.click()
+    assert page.is_enabled('#cupApply')
+    page.fill('#cupCount','0')
+    assert page.is_disabled('#cupApply')
+    page.click('#cupClear')
+    assert not page.input_value('#cupCount')
+    page.click('#cupGuide summary')
+    page.click('#priceClear')
+
 def check_servings(page):
     coffee = page.locator('.priceFlag').filter(has_text='Espresso blend')
     coffee.locator('summary.barlink').click()
@@ -75,6 +101,7 @@ def verify(browser, width, height, motion):
             assert '8%' in page.inner_text('#limitLink')
         if target=='simulate':
             assert page.is_visible('#priceDemo')
+            check_batch(page)
             page.click('#priceDemo')
             assert page.inner_text('#priceFloor')=='A$15.18'
             assert page.inner_text('#priceMargin')=='9.30%'

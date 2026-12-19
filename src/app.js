@@ -544,6 +544,15 @@ function servingEstimate(row,example){
      el('span',{text:cents(row.unitA*qty*100)+' before → '+cents(row.unitB*qty*100)+' now'}))
  }
  input.oninput=()=>{servingSizes.set(row,input.value);refresh()}
+ if(coffee){
+   panel.append(el('small',{text:'Dry coffee guide · Single 7–10 g · Double 18–20 g · Triple 21–24 g. Weigh your basket to check.'}),
+     el('button',{type:'button',class:'btn ghost',text:'Calculate from cups & ingredients →',onclick:()=>{
+       visit('simulate')
+       $('cupGuide').open=true
+       $('cupGuide').querySelector('summary').focus()
+       $('cupGuide').scrollIntoView({block:'start'})
+     }}))
+ }
  refresh()
  return panel
 }
@@ -2411,7 +2420,7 @@ function planPrice(values){
  return {margin:net/sale/100,gap:target/100-net/sale/100,floor:Math.ceil(cost*10000/left),weekly:Number((BigInt(net)*BigInt(qty)+(net<0?-5000n:5000n))/10000n)}
 }
 function updatePlan(){
- const fields=$('pricePlan').querySelectorAll('input')
+ const fields=$('singleItem').querySelectorAll('input')
  const values=Object.fromEntries([...fields].map(i=>[i.name,i.value.trim()]))
  const {cost,sale,target,qty,fee,ship,pay}=values
  const money=c=>(c<0?'−':'')+'A$'+(Math.abs(c)/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -2434,13 +2443,119 @@ function updatePlan(){
  }catch(e){hint.textContent=e.message}
 }
 function loadPrice(values){
- for(const i of $('pricePlan').querySelectorAll('input'))i.value=values?.[i.name]??''
+ for(const i of $('singleItem').querySelectorAll('input'))i.value=values?.[i.name]??''
  $('priceSource').textContent=values?'Example':''
  updatePlan()
 }
-$('pricePlan').oninput=()=>{
- if($('priceSource').textContent)$('priceSource').textContent='Edited example'
+$('singleItem').oninput=()=>{
+ if($('priceSource').textContent)$('priceSource').textContent=$('priceSource').textContent==='Batch'?'':'Edited example'
  updatePlan()
 }
 $('priceDemo').onclick=()=>loadPrice({cost:'6.07',sale:'10',fee:'15',ship:'12',pay:'3',target:'30',qty:'100'})
-$('priceClear').onclick=()=>{loadPrice();$('pricePlan').querySelector('input').focus()}
+$('priceClear').onclick=()=>{loadPrice();$('singleItem').querySelector('input').focus()}
+
+// One working batch per tab. Keep production figures separate from invoice estimates.
+function setupCupGuide(){
+ const guide=el('details',{id:'cupGuide'})
+ guide.innerHTML=`
+ <summary>Cost per cup <span>Shot guide &amp; batch calculator</span></summary>
+ <div class="cupGrid">
+  <div>
+   <h3>Coffee per shot</h3>
+   <p>Start with dry grounds. Weigh your basket before and after filling it. These ranges are a guide.</p>
+   <div class="dosePills"><span>Single<b>7–10 g</b></span><span>Double<b>18–20 g</b></span><span>Triple<b>21–24 g</b></span></div>
+   <p>An 18 g double split across two cups uses 9 g each. The weight of the brewed espresso is different.</p>
+   <h3>Count the same drinks</h3>
+   <p>Choose one batch or shift. For each ingredient, add deliveries to opening stock, then subtract closing stock. Exclude stock used for other products.</p>
+   <div class="cupPair"><label>Count by<select id="cupBasis"><option value="made">Cups made</option><option value="sold">Cups sold (POS)</option></select></label><label>Number of cups<input id="cupCount" inputmode="numeric" maxlength="7" placeholder="e.g. 100"></label></div>
+   <p id="cupTip"></p>
+   <div class="cupActions"><button id="cupExample">Try 100 lattes</button><button id="cupClear">Clear batch</button></div>
+  </div>
+  <div>
+   <h3>Ingredients used</h3>
+   <p>Enter totals for all cups. Use AUD excluding GST. For beans and milk, enter the price per kg or litre.</p>
+   <div id="cupRows"></div>
+   <button id="cupAdd">+ Add ingredient</button>
+   <div class="cupBill" role="status" aria-atomic="true"><small id="cupSource"></small><strong id="cupAverage"></strong><span id="cupTotal"></span></div>
+   <p>Only listed ingredients are included. Figures stay in this tab until you clear them or reload.</p>
+   <button id="cupApply" disabled>Use cost in pricing ↓</button>
+  </div>
+ </div>`
+ $('pricePlan').prepend(guide)
+ guide.open=location.hash==='#simulate'&&new URLSearchParams(location.search).get('cup')==='1'
+ const list=$('cupRows'), count=$('cupCount'), basis=$('cupBasis')
+ const num=s=>/^\d{1,7}(?:\.\d{1,4})?$/.test(s.trim())?Number(s):NaN
+ const fmt=n=>n.toLocaleString('en-AU',{maximumFractionDigits:4})
+ const aud=n=>'A$'+n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2})
+ let example=false,average=null
+ function calculate(){
+   const cups=/^\d+$/.test(count.value)?Number(count.value):0
+   const sold=basis.value==='sold'
+   $('cupTip').textContent=sold?'Enter drink quantities from your POS, excluding refunds. Waste and unsold drinks raise the cost per sale.':'Include staff drinks and remakes you made. Waste can raise the average above your basket dose.'
+   let total=0,valid=cups>0
+   for(const line of list.children){
+     const [name,quantity,rate]=line.querySelectorAll('input')
+     const unit=line.querySelector('select').value
+     const large=unit==='kg'||unit==='L'
+     const base=unit==='kg'?'g':unit==='L'?'mL':unit
+     const used=num(quantity.value),price=num(rate.value)
+     const cost=used*price/(large||unit==='each'?1:1000)
+     const ok=name.value.trim()&&used>0&&price>0&&(unit!=='each'||Number.isInteger(used))
+     line.querySelector('.cupRate').textContent='A$ / '+(base==='g'?'kg':base==='mL'?'L':'item')
+     line.querySelector('output').textContent=!ok?'Enter a name, positive quantity and price.'+(unit==='each'?' Use whole items.':''):
+       aud(cost)+' total'+(cups?' · '+fmt(used*(large?1000:1)/cups)+' '+(base==='each'?'items':base)+' / cup · '+fmt(cost*100/cups)+'¢ / cup':'')
+     if(!ok)valid=false
+     else total+=cost
+   }
+   average=valid?total/cups:null
+   $('cupSource').textContent=(example?'Example batch · ':'')+'Ingredients · AUD ex GST'
+   $('cupAverage').textContent=!cups?'Enter a whole cup count above zero':!valid?'Complete each ingredient':aud(average)+' per cup '+basis.value
+   $('cupTotal').textContent=valid?aud(total)+' across '+fmt(cups)+' cups · '+fmt(average*100)+'¢ each':''
+   $('cupApply').disabled=!valid||average<0.005||average>=999999
+ }
+ function add(name='',quantity='',unit='g',price=''){
+   const row=el('div',{class:'cupRow'})
+   row.innerHTML=`<div class="cupName"><label>Ingredient<input maxlength="48" placeholder="e.g. Milk"></label><button>Remove</button></div>
+    <div class="cupAmounts"><label>Total used<input inputmode="decimal" maxlength="12"></label><label>Unit<select><option>g</option><option>kg</option><option>mL</option><option>L</option><option>each</option></select></label><label><span class="cupRate"></span><input inputmode="decimal" maxlength="12"></label></div><output></output>`
+   const inputs=row.querySelectorAll('input')
+   inputs[0].value=name
+   inputs[1].value=quantity
+   inputs[2].value=price
+   row.querySelector('select').value=unit
+   const remove=row.querySelector('button')
+   if(!list.children.length)remove.hidden=true
+   remove.onclick=()=>{row.remove();calculate();$('cupAdd').focus()}
+   list.append(row)
+   return inputs[0]
+ }
+ function reset(sample){
+   example=sample
+   list.replaceChildren()
+   count.value=sample?'100':''
+   basis.value='made'
+   if(sample){
+     add('Coffee beans','1800','g','36')
+     add('Milk','18','L','2')
+   }else add('Coffee beans')
+   calculate()
+ }
+ $('cupAdd').onclick=()=>{add().focus();calculate()}
+ $('cupClear').onclick=()=>{reset(false);count.focus()}
+ $('cupExample').onclick=()=>{
+   if((count.value||list.children.length>1||[...list.querySelectorAll('input')].some((i,k)=>k?i.value:i.value!=='Coffee beans'))&&!confirm('Replace this batch with the latte example?'))return
+   reset(true)
+ }
+ guide.oninput=calculate
+ $('cupApply').onclick=()=>{
+   const field=$('singleItem').querySelector('[name=cost]')
+   if(field.value&&!confirm('Replace the current item cost with the batch average rounded to cents?'))return
+   $('singleItem').open=true
+   field.value=(Math.round((average+Number.EPSILON*average)*100)/100).toFixed(2)
+   $('priceSource').textContent=example?'Example batch':'Batch'
+   updatePlan()
+   field.focus()
+   field.scrollIntoView({block:'center'})
+ }
+ reset(false)
+}
+setupCupGuide()
