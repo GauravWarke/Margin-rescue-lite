@@ -34,7 +34,7 @@ const HEADER_ALIASES = {
   pack_size: ["pack_size", "size", "pack_qty", "pack_quantity"],
   unit: ["unit", "uom", "units", "pack_unit"],
   pack_count: ["pack_count", "count", "per_pack", "units_per_pack", "multiplier"],
-  price: ["pack_price","unit_price","line_total"], packs:["packs_ordered"], basis:["price_unit"], gst:["gst_basis"],
+  grade:["grade"], price: ["pack_price","unit_price","line_total"], packs:["packs_ordered"], basis:["price_unit"], gst:["gst_basis"],
 };
 
 export function mapHeaders(headerRow) {
@@ -66,6 +66,7 @@ export function parseInvoice(text, label = "Invoice", single=false, tax=null) {
     const raw = rows[r];
     if(raw.length!==rows[0].length){errors.push("Check column count on row "+(r+1));continue}
     const get = (k) => (map[k] === undefined ? "" : (raw[map[k]] ?? "").trim());
+    if(get("invoice_date")&&!dayOK(get("invoice_date"))){errors.push("Row "+(r+1)+": use YYYY-MM-DD for invoice dates.");continue}
     const item = get("item");
     const size = parseNumber(get("pack_size"));
     const count = map.pack_count === undefined ? 1 : parseNumber(get("pack_count"));
@@ -80,6 +81,7 @@ export function parseInvoice(text, label = "Invoice", single=false, tax=null) {
     }
     if (!item) { errors.push(`Row ${r + 1}: no item name, skipped.`); continue; }
     const pack=normaliseQuantity({size,count,unit,price});
+    if(get("packs")&&!/^[1-9]\d{0,5}$/.test(get("packs"))){errors.push("Row "+(r+1)+": check whole packs ordered.");continue}
     if(kind==="line_total"){
       const packs=parseNumber(get("packs"));
       if(!Number.isInteger(packs)||packs<=0||get("packs").includes("$")){errors.push("Row "+(r+1)+": line_total needs a positive whole packs_ordered.");continue}
@@ -90,7 +92,7 @@ export function parseInvoice(text, label = "Invoice", single=false, tax=null) {
       price=price*pack.baseQty/per.baseQty;
     }
     lines.push({
-      kind,basis,ordered:kind==="line_total"?parseNumber(get("packs")):null,
+      kind,basis,grade:get("grade"),ordered:get("packs")?parseNumber(get("packs")):null,
       id: `${label[0]}${r}`,
       row: r + 1,
       raw: raw.source,
@@ -99,7 +101,7 @@ export function parseInvoice(text, label = "Invoice", single=false, tax=null) {
   }
   const groups=new Map();
   for(const l of lines){
-    const key=l.item.toLowerCase().split(/\s+/).sort().join(" ");
+    const key=l.grade.toLowerCase()+"|"+l.item.toLowerCase().split(/\s+/).sort().join(" ");
     if(groups.has(key))l.duplicate=groups.get(key).duplicate=true;
     groups.set(key,l);
   }
@@ -190,6 +192,7 @@ export const MAYBE = 0.4;
 export function matchLines(a, b) {
   const pairs = [];
   for (const la of a) for (const lb of b) {
+    if((la.grade||"").trim().toLowerCase()!==(lb.grade||"").trim().toLowerCase())continue;
     const code=!!la.sku && la.sku===lb.sku
     const alias=la.aliases?.includes(lb.item.toLowerCase().trim().replace(/\s+/g,' '))
     const s = code||alias ? 1 : similarity(la.item, lb.item);
@@ -220,6 +223,8 @@ export function matchLines(a, b) {
 export function compareMatch(m) {
   const qa = normaliseQuantity(m.a), qb = normaliseQuantity(m.b);
   const out = { ...m, reliable: false, reason: "", flags: [] };
+  if((m.a.grade||"").trim().toLowerCase()!==(m.b.grade||"").trim().toLowerCase()){out.reason="Check product grades.";return out}
+  if(m.a.invoiceDate&&m.b.invoiceDate&&m.a.invoiceDate>=m.b.invoiceDate){out.reason="Check dates. The previous invoice must be earlier.";return out}
   if(m.a.sku&&m.b.sku&&m.a.sku!==m.b.sku)out.flags.push("Different product codes · verify the variant");
   if(m.a.duplicate||m.b.duplicate){out.reason="Duplicate product. Resolve repeated rows or add variant names before comparing.";return out}
   if(m.a.basis!==m.b.basis){out.reason="GST bases differ.";return out}
@@ -398,7 +403,7 @@ export function orderCheck(row,offer,terms){
 }
 
 // Preserve every raw row. Only the header is translated.
-export const csvRoles=['item','invoice_date','sku','pack_size','unit','pack_count','pack_price','unit_price','price_unit','line_total','packs_ordered','gst_basis'];
+export const csvRoles=['item','invoice_date','sku','grade','pack_size','unit','pack_count','pack_price','unit_price','price_unit','line_total','packs_ordered','gst_basis'];
 export function suggestRoles(header){
  const common={itemcode:'sku',itemdescription:'item',unitamount:'unit_price',lineamount:'line_total',quantity:'packs_ordered',product_description:'item',sku_name:'item',product_name:'item',size_per_unit:'pack_size',measure:'unit',pack_uom:'unit',units_per_case:'pack_count',case_price:'pack_price',price_per_pack:'pack_price',rate_unit:'price_unit',ordered_packs:'packs_ordered',gst_status:'gst_basis'};
  return header.map(name=>{
@@ -414,7 +419,7 @@ export function translateCSV(rows,roles){
  if(new Set(active).size!==active.length||active.some(r=>!csvRoles.includes(r)))throw Error('Use each role only once.');
  if(header.some((h,i)=>/gst|tax/i.test(h)&&roles[i]!=='gst_basis'))throw Error('Map the GST field to GST basis. Use inc, ex or free on every row.');
  if(!['item','unit','pack_size'].every(k=>active.includes(k))||active.filter(k=>['unit_price','pack_price','line_total'].includes(k)).length!==1)throw Error('Select product, size, measure and exactly one price basis.');
- if(active.includes('unit_price')!==active.includes('price_unit')||active.includes('line_total')!==active.includes('packs_ordered'))throw Error('Pair unit price with its rate unit, or line total with packs ordered.');
+ if(active.includes('unit_price')!==active.includes('price_unit')||(active.includes('line_total')&&!active.includes('packs_ordered')))throw Error('Pair unit price with its rate unit, or line total with packs ordered.');
  if(suggestRoles(header).includes('pack_count')&&!active.includes('pack_count'))throw Error('Map the pack count supplied in this file.');
  return [roles.map((v,i)=>v||'unused_'+i).join(','),...rows.slice(1).map(r=>r.source)].join('\n');
 }

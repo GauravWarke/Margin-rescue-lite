@@ -28,14 +28,16 @@ export function purchase(meta,items,records){
      const cost=cents(v.price)
      subtotal+=cost*ordered
      requireValue(Number.isSafeInteger(subtotal)&&subtotal<=9999999999,'Check the order quantity or price.')
-     const b={item:v.item,sku:v.sku,size:Number(v.size),count,unit:v.unit,ordered,price:cost/100,row:v.row}
-     const match=prior.find(p=>b.sku?p.sku===b.sku:!p.sku&&clean(p.item)===clean(b.item))
+     const b={item:v.item,sku:v.sku,grade:(v.grade||'').trim(),size:Number(v.size),count,unit:v.unit,ordered,price:cost/100,row:v.row}
+     const candidates=prior.filter(p=>clean(p.grade||'')===clean(b.grade)&&(b.sku?p.sku===b.sku:!p.sku&&clean(p.item)===clean(b.item)))
+     requireValue(candidates.length<=1,'Ambiguous product. Compare the original invoices first.')
+     const match=candidates[0]
      requireValue(!match||clean(match.item)===clean(b.item),'Product name changed for this code. Review the two invoices before matching.')
      requireValue(!match||match.invoiceDate<date,'This item already has a price on this date. Check for a duplicate.')
-     const a=match?{item:match.item,sku:match.sku,size:match.size,unit:match.unit,count:match.count,price:match.price,ordered:match.ordered,row:match.row}:null
+     const a=match?{item:match.item,grade:match.grade||'',sku:match.sku,size:match.size,unit:match.unit,count:match.count,price:match.price,ordered:match.ordered,row:match.row}:null
      const check=compareMatch({a:a||b,b})
      requireValue(check.reliable,check.reason)
-     return {a,b,priorDate:match?.invoiceDate||null,usage:null,events:[]}
+     return {a,b,priorRef:match?.reference||null,priorDate:match?.invoiceDate||null,usage:null,events:[]}
    }catch(e){throw Error('Item '+(i+1)+' · '+e.message)}
  })
  const freight=charge(meta.freight),discount=charge(meta.discount)
@@ -54,7 +56,7 @@ export function readTable(rows,roles){
  rows[0].forEach((h,i)=>{if(/gst|tax/i.test(h))requireValue(roles[i]==='gst_basis','Map GST and check each row.')})
  const items=rows.slice(1).map((r,i)=>{
    const get=k=>(r[roles.indexOf(k)]||'').trim()
-   return {row:i+2,item:get('item'),sku:get('sku'),size:get('pack_size'),count:get('pack_count'),ordered:get('packs_ordered'),
+   return {row:i+2,item:get('item'),grade:get('grade'),sku:get('sku'),size:get('pack_size'),count:get('pack_count'),ordered:get('packs_ordered'),
       unit:get('unit'),price:get('pack_price').replace(/^A?\$/,''),date:get('invoice_date'),tax:get('gst_basis')}
  })
  for(const [field,role] of [['tax','gst_basis'],['date','invoice_date']]){

@@ -17,11 +17,11 @@ export function cents(s){
 }
 function pack(l){
  const {item,row,count,size,unit,price,ordered,sku}=l
- return {item,row,count,size,unit,price,ordered:ordered??null,sku:sku||''}
+ return {item,row,count,size,unit,price,grade:l.grade||'',invoiceDate:l.invoiceDate||null,ordered:ordered??null,sku:sku||''}
 }
 export function snapshot(meta,rows,usage){
  return {...meta,id:crypto.randomUUID(),created:new Date().toISOString(),lines:rows.map(r=>({
-   a:pack(r.a),b:pack(r.b),usage:usage[rowKey(r)]??null,events:[]
+   a:pack(r.a),b:pack(r.b),priorRef:r.a.reference||null,usage:usage[rowKey(r)]??null,events:[]
  }))}
 }
 export function validate(records){
@@ -47,6 +47,7 @@ export function validate(records){
    if(r.intake)check(Number.isSafeInteger(l.b.ordered)&&l.b.ordered>0&&(!l.a||(/^\d{4}-\d\d-\d\d$/.test(l.priorDate)&&Number.isFinite(Date.parse(l.priorDate))&&l.priorDate<r.date)))
    if(l.a===null)check(r.intake===true&&!r.sample&&l.usage===null&&l.events.length===0)
    for(const p of l.a===null?[l.b]:[l.a,l.b]){
+    check((p.grade===undefined||typeof p.grade==='string'&&p.grade.length<=80)&&(!p.invoiceDate||/^\d{4}-\d\d-\d\d$/.test(p.invoiceDate)&&Number.isFinite(Date.parse(p.invoiceDate))))
     check(validText(p.item,500)&&validText(p.unit,30)&&typeof p.sku==='string'&&p.sku.length<=100&&
       Number.isSafeInteger(p.row)&&p.row>0&&Number.isSafeInteger(p.count)&&
       (p.ordered===null||Number.isSafeInteger(p.ordered)&&p.ordered>0)&&normaliseQuantity(p).ok)
@@ -54,9 +55,11 @@ export function validate(records){
    const m=compareMatch(l.a===null?{a:l.b,b:l.b}:l)
    check(m.reliable&&m.unitA>0&&m.unitB>0&&Number.isFinite(m.pct)&&Number.isFinite(m.unitB)&&Number.isFinite(m.unitA)&&
      (l.usage===null||Number.isFinite(l.usage)&&l.usage>0&&l.usage<=1e9))
-   const product=l.b.sku?'sku:'+l.b.sku:'item:'+clean(l.b.item)
+   const product=key(clean(l.b.grade||''),l.b.sku?'sku:'+l.b.sku:'item:'+clean(l.b.item))
    check(!products.has(product),'Repeated product. Check the invoice lines.')
    products.add(product)
+   if(l.priorRef!=null)check(validText(l.priorRef,80))
+   if(l.revisions!==undefined)check(Array.isArray(l.revisions)&&l.revisions.length<=100&&l.revisions.every(e=>validText(e.reason,160)&&typeof e.at==='string'&&Number.isFinite(Date.parse(e.at))&&Number.isFinite(e.price)&&e.price>0&&(e.ordered===null||Number.isSafeInteger(e.ordered)&&e.ordered>0)&&(e.usage===null||Number.isFinite(e.usage)&&e.usage>0)))
    check(Array.isArray(l.events)&&l.events.length<500)
    let verified=false,status='Detected'
    for(const e of l.events){
@@ -88,7 +91,7 @@ export function analyse(records){
  const tracks=new Map(),findings=[]
  for(const r of [...records].sort((a,b)=>a.date.localeCompare(b.date)||a.created.localeCompare(b.created))){
   for(const l of r.lines){
-   const m=compareMatch(l.a===null?{a:l.b,b:l.b}:l),name=p=>key(group(r),m.displayUnit,p.sku?'sku':'item',p.sku||clean(p.item))
+   const m=compareMatch(l.a===null?{a:l.b,b:l.b}:l),name=p=>key(group(r),clean(p.grade||""),m.displayUnit,p.sku?'sku':'item',p.sku||clean(p.item))
    if(r.intake){
      m.b={...l.b,invoiceDate:r.date}
      if(l.a)m.a={...l.a,invoiceDate:l.priorDate}
@@ -142,9 +145,35 @@ export function reference(records,id){
    used.add(k)
    const p=f.l.b
    const aliases=[...new Set([f,...f.points].flatMap(x=>[clean((x.l.a??x.l.b).item),clean(x.l.b.item)]))]
-   lines.push({...p,aliases,invoiceDate:f.r.date,id:'H'+lines.length,basis:r.tax,kind:'saved pack',raw:
+   lines.push({...p,reference:f.r.ref,aliases,invoiceDate:f.r.date,id:'H'+lines.length,basis:r.tax,kind:'saved pack',raw:
     [f.r.ref,f.r.date,'row '+p.row,p.item,p.count+' × '+p.size+' '+p.unit,'AUD '+p.price].join(' · ')})
  }
  check(lines.length<=300,'More than 300 saved products. Use two invoice files instead.')
  return {record:r,lines}
+}
+
+// Corrections never silently reprice a later purchase or change a linked recovery.
+export function revise(records,r,l,fields){
+ const i=records.indexOf(r), j=r.lines.indexOf(l)
+ check(i>=0&&j>=0&&!r.sample,'Reopen the saved purchase.')
+ const next=structuredClone(records), bill=next[i], line=bill.lines[j]
+ const reason=fields.reason.trim()
+ check(validText(reason,160),'Enter a reason for this change.')
+ const usage=fields.usage===''?null:Number(fields.usage)
+ check(usage===null||(/^\d+(\.\d+)?$/.test(fields.usage)&&usage>0&&usage<=1e9),'Check weekly use.')
+ const prior={at:new Date().toISOString(),reason,usage:l.usage,price:l.b.price,ordered:l.b.ordered,total:r.total??null}
+ line.usage=usage
+ if(r.intake){
+  check(/^[1-9]\d{0,5}$/.test(fields.ordered),'Enter whole packs bought.')
+  const price=cents(fields.price), ordered=Number(fields.ordered)
+  if(price!==Math.round(l.b.price*100)||ordered!==l.b.ordered){
+   check(!l.events.length&&!records.some(x=>group(x)===group(r)&&x.date>r.date),'This purchase has later history or linked actions. Only weekly use can change.')
+   bill.subtotal+=price*ordered-Math.round(l.b.price*100)*l.b.ordered
+   bill.total=cents(fields.total)
+   Object.assign(line.b,{price:price/100,ordered})
+  }else check(cents(fields.total)===r.total,'Check the bill total.')
+ }
+ check(usage!==l.usage||line.b.price!==l.b.price||line.b.ordered!==l.b.ordered,'No values changed.')
+ ;(line.revisions??=[]).push(prior)
+ return validate(next)
 }

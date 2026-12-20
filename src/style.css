@@ -365,7 +365,7 @@ legend{font:700 19px Roast,Georgia}
 #results{scroll-margin-top:15px}
 :focus-visible{outline:3px solid #bd5314;outline-offset:3px}
 @media(max-width:500px){.choices .btn{padding:11px;font-size:13px}.jump button{min-height:44px}#manual fieldset{padding:10px}.fields{gap:12px}}
-@media print{body>*:not(#paper){display:none!important}#paper[hidden]{display:block!important;color:black;background:white;font:12pt sans-serif}#paper section{break-inside:avoid;border-top:1px solid #999}body{background:white}}
+@media print{body>*:not(#paper):not(.impactPrint){display:none!important}#paper[hidden]{display:block!important;color:black;background:white;font:12pt sans-serif}#paper section{break-inside:avoid;border-top:1px solid #999}body{background:white}}
 #reviewPane>.format{margin:22px 0}
 #linkStatus{color:var(--accent)}
 #manual .fields label,#reviewPane .fields label{overflow-wrap:anywhere}
@@ -1373,4 +1373,31 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
  #intake .billGrid{grid-template-columns:100%;gap:10px}
  .startBusiness,.startBusiness+.startBusiness{font-size:13px}
  .startBusiness+.startBusiness{margin-left:6px}
+}
+
+/* Purchase impact */
+.impactPanel,.correction{margin:1.3rem 0;padding:clamp(14px,2vw,28px);color:#3e271b;background:#fffaf2;border:1px solid #decdbb;border-radius:20px;min-width:0;overflow-wrap:anywhere}
+.impactPanel h3{font-size:clamp(22px,2vw,32px);margin:0 0 .6rem}
+.impactPanel p,.impactPanel small{color:#694c38;line-height:1.55}
+.impactPanel .impactCaption{font-size:.92rem}
+.impactTiles,.impactFields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));margin:16px 0}
+.impactTiles>div{padding:16px;border-radius:14px;background:#f3e7d9;display:grid;gap:5px;align-content:start}
+.impactTiles>div:first-child{background:#49291b;color:#fff8ed}
+.impactTiles>div:first-child small{color:#f8ddc4}
+.impactTiles strong{font:700 clamp(22px,2.1vw,32px) Fraunces,Georgia,serif;color:inherit}
+.impactFields label,.correction label{display:grid;gap:6px;font-weight:700;min-width:0;font-size:.95rem}
+.impactFields label[hidden]{display:none}
+.impactPanel .impactFields :is(input,select),.correction input{width:100%;min-width:0;min-height:46px;padding:9px;border-radius:10px;border:1px solid #af9079;background:#fff;color:#392015;font:inherit;font-weight:400}
+.impactPanel details,.impactPanel .cta{border-top:1px solid #dcc7b3;margin:10px 0 0;padding:12px 0 0}
+.impactPanel summary,.correction summary{cursor:pointer;font-weight:700;padding:6px 0;min-height:40px}
+.impactPanel .impactList summary{display:flex;justify-content:space-between;gap:14px}
+.impactList summary span:before{content:'＋ ';color:#88512f}
+.impactList details[open] summary span:before{content:'− '}
+.impactList summary b{text-align:right;color:#83421d}
+.impactPanel output{display:block;white-space:pre-line;line-height:1.65;color:#432c1d;font-weight:700}
+.impactPrint{display:none}
+@media print{
+ body:has(.impactPrint) #paper[hidden],body:has(.impactPrint)>:not(.impactPrint){display:none!important}
+ body:has(.impactPrint),body:has(.impactPrint) .impactPrint{display:block!important;position:static!important;height:auto!important;overflow:visible!important;background:white;color:black}
+ .impactPrint section{break-inside:avoid;overflow-wrap:anywhere;font:11pt/1.35 sans-serif}
 }

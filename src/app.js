@@ -1,5 +1,6 @@
+import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
-import {analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
+import {revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
 import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
@@ -215,7 +216,7 @@ function buildRow(r) {
   const showNums = r.reliable && (st === "up" || st === "down" || st === "same");
   const sameName = r.a.item.toLowerCase() === r.b.item.toLowerCase();
   const trow = el("button", { class: "trow", "aria-expanded": String(open), onclick: () => toggleEvidence(trow,r,st) },
-    el("span", { class: "name" }, r.b.item, el("small", { text: sameName ? `${r.a.size}${r.a.count > 1 ? " x" + r.a.count : ""} ${r.a.unit}` : `was: ${r.a.item}` })),
+    el("span", { class: "name" }, r.b.item+(r.b.grade?" · "+r.b.grade:""), el("small", { text: sameName ? `${r.a.size}${r.a.count > 1 ? " x" + r.a.count : ""} ${r.a.unit}` : `was: ${r.a.item}` })),
     el("span", { class: "num", text: showNums ? `${unitMoney(r.unitA)} / ${r.displayUnit}` : "-" }),
     el("span", { class: "num", text: showNums ? `${unitMoney(r.unitB)} / ${r.displayUnit}` : "-" }),
     chip,
@@ -341,6 +342,7 @@ $('offsetFields').oninput=()=>{
 };
 
 function renderImpactOnly() {
+  if(globalThis.matchMedia)activeImpact()
   const s = summarise(state.result.rows, state.decisions, state.usage);
   const box = $("impact");
   $("costSource").textContent = state.sample ? "Sample invoices · AUD" : "Your invoices · AUD";
@@ -763,6 +765,7 @@ $('save').onclick=async ()=>{
    if(!date||!venue||!vendor||!meta.ref)throw Error('Enter the venue, supplier, date and invoice number.')
    if(state.prior&&(seriesId(meta)!==seriesId(state.prior)||date<=state.prior.date))
      throw Error('Use the saved venue and supplier with a newer invoice date.')
+   if(!state.sample&&eligible().some(m=>(m.b.invoiceDate&&m.b.invoiceDate!==date)||(m.a.invoiceDate&&m.a.invoiceDate>=date)))throw Error('Check the current invoice date and make sure the previous prices are older.')
    const record=snapshot(meta,eligible(),state.usage)
    await persist([...records,record])
    watchTab='alerts';syncWatch(seriesId(record));$('watchSave').open=false
@@ -828,6 +831,7 @@ function historyView(){
  if(empty){list.append(el('a',{href:'#purchase',class:'btn ghost',text:'Enter one purchase'}));return}
  if(all[0]?.r.intake){
    const bill=all[0].r
+   panel.append(el('a',{href:'#shift',class:'btn ghost',text:'View purchase impact →'}))
    panel.append(bodyLine(bill.source+' · '+bill.date+' · '+amount(bill.subtotal)+' goods + '+amount(bill.freight)+' freight − '+amount(bill.discount)+' discount = '+amount(bill.total)),el('a',{class:'btn ghost',href:'#purchase',text:'Record next purchase →'}))
  }
  if(all.length&&all.every(f=>f.l.a===null)&&watchTab!=='benefits')$('watchHint').textContent='Waiting for next purchase. Use a newer bill from this supplier to compare.'
@@ -841,16 +845,16 @@ function historyView(){
    for(const f of view.slice(shown,shown+30)){
      const {r,l,m,recovery}=f
      if(l.a===null){
-       list.append(el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+' · Starting price'}),
+       list.append(el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · Starting price'}),
           el('span',{text:r.date+' · '+r.ref+' · '+unitMoney(m.unitB)+'/'+m.displayUnit})),
           bodyLine(l.b.ordered+' pack(s) bought · '+l.b.count+' × '+l.b.size+' '+l.b.unit+' · '+money(l.b.price)+' per pack · Source row '+l.b.row),
-          bodyLine('First purchase. No earlier price to compare.')))
+          bodyLine('First purchase. No earlier price to compare.'),correction(f)))
        continue
      }
      const tag=f.tags.join(' · ')||'Price check'
      const sub=recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
        tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
-     const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+' · '+pctText(m.pct)}),
+     const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+pctText(m.pct)}),
        el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)+' · Check the maths'})))
      card.ontoggle=()=>{if(card.open&&card.childElementCount===1)expandFinding(card,f)}
      list.append(card)
@@ -860,6 +864,7 @@ function historyView(){
  more.onclick=batch;batch()
 }
 function expandFinding(card,f){
+ card.append(correction(f))
  const {r,l,m,agreement}=f
  const rate=x=>unitMoney(x)+'/'+m.displayUnit
  const desc=p=>p.item+' · row '+p.row+' · '+p.count+' × '+p.size+' '+p.unit+' at '+unitMoney(p.price)+(p.sku?' · '+p.sku:'')
@@ -1268,7 +1273,7 @@ function photoPanel(k,box){
        lines.append(el('button',{type:'button',class:'btn ghost',text:'Use line · '+line,onclick:()=>{
          if($('basis').value!=='pack_price'){note.textContent='Only use this suggestion for whole-pack prices. Otherwise enter the fields manually.';return}
          for(const [key,v] of Object.entries(fields))$(k+'_'+key).value=v;
-         panel.dataset.filled='yes';panel.dataset.line=line;check.checked=false;
+         $(k+'_ordered').value='';panel.dataset.filled='yes';panel.dataset.line=line;check.checked=false;
          file.dispatchEvent(new Event('input',{bubbles:true}));note.textContent='Verify the suggested values below before checking the box.';
        }}));
      }
@@ -1400,6 +1405,7 @@ function releaseUI(){
      const field=el('input',{id:k+'_'+key,inputmode:[1,3,4].includes(i)?'decimal':'text',maxlength:100});
      grid.append(el('label',{},el('span',{id:k+'_'+key+'Label',text:['Product & variant','Size per unit','Unit (kg, g, L, mL, each, dozen)','Units per pack','Price (AUD)',''][i]}),field));
    }
+   grid.append(el('label',{},'Packs bought (optional)',el('input',{id:k+'_ordered',inputmode:'numeric',maxlength:6})))
    photoPanel(k,box);box.append(grid);$('pair').append(box);
  }
  $('manual').addEventListener('input',reset);
@@ -1407,7 +1413,8 @@ function releaseUI(){
    for(const k of ['a','b']){
      $(k+'_extraLabel').textContent=$('basis').value==='line_total'?'Packs ordered':'Rate unit (e.g. kg)';
      $(k+'_extra').parentElement.hidden=$('basis').value==='pack_price';
-     $(k+'_price').value=$(k+'_extra').value='';
+     $(k+'_ordered').parentElement.hidden=$('basis').value==='line_total'
+     $(k+'_ordered').value=$(k+'_price').value=$(k+'_extra').value='';
    }
  };
  $('basis').onchange();
@@ -1422,7 +1429,12 @@ function releaseUI(){
    }
    const kind=$('basis').value;
    const n=kind==='pack_price'?5:6;
-   const csv=k=>['item','pack_size','unit','pack_count',kind,kind==='line_total'?'packs_ordered':'price_unit'].slice(0,n).join(',')+'\n'+cols.slice(0,n).map(c=>'"'+$(k+'_'+c).value.replaceAll('"','""')+'"').join(',');
+   const csv=k=>{
+    const header=['item','pack_size','unit','pack_count',kind,kind==='line_total'?'packs_ordered':'price_unit'].slice(0,n)
+    const fields=cols.slice(0,n)
+    if(kind!=='line_total'){header.push('packs_ordered');fields.push('ordered')}
+    return header.join(',')+'\n'+fields.map(c=>'"'+$(k+'_'+c).value.replaceAll('"','""')+'"').join(',');
+   }
    run(csv('a'),csv('b'),false,true,$('manualTax').value);
    if(!$('errors').hidden)$('errors').scrollIntoView({block:'center'});
  };
@@ -1931,7 +1943,7 @@ function visit(next,restore=false){
  document.body.dataset.screen=next;
  // Dock help beside the breadcrumb so it cannot cover live pricing results.
  const help=$('askGuide')
- if(next==='simulate'||next==='purchase')$('crumbs').append(help)
+ if(['simulate','purchase','insights','ledger','shift'].includes(next))$('crumbs').append(help)
  else if(help.parentNode===$('crumbs'))document.body.append(help)
  $('journey').hidden=!front;$('workspace').hidden=front;
  document.querySelector('.foot').hidden=front;
@@ -1944,6 +1956,7 @@ function visit(next,restore=false){
    return;
  }
  if(next==='ledger')saveInfo();
+ if(next==='shift'&&$('savedImpact'))overview($('savedImpact'),records,nextStep,deskDownload)
  const data=!$('results').hidden;
  const result=resultScreens.includes(next),buy=buyingScreens.includes(next),input=inputScreens.includes(next);
  const missing=(result||buy||next==='quotes')&&!data&&next!=='simulate';
@@ -2239,6 +2252,7 @@ function draw(note=''){
  }
  root.innerHTML='<div class="vShell"><aside><nav aria-label="Business">'+[5,0,1,4].map(i=>action(i,i===5?'Shift summary':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav></aside><div class="vBody"><div class="vTop"><span>'+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
  '<div class="vTools"><button type="button" class="feedbackOpen">Give feedback</button><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
+ if(tab===5){const report=document.createElement("section"); report.className="impactPanel";report.id="savedImpact";root.querySelector(".vTitle").after(report);overview(report,records,nextStep,deskDownload)}
  wireImport();el('business').onchange=e=>{switchView(+e.target.value);draw()};
  el('restoreFile').onchange=async e=>{
  const file=e.target.files[0],entry=e.target;if(!file)return;
@@ -2661,6 +2675,7 @@ function setupPurchase(){
    const row=el('fieldset',{class:'billGrid'})
    row.innerHTML=`<legend>Purchase item</legend>
     <label>Product<input name="item" maxlength="160" placeholder="Coffee beans"></label>
+    <label>Grade or variant (optional)<input name="grade" maxlength="80" placeholder="e.g. Premium"></label>
     <label>Code (optional)<input name="sku" maxlength="80"></label>
     <label>Size per unit<input name="size" inputmode="decimal" placeholder="e.g. 900"></label>
     <label>Measure<select name="unit"><option value="">Choose unit</option><option>g</option><option>kg</option><option>mL</option><option>L</option><option>each</option><option>dozen</option></select></label>
@@ -2709,7 +2724,7 @@ function setupPurchase(){
    $('reviewBill').disabled=false
  }
  function map(rows,roles){
-   const choices=['item','sku','pack_size','unit','pack_count','packs_ordered','pack_price','gst_basis','invoice_date']
+   const choices=['item','sku','grade','pack_size','unit','pack_count','packs_ordered','pack_price','gst_basis','invoice_date']
    const grid=el('div',{class:'billGrid'})
    const selects=rows[0].map((h,i)=>{
      const sel=el('select')
@@ -2776,7 +2791,7 @@ function setupPurchase(){
      check.append(el('strong',{text:amount(reviewed.total)+' · Total matches'}))
      for(const l of reviewed.lines){
        const m=compareMatch({a:l.a||l.b,b:l.b})
-       check.append(bodyLine(l.b.item+' · '+(l.a?l.priorDate+' · '+unitMoney(m.unitA)+' → '+unitMoney(m.unitB)+'/'+m.displayUnit+' · '+pctText(m.pct):unitMoney(m.unitB)+'/'+m.displayUnit+' · Waiting for next purchase')))
+       check.append(bodyLine(l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+(l.a?l.a.count+' × '+l.a.size+' '+l.a.unit+' → ':'')+l.b.count+' × '+l.b.size+' '+l.b.unit+' · '+(l.a?l.priorDate+' · '+unitMoney(m.unitA)+' → '+unitMoney(m.unitB)+'/'+m.displayUnit+' · '+pctText(m.pct):unitMoney(m.unitB)+'/'+m.displayUnit+' · Waiting for next purchase')))
      }
      $('billPrivacy').textContent=storageError?storageError:savedCopy===null?'Tab only. Reloading clears history. Enable device storage in Business settings to keep prices.':'Confirmed prices will be kept on this device. The file is never saved.'
      $('billApproval').hidden=false
@@ -2796,3 +2811,41 @@ function setupPurchase(){
  reset()
 }
 setupPurchase()
+
+function correction(f){
+ const {r,l,m}=f
+ const box=el('details',{class:'correction'},el('summary',{text:'Check history or correct values'}))
+ if(r.sample)return bodyLine('Example history · Use real purchases to record corrections.')
+ for(const v of l.revisions||[])box.append(bodyLine(v.at.slice(0,10)+' · Before edit · '+(v.ordered??'Unknown')+' packs · '+unitMoney(v.price)+' per pack · weekly use '+(v.usage??'unknown')+(v.total==null?'':' · bill '+amount(v.total))+' · '+v.reason))
+ const inputs={}, msg=el('p',{role:'status'})
+ function field(key,name,value=''){
+  inputs[key]=el('input',{value, maxlength:key==='reason'?160:18})
+  box.append(el('label',{},name,inputs[key]))
+ }
+ if(r.intake){
+  box.append(bodyLine('Only the latest bill without linked actions can be repriced. Check the corrected total against your invoice.'))
+  field('ordered','Packs bought',l.b.ordered)
+  field('price','Pack price (AUD)',l.b.price.toFixed(2))
+  field('total','Full bill total (AUD)',(r.total/100).toFixed(2))
+ }
+ if(l.a)field('usage','Weekly use ('+m.displayUnit+')',l.usage??'')
+ field('reason','Reason for change')
+ box.append(el('button',{class:'btn',text:'Save correction',onclick:async()=>{
+  try{
+   const values={usage:'',...Object.fromEntries(Object.entries(inputs).map(([k,x])=>[k,x.value.trim()]))}
+   await persist(revise(records,r,l,values))
+   if($('priorPrices').value){$('priorPrices').value='';usePrior()}
+   syncWatch();note('Correction recorded. Open the item to review previous values.')
+  }catch(e){msg.textContent=e.message}
+ }}),msg)
+ return box
+}
+
+function activeImpact(){
+ const result=state.result
+ if(!result)return
+ const data=result.rows.map(m=>({m,track:rowKey(m),reason:isCounted(m,state.decisions)?'':'Review match',usage:state.usage[rowKey(m)],usageSource:usageSource(m)||'Entered',prior:m.a.invoiceDate,priorRef:m.a.reference}))
+ for(const b of result.onlyB)data.push({m:{b},reason:'Unmatched product'})
+ for(const x of data)Object.assign(x,{date:x.m.b.invoiceDate,vendor:state.prior?.vendor,venue:state.prior?.venue,tax:state.tax,source:state.sample?'Sample':x.m.b.kind})
+ showReport($('purchaseEvidence'),data,(state.sample?'Sample data · ':'')+comparisonPeriod()+' AUD · '+({inc:'GST included',ex:'GST excluded',free:'GST free',example:'Example prices'}[state.tax]),nextStep,deskDownload)
+}
