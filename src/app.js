@@ -1,3 +1,4 @@
+import {deviceHistory} from './history.js';
 import {analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
 import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
@@ -664,21 +665,50 @@ function unpack(raw){
  if(data.version!==1)throw Error('Choose a Cost monitor backup.')
  return validate(data.records)
 }
-try{
- savedCopy=localStorage.getItem(watchKey)
- if(savedCopy)records=unpack(savedCopy)
-}catch{note('Local history unavailable. Use a private session or restore a backup.')}
 function backup(rows){return JSON.stringify({version:1,records:rows})}
-function persist(next,remember=savedCopy!==null){
+let busy=false, storageError=''
+async function loadHistory(){
+ let legacy=null
+ try{
+   legacy=localStorage.getItem(watchKey)
+   const current=await deviceHistory()
+   if(current!==null){
+     records=unpack(current)
+     savedCopy=current
+     if(legacy!==null&&legacy!==current)throw Error('Two different histories found.')
+   }else if(legacy!==null){
+     records=unpack(legacy)
+     await deviceHistory({expected:null,data:legacy})
+     savedCopy=legacy
+   }
+   // Retire the old copy only after a successful commit, without deleting concurrent edits.
+   if(legacy!==null){
+     if(localStorage.getItem(watchKey)!==legacy)throw Error('Old history changed.')
+     localStorage.removeItem(watchKey)
+   }
+ }catch{
+   if(savedCopy===null&&legacy!==null){
+     try{records=unpack(legacy)}catch{}
+   }
+   storageError='Device history unavailable or conflicting. Existing copies are protected. Changes stay in this tab. Export before reloading.'
+   $('remember').disabled=true
+   $('erase').disabled=true
+ }
+}
+await loadHistory()
+async function persist(next,remember=savedCopy!==null){
+ if(busy)throw Error('A save is in progress. Try again shortly.')
  validate(next)
- if(backup(next).length>4000000)throw Error('Monitor full. Export a backup before clearing records.')
- if(remember||savedCopy!==null){
-   if(localStorage.getItem(watchKey)!==savedCopy)throw Error('Another tab changed the monitor. Export this tab and reload first.')
-   const data=remember?backup(next):null
-   if(data&&data.length>4000000)throw Error('Storage limit reached. Export your history first.')
-   if(remember)localStorage.setItem(watchKey,data)
-   else localStorage.removeItem(watchKey)
-   savedCopy=data
+ const raw=backup(next)
+ if(raw.length>4000000)throw Error('Monitor full. Export a backup before clearing records.')
+ if(!storageError&&(remember||savedCopy!==null)){
+   if(localStorage.getItem(watchKey)!==null)throw Error('Older history detected. Export and reload first.')
+   busy=true
+   try{
+     const data=remember?raw:null
+     await deviceHistory({expected:savedCopy,data})
+     savedCopy=data
+   }finally{busy=false}
  }
  records=next
 }
@@ -700,6 +730,7 @@ function syncWatch(select){
  $('storage').textContent=savedCopy===null?'Private session · Reloading clears this monitor. Use Business settings to keep your history.':'Saved in this browser only · Export a backup before changing devices.'
  $('storageState').textContent=savedCopy===null?'Session only':'Saved on this device';
  $('remember').textContent=savedCopy===null?'Remember on this device':'Remove browser copy and keep this tab'
+ if(storageError)$('storage').textContent=$('storageState').textContent=storageError
  historyView()
 }
 function usePrior(keep=false){
@@ -724,7 +755,7 @@ function saveInfo(){
  $('save').disabled=!active
  $('watchSave').open=!!active
 }
-$('save').onclick=()=>{
+$('save').onclick=async ()=>{
  try{
    if($('results').hidden||!state.result||!eligible().length)throw Error('Confirm a comparison first.')
    const date=$('when').value,venue=$('venue').value.trim(),vendor=$('vendor').value.trim()
@@ -733,17 +764,17 @@ $('save').onclick=()=>{
    if(state.prior&&(seriesId(meta)!==seriesId(state.prior)||date<=state.prior.date))
      throw Error('Use the saved venue and supplier with a newer invoice date.')
    const record=snapshot(meta,eligible(),state.usage)
-   persist([...records,record])
+   await persist([...records,record])
    watchTab='alerts';syncWatch(seriesId(record));$('watchSave').open=false
    note(state.sample?'Saved example prices separately.':'Saved confirmed prices. Your next CSV can use them as its baseline.')
  }catch(e){note(e.message)}
 }
-$('remember').onclick=()=>{
- try{persist(records,savedCopy===null);syncWatch();note('Storage preference updated.')}catch(e){note(e.message)}
+$('remember').onclick=async ()=>{
+ try{await persist(records,savedCopy===null);syncWatch();note('Storage preference updated.')}catch(e){note(e.message)}
 }
-$('erase').onclick=()=>{
+$('erase').onclick=async ()=>{
  if(!confirm('Delete all monitor history, agreements and recoveries for every venue in this browser?'))return
- try{persist([],false);syncWatch();note('Monitor cleared. Reload to clear the active comparison.')}catch(e){note(e.message)}
+ try{await persist([],false);syncWatch();note('Monitor cleared. Reload to clear the active comparison.')}catch(e){note(e.message)}
 }
 $('exportLog').onclick=()=>deskDownload('cost-monitor.json',backup(records))
 $('restoreLog').onclick=()=>$('watchFile').click()
@@ -754,9 +785,10 @@ $('watchFile').onchange=async e=>{
    if(file.size>16000000)throw Error('Backup too large.')
    const rows=unpack(await file.text())
    if(records.length&&!confirm('Replace all monitor history with this backup? Export your current records first.'))return
+   await persist(rows)
    if($('priorPrices').value){$('priorPrices').value='';usePrior()}
-   persist(rows);syncWatch();note('Backup restored. Check document references before relying on totals.')
- }catch{note('Could not restore this backup. Check its format and duplicate references.')}
+   syncWatch();note('Backup restored. Check document references before relying on totals.')
+ }catch(e){note(e.message.includes('another tab')?e.message:'Could not restore this backup. Check its format, duplicate references and available space.')}
 }
 $('watchScope').onchange=historyView
 $('applyDefaults').onclick=()=>{
@@ -857,7 +889,7 @@ function expandFinding(card,f){
  }
  select.onchange()
  const msg=el('p',{role:'status'})
- const apply=el('button',{class:'btn primary',text:'Save update',onclick:()=>{
+ const apply=el('button',{class:'btn primary',text:'Save update',onclick:async ()=>{
   try{
    const event={type:select.value}
    if(!fields.hidden){
@@ -865,7 +897,7 @@ function expandFinding(card,f){
     event.ref=doc.value.trim();event.amount=cents(value.value)
    }
    const next=withEvent(records,r.id,r.lines.indexOf(l),event)
-   persist(next)
+   await persist(next)
    if(kinds.includes(event.type))watchTab='benefits'
    historyView();note('Saved '+event.type+' · '+l.b.item);$('notice').scrollIntoView({block:'center'})
   }catch(e){msg.textContent=e.message}
@@ -2746,16 +2778,16 @@ function setupPurchase(){
        const m=compareMatch({a:l.a||l.b,b:l.b})
        check.append(bodyLine(l.b.item+' · '+(l.a?l.priorDate+' · '+unitMoney(m.unitA)+' → '+unitMoney(m.unitB)+'/'+m.displayUnit+' · '+pctText(m.pct):unitMoney(m.unitB)+'/'+m.displayUnit+' · Waiting for next purchase')))
      }
-     $('billPrivacy').textContent=savedCopy===null?'Tab only. Reloading clears history. Enable device storage in Business settings to keep prices.':'Confirmed prices will be kept on this device. The file is never saved.'
+     $('billPrivacy').textContent=storageError?storageError:savedCopy===null?'Tab only. Reloading clears history. Enable device storage in Business settings to keep prices.':'Confirmed prices will be kept on this device. The file is never saved.'
      $('billApproval').hidden=false
    }catch(e){check.textContent=e.message}
    check.scrollIntoView({block:'nearest'})
  }
- $('postBill').onclick=()=>{
+ $('postBill').onclick=async ()=>{
    if(!reviewed||!$('billVerified').checked)return
    try{
      const record=fields()
-     persist([...records,record])
+     await persist([...records,record])
      if(state.sample){$('results').hidden=true;clearQuote()}
      watchTab='trends';syncWatch(seriesId(record))
      reset();visit('ledger');note('Purchase recorded · '+record.ref)
