@@ -72,14 +72,31 @@ def verify(browser, width, height, motion):
     page.set_default_timeout(15000)
     page.set_default_navigation_timeout(30000)
     page.goto(url+'#home')
+    page.wait_for_selector('#demoCost strong')
+    assert page.inner_text('#demoCost strong')=='A$3536.00'
+    page.fill('#demoCups','500')
+    assert page.inner_text('#demoCost strong')=='A$1768.00'
+    page.fill('#demoGrams','0')
+    assert not page.locator('#demoCost strong').count()
+    page.fill('#demoGrams','18')
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.click('.startOptions a')
+    page.click('#noBill')
+    page.wait_for_selector('#billVenue')
+    page.goto(url+'#home')
+    page.click('#landingFooter .feedbackOpen')
+    page.wait_for_selector('#feedbackBox')
+    page.keyboard.press('Escape')
+    page.click('#landingFooter a[href="#methods"]')
+    page.wait_for_selector('.receipt details[open]')
     page.click('.mast a[href="#shelf"]')
-    page.wait_for_function("document.querySelector('#toolHome').getBoundingClientRect().left < 1 && Math.abs(document.querySelector('#toolHome').getBoundingClientRect().top)<2")
-    assert page.locator('#businessHub a').count()==6
+    page.wait_for_function("Math.abs(document.querySelector('#shelf').getBoundingClientRect().top)<2")
+    assert page.locator('#businessHub a').count()==5
     def capture(name):
         if os.getenv("CAPTURE"):
             page.screenshot(path=f'/tmp/{name}{width}.png')
     capture('hub')
-    page.click('#businessHub a[href="#settings"]')
+    page.click('#landingFooter a[href="#settings"]')
     page.fill('#defaultVenue','West')
     page.fill('#riseLimit','-1')
     page.click('#applyDefaults')
@@ -92,7 +109,7 @@ def verify(browser, width, height, motion):
     page.locator('#storageState').filter(has_text='Saved').wait_for()
     page.click('#remember')
     page.locator('#storageState').filter(has_text='Session').wait_for()
-    for n, target in enumerate(['shift','compare','quotes','simulate','ledger','settings'],1):
+    for n, target in enumerate(['shift','purchases','simulate','quotes','ledger','settings'],1):
         page.click(f'#sections a:nth-child({n})')
         page.wait_for_url(url+'#'+target)
         assert page.locator('#sections [aria-current]').count()==1
@@ -120,7 +137,8 @@ def verify(browser, width, height, motion):
     page.click('#sections a[href="#quotes"]')
     page.click('#emptyDemo')
     page.wait_for_selector('#quotes')
-    page.click('#sections a[href="#insights"]')
+    page.click('#sections a[href="#purchases"]')
+    page.click('#purchases a[href="#insights"]')
     assert '55.98' in page.inner_text('#weeklyTotal')
     capture('results')
     check_servings(page)

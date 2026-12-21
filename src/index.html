@@ -13,34 +13,69 @@
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
 <a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
-<nav aria-label="Main"><a href="#shift">Overview</a><a href="#insights">Invoice Results</a><a href="#shelf">Business Tools</a></nav>
-<button type="button" class="upload" id="openGuide" aria-haspopup="dialog">How to use</button>
+<nav aria-label="Main"><a href="#how">How it works</a><a href="#shelf">Features</a><a href="#resources">Resources</a></nav>
+<a class="upload" href="#shift">Open workspace <span aria-hidden="true">→</span></a>
 </header><button type="button" id="motion" aria-label="Pause motion" title="Pause motion">Ⅱ</button>
 <section class="splash" aria-label="Illustrative supplier price changes">
-<div class="intro"><h1>Same price.<br><em>Less</em> coffee<span>.</span></h1>
-<p>Compare two supplier invoices to see what changed and how much it costs each week.</p>
+<div class="intro">
+<span class="eyeline">Margin tools for independent food businesses</span>
+<h1>Your supplier costs are changing.<br><em>Are your margins keeping up?</em></h1>
+<p>Compare invoices, spot smaller packs and see what each change costs your café, bakery or food shop. Then decide whether to adjust a price or talk to your supplier.</p>
 <div class="startOptions">
-  <button id="btn-sample">Try an example <span>→</span></button>
-  <a href="#compare">Upload invoices</a>
+<button id="btn-sample">Try an example <span>→</span></button>
+<a href="#purchases">Check my costs</a>
 </div>
-<a class="startBusiness" href="#shift">Business details</a> <a class="startBusiness" href="#purchase">Enter one purchase →</a></div>
+<small>Free to try · No account needed · Files processed on your device</small>
+</div>
+<div class="displayCase">
 <div class="counter" aria-hidden="true"><svg class="aroma" viewBox="0 0 120 110"><path d="M24 107 C-10 68 65 60 25 9"/><path d="M58 107 C20 65 98 47 53 3"/><path d="M94 108 C55 70 128 53 90 18"/></svg><div class="mug"></div></div>
 <div id="products" aria-label="Choose an ingredient"></div>
 <div class="pager"><button id="backward" aria-label="Previous ingredient">←</button><div id="dots"></div><button id="forward" aria-label="Next ingredient">→</button></div>
 <div class="caption" aria-live="polite" id="caption"></div>
-</section><div class="homeRights"><button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button></div><a class="explore" href="#shelf"><span aria-hidden="true"></span>All business tools</a>
-</div>
+</div></section></div>
 <main id="toolHome">
-<div class="toolTop"><a class="homeButton" href="#home"><span aria-hidden="true">←</span> Home</a><a class="coffeeLink" href="coffee.html" target="_blank" rel="noopener" aria-label="Coffee Compare (opens in a new tab)"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h14v5a7 7 0 0 1-14 0zM17 9h2a3 3 0 0 1 0 6h-2M7 5V2m5 3V2M3 22h15"/></svg>Coffee Compare <span aria-hidden="true">↗</span></a><h2>Business Tools</h2></div>
-<div class="wrap hub">
-  <nav id="businessHub" aria-label="Business sections"></nav>
-  <section class="hubIntro">
-    <div><small>CAFÉ CHALLENGE</small><h3>Can you spot the price rise?</h3>
-    <a href="#study">Try the timed example <span aria-hidden="true">→</span></a></div>
-  </section>
-
+<section class="landingBand worked" aria-labelledby="demoTitle">
+ <div><span class="eyeline">Coffee example · AUD</span>
+ <h2 id="demoTitle">Same price. <em>Less coffee.</em></h2>
+ <p>The bag still costs A$34. Shrinking it from 1 kg to 900 g raises the price per kilo by <b>11.1%</b>. See what that means for your café.</p>
+ <div class="demoInputs"><label>Grams per cup<input type="number" id="demoGrams" min="0.01" max="1000" step="0.01" value="18"></label><label>Cups per week<input type="number" id="demoCups" min="1" max="1000000" step="1" value="1000"></label></div>
+ </div>
+ <div class="receipt"><span class="eyeline">Example estimate</span>
+ <output id="demoCost" for="demoGrams demoCups" aria-live="polite"></output>
+ <details><summary>How we calculate it</summary><p>We divide A$34 by the grams in each bag, then multiply the difference by your dose and weekly cups. The yearly estimate assumes 52 identical weeks. Only beans are included.</p></details>
+ </div>
+</section>
+<section id="how" class="landingBand"><span class="eyeline">How it works</span><h2>From a bill to a decision</h2>
+ <div class="steps">
+ <article><span aria-hidden="true">01</span><h3>Add your costs</h3><p>Start with one purchase or compare two invoices. Upload a file or type the figures yourself.</p></article>
+ <article><span aria-hidden="true">02</span><h3>Check the change</h3><p>Confirm matching products and pack sizes. See the cost on your order and estimate the weekly impact.</p></article>
+ <article><span aria-hidden="true">03</span><h3>Choose your next step</h3><p>Check a menu price, compare a quote or prepare a message to your supplier.</p></article>
+ </div>
+</section>
+<section id="shelf" class="landingBand"><span class="eyeline">Features</span><h2>Explore your business tools</h2>
+<nav id="businessHub" aria-label="Business sections"></nav>
+</section>
+<section class="landingBand firstOrder"><div><span class="eyeline">Start with one price</span><h2>No spreadsheets? No previous invoices?</h2>
+<p>Record what you bought today. Keep it on this device or export a backup so you can compare your next order.</p>
+<a class="btn" id="firstOrder" href="#purchase">Record my first purchase →</a></div></section>
+<section id="resources" class="landingBand"><div><span class="eyeline">Privacy &amp; support</span><h2>Your records, your choice</h2>
+<p>Invoice files stay on your device. You decide whether to save confirmed purchase history. The figures come from fixed calculations you can check line by line.</p>
+<button class="btn ghost" id="openGuide" aria-haspopup="dialog">Quick start guide</button></div>
+<div id="questions"><details id="privacy"><summary>What gets saved?</summary><p>By default, refreshing clears your session. Optional browser storage keeps selected prices and references, not invoice files. Anyone using that browser profile can see them. Export or delete history in <a href="#settings">Settings</a>.</p></details>
+<details><summary>What does Ask Rescue share?</summary><p>Gemini chat can send up to four recent questions and the page name to Google. Keep personal and invoice details out of chat. Check AI settings before asking a question.</p></details>
+<details><summary>Which files can I use?</summary><p>For one purchase use CSV, Excel (.xlsx), PDF or a photo. Compare two CSVs or enter one product by hand. Check the GST basis and quantities before confirming.</p></details>
+<details><summary>Can I practise first?</summary><p>Use the sample invoices above or <a href="#study">try the timed café challenge</a>. The challenge replaces the active comparison.</p></details></div>
+</section>
+</main>
+<footer id="landingFooter">
+<div class="footerGrid">
+<div><strong>Margin Rescue Lite™</strong><p>Supplier costs and pricing for independent food businesses.</p><a href="#home">Back to top ↑</a></div>
+<nav aria-label="Product" id="footerProduct"><b>Product</b></nav>
+<nav aria-label="Resources"><b>Resources</b><a href="#how">How it works</a><button id="footerSample">Try an example</button><a href="#methods">Calculation methods</a><a href="#resources">FAQs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
+<nav aria-label="Support and legal"><b>Support &amp; legal</b><button class="feedbackOpen" aria-haspopup="dialog">Give feedback</button><a href="#privacy">Privacy</a><button class="legalLink" aria-haspopup="dialog">Terms &amp; licence</button><a href="#settings">Data &amp; business settings</a></nav>
 </div>
-<footer class="footerLinks"><button type="button" class="legalLink" aria-haspopup="dialog">© 2026 · Terms &amp; licence</button><button type="button" class="feedbackOpen" aria-haspopup="dialog">Give feedback</button></footer></main></div>
+<p>© 2026 Margin Rescue Lite™ · All prices in AUD</p>
+</footer></div>
 <main id="workspace" hidden>
 <header id="pageBar">
 <a href="#home" class="pageBrand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
@@ -65,7 +100,7 @@
 </section>
 <section id="pricePlan" hidden class="wrap panel">
   <details id="singleItem" open>
-    <summary><span id="priceHeading">Pricing &amp; Profit</span>
+    <summary><span id="priceHeading">Pricing &amp; Margins</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
     <div class="priceLayout">
@@ -98,6 +133,16 @@
   </details>
 </section>
 <section id="emptyPage" class="wrap panel" hidden><h2 id="emptyTitle"></h2><p id="emptyNote"></p><button class="btn primary" id="emptyDemo">Use example invoices</button> <a href="#compare" class="btn ghost" id="emptyLink">Compare invoices</a></section>
+<section hidden id="purchases" class="wrap panel">
+<span class="eyeline">Purchases</span><h2>What do you have on hand?</h2>
+<p>Choose a starting point. You can review everything before you save.</p>
+<div class="paths">
+<a href="#purchase"><b>One invoice</b>Upload a bill or receipt to set your starting price.</a>
+<a href="#compare"><b>Two invoices</b>Compare two CSVs or check a product by hand.</a>
+<a href="#purchase" id="noBill"><b>No invoice file</b>Type the details of a purchase you know.</a>
+</div>
+<div class="cta"><a id="continueHistory" class="btn ghost" href="#purchaseHistory" hidden>Continue from purchase history →</a><a class="btn ghost resume" href="#insights">Open current results →</a><button class="btn ghost noResults" id="exploreSample">Try an example</button></div>
+</section>
 <section hidden id="compare" class="wrap panel" aria-labelledby="h-compare">
   <div class="formHead"><h2 id="h-compare">Compare two invoices</h2><button type="button" aria-label="Close invoice options" id="closeCompare">×</button></div>
   <div class="choices"><a id="oneBill" href="#purchase" class="btn ghost">Enter one purchase</a><button class="btn primary" id="uploadMode">Upload CSVs</button><button class="btn ghost" id="manualMode">Compare by hand</button><a class="btn ghost" href="#optional">Scan or paste</a></div>
@@ -383,7 +428,7 @@
     <form method="dialog"><button class="btn ghost">Close</button></form></header>
   <form id="appReview">
     <label>Which part did you try?
-      <select name="area"><option value="general">Overall experience</option><option value="overview">Business Overview</option><option value="invoices">Invoices</option><option value="pricing">Pricing &amp; Profit</option><option value="suppliers">Supplier tools</option><option value="coffee">Coffee Compare</option><option value="assistant">Ask Rescue</option></select>
+      <select name="area"><option value="general">Overall experience</option><option value="overview">Business Overview</option><option value="invoices">Invoices</option><option value="pricing">Pricing &amp; Margins</option><option value="suppliers">Supplier tools</option><option value="coffee">Coffee Compare</option><option value="assistant">Ask Rescue</option></select>
     </label>
     <fieldset><legend>Did you find what you needed?</legend>
       <label><input type="radio" name="rating" value="yes" required> Yes</label>

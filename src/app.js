@@ -102,7 +102,8 @@ $('openGuide').onclick=()=>$('startGuide').showModal();
 $('startGuide').onclick=event=>{
   if(event.target.closest('a'))$('startGuide').close();
 };
-$("btn-sample").addEventListener("click", () => run(SAMPLE_OLD, SAMPLE_NEW, true));
+function allowSample(){return $('results').hidden||state.sample||confirm('Replace your open comparison with example invoices? Saved purchases will stay unchanged.')}
+$("btn-sample").addEventListener("click", () => allowSample()&&run(SAMPLE_OLD, SAMPLE_NEW, true));
 $("btn-compare").addEventListener("click", () => run(state.texts.a, state.texts.b, false));
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
   state.filter = t.dataset.f;
@@ -925,6 +926,7 @@ function pantrySlide(index){
  const cards=[],dots=[];
  pantry.forEach(({name,key,row},i)=>{
   const card=el('button',{class:'pack pos'+((i-focusIndex+4)%4),'aria-label':'View '+name+' example details',onclick:()=>{
+   if(!allowSample())return;
    run(SAMPLE_OLD,SAMPLE_NEW,true,false);
    const item=state.result.rows.find(x=>x.b.item===row.b.item);
    showEvidence(item);
@@ -1002,7 +1004,7 @@ function wireMotion(){
  }
  control.onclick=()=>{paused=!paused;sync()};
  reduce.addEventListener('change',()=>{paused=reduce.matches;sync()});sync();
- const sections=document.querySelectorAll('#mode,.panel,#unmatched,#matches,footer');
+ const sections=document.querySelectorAll('#mode,.panel,#unmatched,#matches,footer,.landingBand');
  const view=new IntersectionObserver(entries=>{
    for(const e of entries)if(e.isIntersecting){
     view.unobserve(e.target);if(!e.target.closest("#workspace"))enter(e.target);
@@ -1845,9 +1847,11 @@ if(globalThis.matchMedia){
 }
 
 // Routes refer only to screens. Invoice data stays in the live tab.
+const landing={home:'home',how:'how',shelf:'shelf',resources:'resources',methods:'demoCost',privacy:'privacy'}
 const routes={
+ how:'How it works',resources:'Resources',privacy:'Privacy',methods:'Calculation methods',purchases:'Purchases',purchaseHistory:'Purchase history',
  shift:'Business Overview',home:'Home',shelf:'Business Tools',purchase:'Enter one purchase',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan or paste',
- reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Profit',actions:'Supplier actions',
+ reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Margins',actions:'Supplier actions',
  buyDesk:'Purchasing',basketBox:'Plan an order',auditBox:'Check a credit',scoresBox:'Supplier scorecard',
  study:'Café challenge',quotes:'Supplier Comparison',ledger:'Cost monitor',settings:'Business settings'
 };
@@ -1856,12 +1860,12 @@ const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
 const inputScreens=['compare','manual','optional','purchase'];
 // One shared map for the directory, persistent navigation and active section.
 const sections=[
- ['Overview','Sales, stock and waste',['shift'],'M3 20h18M6 16v-5m6 5V4m6 12V8'],
- ['Purchases','Compare invoices and plan orders',[...inputScreens,'reviewPane','insights','basketBox'],'M5 3h14v18l-4-2-3 2-3-2-4 2ZM9 8h6M9 13h4'],
- ['Suppliers','Check quotes and supplier scores',['quotes','scoresBox'],'M2 6h12v11H7m-4 0H2V6m12 4h4l4 5v2h-2m-4 0h-2M7 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0m13 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
- ['Profitability','Menu prices, costs and margins',['simulate'],'M5 19 19 5M9 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
- ['Recovery','Track cost rises, claims and credits',['ledger','actions','auditBox'],'M3 10a9 9 0 1 1 2 8M3 4v6h6m0 3 2 2 5-6'],
- ['Business settings','Venue, cost alerts and backups',['settings'],'M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0']
+ ['Overview','Review purchase costs, sales, stock and waste.',['shift'],'M3 20h18M6 16v-5m6 5V4m6 12V8'],
+ ['Purchases','Add bills, check price changes and revisit purchase history.',['purchases',...inputScreens,'reviewPane','insights','purchaseHistory'],'M5 3h14v18l-4-2-3 2-3-2-3 2ZM9 8h6M9 13h4'],
+ ['Pricing & Margins','Cost a recipe and find a selling price for your target margin.',['simulate'],'M5 19 19 5M9 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+ ['Suppliers','Compare delivered quotes, check supplier scores and plan orders.',['quotes','scoresBox','basketBox'],'M2 6h12v11H7m-4 0H2V6m12 4h4l4 5v2h-2m-4 0h-2M7 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0m13 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+ ['Recovery','Draft a supplier enquiry, check credits and track recoveries.',['ledger','actions','auditBox'],'M3 10a9 9 0 1 1 2 8M3 4v6h6m0 3 2 2 5-6'],
+ ['Settings','',['settings'],'']
 ]
 for(const [name,summary,[entry],path] of sections){
  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg')
@@ -1871,7 +1875,10 @@ for(const [name,summary,[entry],path] of sections){
  stroke.setAttribute('d',path)
  icon.append(stroke)
  const link=el('a',{href:'#'+entry},icon,el('strong',{text:name}),el('span',{text:summary}))
- $('businessHub').append(link)
+ if(entry!=='settings'){
+   $('businessHub').append(link)
+   $('footerProduct').append(el('a',{href:'#'+entry,text:name}))
+ }
  $('sections').append(el('a',{href:'#'+entry,text:name}))
 }
 function sectionNav(next,data){
@@ -1879,89 +1886,86 @@ function sectionNav(next,data){
  const group=sections[active]?.[2]||[]
  const purchases=group.includes('compare')
  for(const nav of [$('businessHub'),$('sections')]){
-   const anchors=[...nav.children]
-   anchors[sections.findIndex(([, ,pages])=>pages.includes('compare'))].setAttribute('href',data?'#insights':'#compare')
-   anchors.forEach((a,i)=>{
+   Array.from(nav.children).forEach((a,i)=>{
      if(i===active)a.setAttribute('aria-current','true')
      else a.removeAttribute('aria-current')
    })
  }
- const siblings=purchases?['compare','insights','basketBox']:group
- const current=inputScreens.includes(next)?'compare':next==='reviewPane'?'insights':next
- $('related').hidden=next==='purchase'||siblings.length<2||(data&&resultScreens.includes(next))
- $('related').replaceChildren(...siblings.map(id=>el('a',{href:'#'+id,
-   text:id==='compare'?'Compare invoices':routes[id],
-   ...(current===id?{'aria-current':'page'}:{})})))
+ const siblings=purchases?['purchases',...(data?['insights']:[]),...(records.length?['purchaseHistory']:[])]:group
+ const current=inputScreens.includes(next)?'purchases':next==='reviewPane'?'insights':next
+ $('related').hidden=next==='purchases'||siblings.length<2||(data&&resultScreens.includes(next))
+ $('related').replaceChildren(...siblings.map(id=>el('a',{href:'#'+id,text:id==='purchases'?'Add purchase':routes[id],...(current===id?{'aria-current':'page'}:{})})))
 }
-let screenName='',distance=1,lead=0,resizePending=false;
-const validRoute=s=>s==='buyDesk'?'basketBox':Object.hasOwn(routes,s)?s:'home';
-function glide(){
- if($('journey').hidden)return;
- if(!moving()){
-   for(const id of ['home','toolHome'])for(const prop of ['--lift','--cupTilt','--arrival','--drift','translate'])$(id).style.removeProperty(prop);
-   return
+let screenName=''
+const validRoute=s=>s==='buyDesk'?'basketBox':Object.hasOwn(routes,s)?s:'home'
+function computeDemo(){
+ const dose=$('demoGrams'),cups=$('demoCups'),out=$('demoCost')
+ if(!dose.value||!cups.value||!dose.validity.valid||!cups.validity.valid){
+  out.textContent='Use 0.01–1,000 grams and 1–1,000,000 whole cups.';return
  }
- const p=Math.max(0,Math.min(1,(scrollY-lead)/distance));
- const t=p*p*(3-2*p);
- $('home').style.setProperty('--lift',(-60*t)+'px');
- $('home').style.setProperty('--cupTilt',(-9*t)+'deg');
- $('toolHome').style.setProperty('--arrival',(80*(1-t))+'px');
- $('home').style.translate=(-t*100)+'% 0';
- $('toolHome').style.translate=((1-t)*100)+'% 0';
- $('home').style.setProperty('--drift',(-t*9)+'vw');
+ const before=34/1000*dose.value,after=34/900*dose.value,weekly=(after-before)*cups.value
+ out.replaceChildren(el('span',{text:'Per cup · '+(before*100).toFixed(1)+'¢ → '+(after*100).toFixed(1)+'¢'}),
+  el('span',{text:money(weekly)+' extra per week'}),el('strong',{text:money(weekly*52)}),el('small',{text:'extra over 52 weeks at this volume'}))
 }
-function measureJourney(){
- const journey=$('journey'),home=$('home'),tools=$('toolHome');
- if(journey.hidden)return;
- const height=home.offsetHeight;
- lead=Math.max(height-innerHeight,0);
- distance=Math.max(320,Math.round(innerHeight*.75));
- journey.style.setProperty('--homeHeight',height+'px');
- journey.style.setProperty('--pin',-lead+'px');
- journey.style.setProperty('--track',(lead+distance+Math.max(innerHeight,tools.offsetHeight))+'px');
- glide();
-}
-function endOfSlide(){return moving()?lead+distance:$('toolHome').offsetTop}
+$('demoGrams').oninput=$('demoCups').oninput=computeDemo
+computeDemo()
+for(const id of ['footerSample','exploreSample'])$(id).onclick=()=>$('btn-sample').click()
 function focusPage(node){
  node.tabIndex=-1;
  node.focus({preventScroll:true});
 }
+const smallLanding=matchMedia('(max-width: 760px)')
+function placeHelp(){
+ const help=$('askGuide')
+ if(Object.hasOwn(landing,screenName)&&smallLanding.matches)$('openGuide').after(help)
+ else if(['simulate','purchase','insights','ledger','shift'].includes(screenName))$('crumbs').append(help)
+ else if(help.parentNode!==document.body)document.body.append(help)
+}
+smallLanding.addEventListener('change',placeHelp)
 function visit(next,restore=false){
  next=validRoute(next);
  const leaving=screenName;
- const front=next==='home'||next==='shelf';
- const wasFront=leaving==='home'||leaving==='shelf';
- const backed=history.state?.marginPage===true;
+ const front=Object.hasOwn(landing,next)
+ const wasFront=Object.hasOwn(landing,leaving)
+ const backed=history.state?.marginPage===true
  if(!restore&&next!==leaving){
-   if(wasFront&&scrollY>lead+distance/2&&leaving!=='shelf'){
-     history.replaceState({...history.state,marginPage:true},'','#shelf');
-   }
    history.pushState({marginPage:true,previous:true},'','#'+next);
  }else if(!backed)history.replaceState({marginPage:true,previous:false},'','#'+next);
  screenName=next;
  document.title=routes[next]+' · Margin Rescue Lite™';
  document.body.dataset.screen=next;
  // Dock help beside the breadcrumb so it cannot cover live pricing results.
- const help=$('askGuide')
- if(['simulate','purchase','insights','ledger','shift'].includes(next))$('crumbs').append(help)
- else if(help.parentNode===$('crumbs'))document.body.append(help)
+ placeHelp()
  $('journey').hidden=!front;$('workspace').hidden=front;
  document.querySelector('.foot').hidden=front;
  if(front){
    sectionNav(next,!$('results').hidden);
-   measureJourney();
-   const dest=next==='shelf'?endOfSlide():0;
-   scrollTo({top:dest,behavior:wasFront&&moving()&&!restore?'smooth':'instant'});
-   if(leaving)focusPage($(next==='shelf'?'toolHome':'home'));
-   return;
+   const destination=$(landing[next])
+   if(next==='methods')destination.nextElementSibling.open=true
+   if(next==='privacy')destination.open=true
+   destination.scrollIntoView({block:next==='methods'?'center':'start',behavior:wasFront&&moving()&&!restore?'smooth':'instant'})
+   if(leaving)focusPage(destination)
+   return
  }
+ const fromHistory=next==='purchaseHistory'
+ if(fromHistory||next==='ledger'&&leaving==='purchaseHistory'){
+   watchTab=fromHistory?'trends':'alerts'
+   if(fromHistory){
+    const item=records.filter(r=>!r.sample).sort((a,b)=>b.date.localeCompare(a.date))[0]
+    if(item)$('watchScope').value=seriesId(item)
+    next='ledger'
+   }
+   historyView()
+ }
+ $('purchases').hidden=next!=='purchases'
+ $('continueHistory').hidden=!records.some(r=>!r.sample)
  if(next==='ledger')saveInfo();
  if(next==='shift'&&$('savedImpact'))overview($('savedImpact'),records,nextStep,deskDownload)
  const data=!$('results').hidden;
  const result=resultScreens.includes(next),buy=buyingScreens.includes(next),input=inputScreens.includes(next);
  const missing=(result||buy||next==='quotes')&&!data&&next!=='simulate';
- $('pageTitle').textContent=routes[next];
- sectionNav(next,data);
+ $('pageTitle').textContent=routes[screenName];
+ sectionNav(screenName,data);
  for(const id of ['study','quotes','ledger','shift','settings']){
    $(id).hidden=next!==id||missing;
    $(id).classList.toggle('revealed',next===id);
@@ -1971,7 +1975,7 @@ function visit(next,restore=false){
  $('offset').hidden=next!=='simulate'||!data;
  $('offset').classList.toggle('revealed',!$('offset').hidden);
  if(!data)$('singleItem').open=true;
- $('priceHeading').textContent=data?'Separate item calculator':'Pricing & Profit';
+ $('priceHeading').textContent=data?'Separate item calculator':'Pricing & Margins';
  $('pricePlan').hidden=next!=='simulate';$('pricePlan').classList.toggle('revealed',next==='simulate');
  $('emptyPage').hidden=!missing;
  if(missing){
@@ -2035,30 +2039,7 @@ if(globalThis.matchMedia){
  };
  addEventListener('popstate',loadRoute);
  addEventListener('hashchange',()=>{if(validRoute(location.hash.slice(1))!==screenName)loadRoute()});
- let frame=0;
- addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;glide()})},{passive:true});
- function resizeJourney(){
-   if(resizePending||$('journey').hidden)return;
-   resizePending=true;
-   requestAnimationFrame(()=>{
-     resizePending=false;
-     if($('journey').hidden)return;
-     const point=scrollY,wasTools=point>=lead+distance-2;
-     measureJourney();
-     if(wasTools&&moving()&&point<endOfSlide())scrollTo({top:endOfSlide(),behavior:'instant'});
-   });
- }
- new ResizeObserver(resizeJourney).observe($('toolHome'));
- new ResizeObserver(resizeJourney).observe($('home'));
- addEventListener('resize',resizeJourney);
- reduce.addEventListener('change',resizeJourney);
- $('motion').addEventListener('click',resizeJourney);
- $('journey').addEventListener('focusin',e=>{
-   if(!moving()||!e.target.matches(':focus-visible')||e.target.tabIndex<0)return;
-   if($('toolHome').contains(e.target)&&scrollY<endOfSlide()-1)scrollTo({top:endOfSlide(),behavior:'instant'});
-   if($('home').contains(e.target)&&scrollY>lead)scrollTo({top:0,behavior:'instant'});
- });
-
+ $('noBill').addEventListener('click',()=>requestAnimationFrame(()=>$('billVenue').focus()))
  loadRoute();
 }
 
@@ -2321,7 +2302,7 @@ const intents=[
  ['Manual entry','manual manually hand type single one product','manual','Enter the previous and current pack details for one product. Check that the units and GST basis match.'],
  ['Supplier message','negotiate negotiation email supplier message contact action report','actions','Compare invoices and confirm the matches first. Open Actions to review and edit a supplier message before sharing it.'],
  ['Invoice Results','results findings changes increases','insights','Open Invoice Results after confirming matches. Review shows the original lines. If there is no comparison, try the example first.'],
- ['Pricing & Profit','target fee shipping calculator pricing price margin','simulate','Open Profitability. With invoices, enter weekly unit sales to estimate the adjustment. For the separate item calculator, enter cost, selling price, fees and your target excluding GST. The minimum price updates immediately. Try sample numbers first if you prefer.'],
+ ['Pricing & Margins','target fee shipping calculator pricing price margin','simulate','Open Pricing & Margins. With invoices, enter weekly unit sales to estimate the adjustment. For the separate item calculator, enter cost, selling price, fees and your target excluding GST. The minimum price updates immediately. Try sample numbers first if you prefer.'],
  ['Supplier Comparison','quote delivery supplier comparison','quotes','Check the pack size and delivery charges before placing an order. Compare the delivered unit rate on the same GST basis.'],
  ['Cost monitor','cost monitor savings price ledger history','ledger','Open Recovery to use the cost monitor. Save confirmed comparisons, check trends and record verified recoveries in Savings.'],
  ['Import sales or stock','pos bulk import spreadsheet till opening received','shift','Open Import sales or stock. Choose a record type, paste rows with headings or select a CSV. Preview the matches before confirming. Sales need a saved product with a recipe.'],
