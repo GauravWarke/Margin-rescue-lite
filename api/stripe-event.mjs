@@ -11,6 +11,7 @@ export function verify(raw,header,secret){
  return event
 }
 export default async function receive(req,res){
+ if(process.env.VERCEL_ENV==="production")return res.status(404).end()
  if(req.method!=='POST')return res.status(405).end()
  let event
  try{

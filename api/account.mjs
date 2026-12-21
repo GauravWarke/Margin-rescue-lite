@@ -2,6 +2,7 @@ import {request,db,stripe,plan} from '../server/providers.mjs'
 import {validate,clean} from '../src/monitor.js'
 const env=process.env
 export default async function account(req,res){
+ if(process.env.VERCEL_ENV==="production")return res.status(404).end()
  res.setHeader('Cache-Control','private, no-store')
  const fail=(code,message)=>res.status(code).json({error:message})
  if(req.method!=='POST'||!req.headers.host||req.headers.origin!=='https://'+req.headers.host||req.headers['content-type']!=='application/json')return fail(403,'Invalid request.')
