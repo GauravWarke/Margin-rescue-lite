@@ -1541,3 +1541,18 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
  #landingFooter .footerGrid nav:last-child{grid-column:auto}
  #landingFooter{padding-bottom:24px}
 }
+.vault{background:#fff9ed;border:1px solid #dfcbb8;border-radius:22px;padding:clamp(16px,3vw,32px);margin-top:20px}
+.vault :is(header,.vaultActions,.vaultEnd){display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.vault header,.vaultEnd{justify-content:space-between}
+.vault h3{margin:0}
+.vault #storageState{background:#f5e3ce;padding:8px 14px;border-radius:30px;font-size:14px}
+.vault p{max-width:80ch;font-size:16px;line-height:1.5}
+.vault button{font:700 15px DM,sans-serif;min-height:46px;cursor:pointer;background:#fffdf8;color:#472516;border:1px solid #be9a80;border-radius:14px;padding:12px 18px}
+.vault #remember{background:#492518;color:white}
+.vault .vaultEnd{border-top:1px solid #dfcbb8;padding-top:16px;margin-top:20px}
+.vault #erase{color:#912e20;border-color:#cf9787}
+.vault button:hover{box-shadow:0 2px 8px #592c1626}
+.coffeeApp .cupInputs [hidden]{display:none!important}
+.coffeeApp .cupInputs>label,.coffeeApp #addPick>label{display:grid;gap:6px;margin-bottom:14px}
+.coffeeApp .companion .cupInputs input{min-width:0;width:100%;min-height:46px;border:1px solid #b68f76;border-radius:12px;padding:12px;background:#fffaf2;font-size:16px}
+@media(max-width:580px){.vault button{width:100%}.vaultEnd a{padding:10px 0}}

@@ -88,8 +88,28 @@ function whole(id, allowZero = false) {
   if (!/^\d{1,4}$/.test(value) || (!allowZero && Number(value) === 0)) return null;
   return Number(value);
 }
-function startPrompt(box) {
-  box.replaceChildren(el('a', {href:'#compare', text:'Compare two coffees first →'}));
+function price(id){
+ const raw=byId(id+'Price').value.trim()
+ return /^\d{1,6}(?:\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):0
+}
+const solo=new Set()
+function single(tool){return !current||solo.has(tool)}
+function report(box,title,note){
+ const result=el('div',{class:'verdict'})
+ result.append(el('h3',{text:title}),el('p',{text:note}))
+ box.replaceChildren(result)
+}
+byId('addPick').onsubmit=e=>{
+ e.preventDefault()
+ const name=byId('pickName').value.trim(),drink=byId('pickDrink').value.trim(),cents=price('shortlist')
+ const status=byId('pickStatus')
+ if(!name||!drink||!cents){status.textContent='Enter a café, drink and positive price with up to two decimals.';return}
+ const item={drink,cafes:[{name,cents}]},key=JSON.stringify(item)
+ if(saved.has(key)){status.textContent='Already on your shortlist.';return}
+ saved.set(key,item)
+ status.textContent='Added '+drink+' from '+name+'.'
+ e.target.reset()
+ renderSaved()
 }
 function showCosts(box, totals, details) {
   const gap = Math.abs(totals[0] - totals[1]);
@@ -106,7 +126,7 @@ function showCosts(box, totals, details) {
 }
 function budget() {
   const box = byId('budgetOutput');
-  if (!current) return startPrompt(box);
+
   const cups = whole('cups');
   const amount = byId('limit').value.trim();
   if (!cups || !/^\d{1,6}(?:\.\d{1,2})?$/.test(amount)) {
@@ -115,6 +135,11 @@ function budget() {
   }
   const [dollars, fraction = ''] = amount.split('.');
   const limit = Number(dollars) * 100 + Number(fraction.padEnd(2, '0'));
+  if(single('budget')){
+    const cost=price('budget')*cups
+    if(!cost){box.textContent='Enter a positive drink price with up to two decimals.';return}
+    return report(box,cash(cost)+' per week',(cost===limit?'Exactly on budget':cash(Math.abs(limit-cost))+(cost>limit?' over budget':' left'))+' · '+cash(cost*52)+' over 52 weeks')
+  }
   const weekly = current.cafes.map(cafe => cafe.cents * cups);
   showCosts(box, weekly, weekly.map(cost => {
     const balance = limit - cost;
@@ -124,7 +149,13 @@ function budget() {
 }
 function rewards() {
   const box = byId('rewardOutput');
-  if (!current) return startPrompt(box);
+
+  if(single('rewards')){
+    const paid=whole('soloPaid'), visits=whole('visits'), cents=price('rewards')
+    if(!paid||!visits||!cents){box.textContent='Enter a positive price, total drinks and paid drinks per reward.';return}
+    const free=Math.floor(visits/(paid+1))
+    return report(box,cash((visits-free)*cents)+' total',free+' free · '+cash(free*cents)+' saved · '+cash(Math.round((visits-free)*cents/visits))+' per drink on average')
+  }
   const pair = JSON.stringify(current.cafes.map(cafe => [cafe.name, cafe.cents]));
   if (rewardPair !== pair) {
     byId('stampsA').value = '';
@@ -147,13 +178,14 @@ function rewards() {
 }
 function renderSaved() {
   const box = byId('savedCoffee');
+  document.querySelector('[data-tool-page="shortlist"] .activeOrder').textContent=saved.size+' saved'
   box.replaceChildren();
   if (!saved.size) {
-    box.append(el('a', {href:'#compare', text:'Compare coffees and save your first pair →'}));
+    box.textContent='Your saved orders will appear here.';
   }
   for (const [key, item] of saved) {
     const card = el('article', {});
-    card.append(el('h3', {text:item.drink + ' · ' + item.size}));
+    card.append(el('h3', {text:item.drink + (item.size?' · '+item.size:'')}));
     for (const cafe of item.cafes) {
       card.append(el('p',{text:cafe.name + ' · ' + cash(cafe.cents) + (cafe.score ? ' · ★ ' + cafe.score + '/5' : '')}));
     }
@@ -174,7 +206,7 @@ function renderSaved() {
     };
     const remove = el('button',{class:'btn ghost',text:'Remove'});
     remove.onclick = () => { saved.delete(key); renderSaved(); };
-    card.append(open,remove);
+    if(item.cafes.length===2)card.append(open); card.append(remove);
     box.append(card);
   }
 }
@@ -191,11 +223,23 @@ function showTool() {
   document.body.dataset.coffeePage = name;
   const panel = document.querySelector('[data-tool-page="'+name+'"]');
   if (name !== 'compare') {
-    panel.querySelector('.cupInputs').hidden = !current || name === 'shortlist';
-    const info = panel.querySelector('.activeOrder');
-    info.replaceChildren();
-    if(name === 'shortlist') info.textContent = saved.size + (saved.size === 1 ? ' saved comparison' : ' saved comparisons');
-    else if(current) info.append(el('strong',{text:current.drink+' · '+current.size}),el('a',{href:'#compare',text:'Edit order ↗'}));
+    if(name!=='shortlist'){
+      const one=single(name)
+      byId(name+'Price').parentElement.hidden=!one
+      if(name==='rewards'){
+        byId('soloPaid').parentElement.hidden=!one
+        panel.querySelector('.coffeePair').hidden=one
+        panel.querySelector('.cupInputs small').hidden=one
+      }
+      const info=panel.querySelector('.activeOrder')
+      info.replaceChildren()
+      if(current){
+        const toggle=el('button',{class:'btn ghost',text:one?'Use compared cafés':'Use one drink'})
+        toggle.onclick=()=>{if(one)solo.delete(name);else solo.add(name);showTool()}
+        if(!one)info.append(el('strong',{text:current.drink+' · '+current.size}))
+        info.append(toggle)
+      }
+    }
   }
   for (const link of links) {
     if (link === active) link.setAttribute('aria-current','page');

@@ -327,13 +327,14 @@
   <p id="defaultStatus" role="status"></p>
   <p><a href="#shift">Choose business type and manage shift backups →</a></p>
   <hr>
-  <h3>Cost monitor storage</h3>
-  <strong id="storageState"></strong>
- <p>By default, refreshing clears this tab’s history. Choose “Remember on this device” to keep product names, pack details, prices, usage, invoice and recovery references on this device. It is unencrypted and visible to anyone using this browser profile. Use a private device. No original invoice files are stored.</p>
- <div class="cta"><button id="remember">Remember on this device</button><button id="exportLog">Export backup</button><button id="restoreLog">Restore backup</button><input type="file" accept=".json" hidden id="watchFile"><button id="erase">Delete all history</button></div>
+<div class="vault">
+<header><h3>Cost monitor storage</h3><strong id="storageState"></strong></header>
+<p>Session history clears on refresh unless you save it here. Original invoice files are never saved.</p>
+<p>Saved prices, product and pack details, usage, invoice and recovery references are unencrypted. Anyone using this browser profile can read them. Use a private device.</p>
+<div class="vaultActions"><button id="remember">Remember on this device</button><button id="exportLog">Export backup</button><button id="restoreLog">Restore backup</button><input type="file" accept=".json" hidden id="watchFile"></div><div class="vaultEnd"><a href="#ledger">Open cost monitor →</a><button id="erase">Delete all history</button></div>
 
   <p id="storageNotice" role="status"></p>
-  <a href="#ledger">Open cost monitor →</a>
+</div>
 </section>
 <section class="wrap panel inner" id="study">
 <div class="studyIntro"><div><small>THE CAFÉ CHALLENGE</small>
