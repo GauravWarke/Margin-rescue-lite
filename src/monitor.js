@@ -1,5 +1,5 @@
 // Local, confirmed observations. Derived figures are recomputed, never imported.
-import {normaliseQuantity,compareMatch,rowKey} from './core.js'
+import {parseCSV,normaliseQuantity,compareMatch,rowKey} from './core.js'
 export const clean = s => s.trim().toLowerCase().replace(/\s+/g,' ')
 const key = (...parts)=>JSON.stringify(parts)
 const group = r=>key(r.sample,clean(r.venue),clean(r.vendor),r.tax)
@@ -61,7 +61,7 @@ function creditCase(events,date){
 }
 export function validate(records){
  check(Array.isArray(records)&&records.length<=500)
- const ids=new Set(),docs=new Set(),benefits=new Set()
+ const ids=new Set(),docs=new Set(),benefits=new Set(),statements=new Map()
  let count=0
  for(const r of records){
   check(typeof r.created==='string'&&Number.isFinite(Date.parse(r.created))&&validText(r.id)&&!ids.has(r.id)&&validText(r.venue,60)&&validText(r.vendor,60)&&validText(r.ref,80)&&
@@ -100,9 +100,14 @@ export function validate(records){
    for(const e of l.events){
     check(e.amount===undefined||Number.isSafeInteger(e.amount)&&e.amount>0&&e.amount<=9999999999&&validText(e.ref))
     check(typeof e.at==='string'&&Number.isFinite(Date.parse(e.at))&&!verified)
-    if(e.type==='Claim posted'||e.type==='Claim opened'){
+    if(e.type==='Claim posted'){
+      const id=key(r.sample,clean(r.vendor),ref(e.ref))
+      const line=statements.get(id)||{scope:group(r),amount:e.available,used:0}
+      check(!benefits.has(id)&&line.scope===group(r)&&line.amount===e.available,'Statement reference or value conflicts with saved history.')
+      statements.set(id,line)
+    }else if(e.type==='Claim opened'){
       const doc=key(r.sample,clean(r.vendor),ref(e.ref))
-      check(!benefits.has(doc),'This supplier reference has already been recorded.')
+      check(!statements.has(doc)&&!benefits.has(doc),'This supplier reference has already been recorded.')
       benefits.add(doc)
     }else if(['Claim reversed','Claim rejected'].includes(e.type)){
       // Validated by replay below.
@@ -111,11 +116,16 @@ export function validate(records){
     }else if(kinds.includes(e.type)){
       check(status==='Action taken'&&validText(e.ref)&&Number.isSafeInteger(e.amount)&&e.amount>0&&e.amount<=9999999999)
       const id=key(r.sample,clean(r.vendor),ref(e.ref))
-      check(!benefits.has(id),'This supplier document has already been counted. Record each recovery once.')
+      check(!statements.has(id)&&!benefits.has(id),'This supplier document has already been counted. Record each recovery once.')
       benefits.add(id);verified=true
     }else {check(stages.includes(e.type));status=e.type}
    }
-   creditCase(l.events,r.date)
+   const claim=creditCase(l.events,r.date)
+   if(claim)for(const posting of claim.active.values()){
+     const line=statements.get(key(r.sample,clean(r.vendor),ref(posting.ref)))
+     line.used+=posting.amount
+     check(line.used<=line.amount,'Combined allocations exceed the statement line.')
+   }
   }
  }
  return records
@@ -219,4 +229,23 @@ export function revise(records,r,l,fields){
  check(usage!==l.usage||line.b.price!==l.b.price||line.b.ordered!==l.b.ordered,'No values changed.')
  ;(line.revisions??=[]).push(prior)
  return validate(next)
+}
+
+export function reconcile(rows,scope,text,actor){
+ check(text.length<=200000,'CSV too large.')
+ const [head,...lines]=parseCSV(text)
+ check(head?.join(',')==='supplier,venue,gst,statement_line,credit_aud,case_ref,allocate_aud'&&lines.length&&lines.length<=100,'Use the template with 1–100 rows.')
+ const cases=analyse(rows).filter(f=>group(f.r)===group(scope)&&f.claim)
+ const next=structuredClone(rows),preview=[]
+ for(const row of lines){
+   const [vendor,venue,tax,doc,total,claim,value]=row.map(x=>x.trim())
+   check(row.length===7&&clean(vendor)===clean(scope.vendor)&&clean(venue)===clean(scope.venue)&&tax===scope.tax&&validText(doc)&&validText(claim),'Check supplier, venue, GST and references.')
+   const f=cases.find(x=>ref(x.claim.ref)===ref(claim))
+   check(f,'Unknown case reference.')
+   const line=next.find(r=>r.id===f.r.id).lines[f.r.lines.indexOf(f.l)]
+   const amount=cents(value),available=cents(total)
+   line.events.push({type:'Claim posted',ref:doc,available,amount,actor,checked:true,at:new Date().toISOString()})
+   preview.push(doc+' → '+claim+' · '+f.l.b.item+' · A$'+(amount/100).toFixed(2)+' of A$'+(available/100).toFixed(2))
+ }
+ return {next:validate(next),preview}
 }

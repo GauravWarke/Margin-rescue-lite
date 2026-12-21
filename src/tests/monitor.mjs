@@ -69,3 +69,13 @@ balances(reopenedCase,5000,3000)
 assert.throws(()=>claimStep(reopenedCase,'reversed','ST2',{reason:'Repeat'}))
 balances(claimStep(promised,'rejected','Reply1',{reason:'Split delivery'}),0,0)
 console.log('Credit allocation and reversal checks passed')
+import {reconcile} from '../monitor.js'
+const another=purchase(csv(2),csv(3),{ref:'INV-2',date:'2026-10-03'})
+const both=withEvent([...promised,another],another.id,0,{type:'Claim opened',checked:true,actor:'Owner',ref:'Confirm2',due:'2026-10-20',amount:4000})
+const statement='supplier,venue,gst,statement_line,credit_aud,case_ref,allocate_aud\nLocal,A,ex,ST-1,90,Confirm1,60\nLocal,A,ex,ST-1,90,Confirm2,30'
+const split=reconcile(both,one,statement,'Owner').next
+assert.equal(analyse(split).reduce((total,f)=>total+f.claim.balance,0),3000)
+assert.throws(()=>reconcile(split,one,statement,'Owner'))
+assert.throws(()=>reconcile(both,one,statement+'1','Owner'))
+assert.throws(()=>reconcile(both,one,statement.replace(',A,',',B,'),'Owner'))
+console.log('Split statement checks passed')
