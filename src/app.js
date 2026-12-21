@@ -1,6 +1,6 @@
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
-import {revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
+import {reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
 import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
@@ -839,8 +839,9 @@ function historyView(){
  if(all.length&&all.every(f=>f.l.a===null)&&watchTab!=='benefits')$('watchHint').textContent='Waiting for next purchase. Use a newer bill from this supplier to compare.'
  const cases=all.filter(f=>f.claim)
  if(watchTab==='claims'){
+   if(cases.length)list.append(importCredits(cases[0].r))
    const due=cases.reduce((sum,f)=>sum+f.claim.balance,0)
-   $('watchHint').textContent='Outstanding '+amount(due)+' · '+cases.length+' cases. Open a product in Price history to record a supplier promise.'
+   $('watchHint').textContent='Outstanding '+amount(due)+' · '+cases.length+' cases · '+cases.filter(f=>overdue(f.claim)).length+' overdue. Open a product in Price history to record a supplier promise.'
  }
  const view=watchTab==='claims'?cases:watchTab==='benefits'?paid:watchTab==='trends'?all:issues.sort((a,b)=>Number(b.over>1e-9)-Number(a.over>1e-9)||(b.weekly||0)-(a.weekly||0))
  if(!view.length&&watchTab!=='claims')list.append(bodyLine(watchTab==='benefits'?'No verified recoveries. Record a credit or correction against a finding after taking action.':'No open findings.'))
@@ -870,8 +871,43 @@ function historyView(){
  }
  more.onclick=batch;batch()
 }
+function overdue(c){
+ const now=new Date()
+ return c.balance>0&&c.due<[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+}
+function importCredits(scope){
+ const box=el('details',{class:'vault'},el('summary',{text:'Reconcile a statement CSV'}))
+ const template='supplier,venue,gst,statement_line,credit_aud,case_ref,allocate_aud'
+ const file=el('input',{type:'file',accept:'.csv'}),actor=el('input',{maxlength:60}),preview=el('div',{role:'status'})
+ const review=el('button',{text:'Review allocations'})
+ box.append(bodyLine('Use '+scope.vendor+' · '+scope.venue+' · GST code '+scope.tax+'. Repeat the full line credit when splitting across cases. Duplicate or invalid rows stop the import.'),el('button',{text:'Download CSV template',onclick:()=>deskDownload('credits.csv',template+'\n')}),el('label',{},'Recorded by',actor),el('label',{},'Statement',file),review,preview)
+ let version=0
+ file.onchange=actor.oninput=()=>{version++;preview.replaceChildren()}
+ review.onclick=async()=>{
+  const v=++version,source=records
+  preview.replaceChildren()
+  try{
+   const csv=file.files[0]
+   if(!csv||csv.size>200000)throw Error('Choose a CSV up to 200 KB.')
+   const text=await csv.text()
+   if(v!==version)return
+   const result=reconcile(source,scope,text,actor.value.trim())
+   const post=el('button',{class:'btn primary',text:'Confirm checked credits'})
+   preview.append(...result.preview.map(x=>bodyLine(x)),post)
+   post.onclick=async()=>{
+    try{
+     if(v!==version||source!==records)throw Error('Review the latest history first.')
+     post.disabled=true
+     await persist(result.next)
+     historyView();note('Posted '+result.preview.length+' allocations.')
+    }catch(e){preview.textContent=e.message}
+   }
+  }catch(e){preview.textContent=e.message}
+ }
+ return box
+}
 function caseLabel(c){
- return c.rejected?'Claim rejected':c.balance?amount(c.balance)+' outstanding · due '+c.due:'Settled · '+amount(c.posted)
+ return c.rejected?'Claim rejected':c.balance?(overdue(c)?'Overdue · ':'')+amount(c.balance)+' outstanding · due '+c.due:'Settled · '+amount(c.posted)
 }
 function caseForm(card,{claim:c,r,l}){
  const box=el('details',{class:'caseBox'},el('summary',{text:c?caseLabel(c):'Record a supplier credit promise'}))
@@ -881,6 +917,11 @@ function caseForm(card,{claim:c,r,l}){
    box.append(bodyLine('Agreed '+amount(c.amount)+' · Posted '+amount(c.posted)+' · '+c.ref))
    for(const e of l.events.filter(x=>x.type.startsWith('Claim '))){
      box.append(bodyLine([e.at,e.actor,e.type,e.ref,e.amount?amount(e.amount):e.reason].join(' · ')))
+   }
+   if(c.balance){
+     const draft=el('textarea',{readonly:'',rows:5,'aria-label':'Credit follow-up draft'})
+     draft.value='Hello '+r.vendor+', please confirm the remaining '+amount(c.balance)+' for '+l.b.item+' on invoice '+r.ref+' (case '+c.ref+', due '+c.due+'). Could you send the statement reference and expected settlement date?'
+     box.append(el('details',{},el('summary',{text:'Review supplier follow-up'}),draft))
    }
    if(c.rejected)return
  }
@@ -902,14 +943,14 @@ function caseForm(card,{claim:c,r,l}){
      fields.append(el('label',{},'Posting to reverse',lines))
    }else input(action.value==='posted'?'Statement reference including line number':'Supplier response reference','ref')
    if(action.value==='opened')input('Due date','due',{type:'date',min:r.date})
-   if(action.value==='posted')input('Available on this line (AUD)','available',{inputmode:'decimal'})
+   if(action.value==='posted')input('Full statement line (AUD)','available',{inputmode:'decimal'})
    if(['opened','posted'].includes(action.value))input(c?'Amount to post (AUD)':'Agreed credit (AUD)','amount',{inputmode:'decimal'})
    else input('Reason','reason',{maxlength:160})
    fields.append(el('label',{class:'watchConfirm'},el('input',{type:'checkbox',required:''}),'I checked the supplier evidence, previous credits and GST basis.'))
  }
  action.onchange=draw;draw()
  form.append(action,fields,submit,msg)
- box.append(bodyLine('Use a unique reference per case and statement line. A line can only be used once. Record price corrections separately.'),form)
+ box.append(bodyLine('Use a unique reference per case and statement line. To split a line, use the same full credit value for every case. Record price corrections separately.'),form)
  form.onsubmit=async event=>{
    event.preventDefault()
    submit.disabled=true
@@ -2894,3 +2935,63 @@ function activeImpact(){
  for(const x of data)Object.assign(x,{date:x.m.b.invoiceDate,vendor:state.prior?.vendor,venue:state.prior?.venue,tax:state.tax,source:state.sample?'Sample':x.m.b.kind})
  showReport($('purchaseEvidence'),data,(state.sample?'Sample data · ':'')+comparisonPeriod()+' AUD · '+({inc:'GST included',ex:'GST excluded',free:'GST free',example:'Example prices'}[state.tax]),nextStep,deskDownload)
 }
+
+// Optional account. No storage or requests until explicit sign-in.
+function ownerTools(){
+ let token='',files=[],busy=false
+ const login=$('ownerLogin'),tools=$('ownerTools'),venue=$('ownerVenue'),msg=$('ownerMsg')
+ const control=name=>tools.querySelector('[data-task="'+name+'"]')
+ async function call(action,body={}){
+  const res=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify({action,...body})})
+  if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Accounts unavailable on this host.')
+  const data=await res.json()
+  if(!res.ok)throw Error(data.error||'Account unavailable.')
+  return data
+ }
+ async function refresh(){
+  files=(await call('list')).files
+  const names=new Set([...files.map(f=>f.venue),...records.filter(r=>!r.sample).map(r=>clean(r.venue))])
+  venue.replaceChildren(...Array.from(names,n=>new Option(n+(files.some(f=>f.venue===n)?' · saved':''),n)))
+  if(!names.size)venue.add(new Option('Record a purchase first',''))
+  const plan=await call('plan')
+  $('ownerPlan').textContent='Test plan · '+plan.status+(plan.trial||!plan.portal?' · 14-day trial on first subscription':'')
+  control('checkout').hidden=!!plan.busy
+  control('portal').hidden=!plan.portal
+  control('save').disabled=!plan.paid
+ }
+ async function run(task){
+  if(busy)return
+  busy=true;msg.textContent='Working…'
+  try{
+   if(task==='logout'){
+    token='';files=[];venue.replaceChildren();tools.hidden=true;login.hidden=false;login.reset();msg.textContent='Signed out of this tab.';return
+   }
+   if(task==='login'){
+    const password=$('ownerPass').value
+    $('ownerPass').value=''
+    token=(await call(task,{email:$('ownerEmail').value.trim(),password})).token
+    login.hidden=true;tools.hidden=false
+   }else if(['checkout','portal'].includes(task)){
+    const dest=new URL((await call(task)).url)
+    if(!['https://checkout.stripe.com','https://billing.stripe.com'].includes(dest.origin))throw Error('Invalid billing destination.')
+    location.assign(dest.href);return
+   }else if(task!=='refresh'){
+    const name=venue.value,file=files.find(f=>f.venue===name)
+    if(!name||(!file&&task!=='save'))throw Error('Choose an available venue or refresh.')
+    const rows=records.filter(r=>!r.sample&&clean(r.venue)===name)
+    if(task==='read'){
+     const copy=await call(task,{venue:name})
+     deskDownload('venue-backup.json',backup(validate(copy.rows)))
+    }else{
+     if(task==='save'&&!rows.length)throw Error('No local purchases for this venue.')
+     if(!confirm(task==='save'?'Upload '+rows.length+' records for '+name+' and replace its cloud copy?':'Delete the cloud backup for '+name+'?')){msg.textContent='Cancelled.';return}
+     await call(task,{venue:name,updated:file?.updated,...(task==='save'?{rows}:{})})
+    }
+   }
+   await refresh();msg.textContent='Account updated.'
+  }catch(e){msg.textContent=e.message}finally{busy=false}
+ }
+ login.onsubmit=e=>{e.preventDefault();run('login')}
+ tools.querySelectorAll('button[data-task]').forEach(b=>b.onclick=()=>run(b.dataset.task))
+}
+ownerTools()

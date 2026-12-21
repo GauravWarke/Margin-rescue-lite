@@ -324,6 +324,24 @@
     <label>Highlight cost rises from (%)<input id="riseLimit" type="number" min="0" step="any" value="5" required></label>
   </div>
   <button class="btn primary" id="applyDefaults">Apply to this tab</button>
+<details id="owner" class="vault">
+ <summary>Private venue backups · optional test account</summary>
+ <p>Local tools stay free. Use a verified test account to back up one venue at a time. Only use synthetic data during testing. Closing this tab signs you out of this view.</p>
+ <form id="ownerLogin" class="grid" method="post">
+ <label>Email<input type="email" required autocomplete="username" id="ownerEmail"></label>
+ <label>Password<input type="password" required autocomplete="current-password" id="ownerPass"></label>
+ <button>Sign in</button></form>
+ <div id="ownerTools" hidden>
+ <p id="ownerPlan"></p>
+ <div class="vaultActions"><button data-task="checkout">Stripe test checkout</button><button data-task="portal">Manage or cancel</button><button data-task="refresh">Refresh</button><button data-task="logout">Sign out</button></div>
+ <h3>Venue history</h3>
+ <p>Saving sends confirmed monitor history including prices, document references and case notes to your private account. Original files stay on this device. Deleting local history leaves cloud copies intact.</p>
+ <label>Venue<select id="ownerVenue"></select></label>
+ <div class="vaultActions"><button data-task="save">Save cloud backup</button><button data-task="read">Download backup</button><button data-task="remove">Delete cloud copy</button></div>
+ <p>Restore a downloaded copy with Restore backup below. This replaces local history.</p>
+ </div>
+ <p role="status" id="ownerMsg"></p>
+</details>
   <p id="defaultStatus" role="status"></p>
   <p><a href="#shift">Choose business type and manage shift backups →</a></p>
   <hr>
