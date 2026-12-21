@@ -98,7 +98,8 @@ function run(a, b, sample, jump=true, manualTax=null) {
   animateGroup("#cards .card");
 }
 
-$('openGuide').onclick=()=>$('startGuide').showModal();
+$('askStart').onclick=()=>$('askGuide').click();
+$('openGuide').onclick=()=>{$('coach').close();$('startGuide').showModal()};
 $('startGuide').onclick=event=>{
   if(event.target.closest('a'))$('startGuide').close();
 };
@@ -1007,7 +1008,12 @@ function wireMotion(){
  const sections=document.querySelectorAll('#mode,.panel,#unmatched,#matches,footer,.landingBand');
  const view=new IntersectionObserver(entries=>{
    for(const e of entries)if(e.isIntersecting){
-    view.unobserve(e.target);if(!e.target.closest("#workspace"))enter(e.target);
+    view.unobserve(e.target);
+    if(e.target.matches('.landingBand')){
+      if(moving())Array.from(e.target.querySelectorAll(e.target.id==='shelf'?'h2,#businessHub a':':scope > div')).forEach((part,i)=>part.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'translateY(0)'}],{duration:420,delay:i*55,easing,fill:'backwards'}))
+      continue
+    }
+    if(!e.target.closest("#workspace"))enter(e.target);
     if(e.target.id==='compare')animateGroup('.drop');
    }
  },{threshold:0});
@@ -1917,7 +1923,7 @@ function focusPage(node){
 const smallLanding=matchMedia('(max-width: 760px)')
 function placeHelp(){
  const help=$('askGuide')
- if(Object.hasOwn(landing,screenName)&&smallLanding.matches)$('openGuide').after(help)
+ if(Object.hasOwn(landing,screenName)&&smallLanding.matches)$('askStart').after(help)
  else if(['simulate','purchase','insights','ledger','shift'].includes(screenName))$('crumbs').append(help)
  else if(help.parentNode!==document.body)document.body.append(help)
 }

@@ -13,14 +13,14 @@
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
 <a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
-<nav aria-label="Main"><a href="#how">How it works</a><a href="#shelf">Features</a><a href="#resources">Resources</a></nav>
+<nav aria-label="Main"><a href="#shelf">Tools</a><button id="askStart">Ask Rescue</button><a class="companion" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
 <a class="upload" href="#shift">Open workspace <span aria-hidden="true">→</span></a>
 </header><button type="button" id="motion" aria-label="Pause motion" title="Pause motion">Ⅱ</button>
 <section class="splash" aria-label="Illustrative supplier price changes">
 <div class="intro">
 <span class="eyeline">Margin tools for independent food businesses</span>
 <h1>Your supplier costs are changing.<br><em>Are your margins keeping up?</em></h1>
-<p>Compare invoices, spot smaller packs and see what each change costs your café, bakery or food shop. Then decide whether to adjust a price or talk to your supplier.</p>
+<p>Spot supplier price rises, see what they cost each week and decide what to charge.</p>
 <div class="startOptions">
 <button id="btn-sample">Try an example <span>→</span></button>
 <a href="#purchases">Check my costs</a>
@@ -34,7 +34,7 @@
 <div class="caption" aria-live="polite" id="caption"></div>
 </div></section></div>
 <main id="toolHome">
-<section class="landingBand worked" aria-labelledby="demoTitle">
+<section id="how" class="landingBand worked" aria-labelledby="demoTitle">
  <div><span class="eyeline">Coffee example · AUD</span>
  <h2 id="demoTitle">Same price. <em>Less coffee.</em></h2>
  <p>The bag still costs A$34. Shrinking it from 1 kg to 900 g raises the price per kilo by <b>11.1%</b>. See what that means for your café.</p>
@@ -45,22 +45,11 @@
  <details><summary>How we calculate it</summary><p>We divide A$34 by the grams in each bag, then multiply the difference by your dose and weekly cups. The yearly estimate assumes 52 identical weeks. Only beans are included.</p></details>
  </div>
 </section>
-<section id="how" class="landingBand"><span class="eyeline">How it works</span><h2>From a bill to a decision</h2>
- <div class="steps">
- <article><span aria-hidden="true">01</span><h3>Add your costs</h3><p>Start with one purchase or compare two invoices. Upload a file or type the figures yourself.</p></article>
- <article><span aria-hidden="true">02</span><h3>Check the change</h3><p>Confirm matching products and pack sizes. See the cost on your order and estimate the weekly impact.</p></article>
- <article><span aria-hidden="true">03</span><h3>Choose your next step</h3><p>Check a menu price, compare a quote or prepare a message to your supplier.</p></article>
- </div>
-</section>
-<section id="shelf" class="landingBand"><span class="eyeline">Features</span><h2>Explore your business tools</h2>
+<section id="shelf" class="landingBand"><span class="eyeline">Features</span><h2>Business tools</h2>
 <nav id="businessHub" aria-label="Business sections"></nav>
 </section>
-<section class="landingBand firstOrder"><div><span class="eyeline">Start with one price</span><h2>No spreadsheets? No previous invoices?</h2>
-<p>Record what you bought today. Keep it on this device or export a backup so you can compare your next order.</p>
-<a class="btn" id="firstOrder" href="#purchase">Record my first purchase →</a></div></section>
-<section id="resources" class="landingBand"><div><span class="eyeline">Privacy &amp; support</span><h2>Your records, your choice</h2>
-<p>Invoice files stay on your device. You decide whether to save confirmed purchase history. The figures come from fixed calculations you can check line by line.</p>
-<button class="btn ghost" id="openGuide" aria-haspopup="dialog">Quick start guide</button></div>
+<section id="resources" class="landingBand"><div><h2>Need a hand?</h2>
+<a id="firstOrder" href="#purchase">Record your first purchase →</a></div>
 <div id="questions"><details id="privacy"><summary>What gets saved?</summary><p>By default, refreshing clears your session. Optional browser storage keeps selected prices and references, not invoice files. Anyone using that browser profile can see them. Export or delete history in <a href="#settings">Settings</a>.</p></details>
 <details><summary>What does Ask Rescue share?</summary><p>Gemini chat can send up to four recent questions and the page name to Google. Keep personal and invoice details out of chat. Check AI settings before asking a question.</p></details>
 <details><summary>Which files can I use?</summary><p>For one purchase use CSV, Excel (.xlsx), PDF or a photo. Compare two CSVs or enter one product by hand. Check the GST basis and quantities before confirming.</p></details>
@@ -71,7 +60,7 @@
 <div class="footerGrid">
 <div><strong>Margin Rescue Lite™</strong><p>Supplier costs and pricing for independent food businesses.</p><a href="#home">Back to top ↑</a></div>
 <nav aria-label="Product" id="footerProduct"><b>Product</b></nav>
-<nav aria-label="Resources"><b>Resources</b><a href="#how">How it works</a><button id="footerSample">Try an example</button><a href="#methods">Calculation methods</a><a href="#resources">FAQs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
+<nav aria-label="Resources"><b>Resources</b><a href="#how">Coffee cost example</a><button id="footerSample">Try an example</button><a href="#methods">Calculation methods</a><a href="#resources">FAQs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
 <nav aria-label="Support and legal"><b>Support &amp; legal</b><button class="feedbackOpen" aria-haspopup="dialog">Give feedback</button><a href="#privacy">Privacy</a><button class="legalLink" aria-haspopup="dialog">Terms &amp; licence</button><a href="#settings">Data &amp; business settings</a></nav>
 </div>
 <p>© 2026 Margin Rescue Lite™ · All prices in AUD</p>
@@ -446,7 +435,7 @@
 <dialog id="coach" aria-labelledby="coachTitle">
   <header class="coachHeader"><span class="coachBrand">Rescue assistant</span><form method="dialog"><button class="btn ghost" aria-label="Close assistant">Close</button></form></header>
   <h2 id="coachTitle" tabindex="-1">Hi, how can I help you?</h2>
-  <p class="coachSuggestions">Try asking</p>
+  <button class="btn ghost" id="openGuide">Guide me step by step →</button><p class="coachSuggestions">Try asking</p>
   <div id="topics" aria-label="Suggested questions"></div>
   <div id="coachReply" role="log" aria-live="polite"></div>
   <a id="goTopic" hidden></a>

@@ -1515,3 +1515,29 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 #resources #askGuide{position:static;display:inline-flex;flex-direction:row;vertical-align:middle;gap:4px;width:auto;height:auto;min-height:44px;padding:10px 16px;font-size:14px;border-radius:32px;margin:6px 4px}
 #resources #askGuide em{font:inherit}
 #resources #askGuide i{display:none}
+#home .mast #askGuide{display:none}
+#home .mast #askStart{background:none;border:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+#home .mast nav .companion{color:#8b3917;background:#ffeddc;border:1px solid #ddaf8c;border-radius:24px;padding:8px 14px}
+#home .mast nav .companion:hover{background:#ffdfbe}
+#toolHome .landingBand{padding-block:clamp(24px,3vw,44px)}
+#toolHome #resources h2{font-size:28px;margin:0 0 10px}
+#questions summary{padding:8px 0}
+@media(max-width:760px){
+ #home .mast nav{gap:0;justify-content:space-between}
+ #home .mast nav :is(a,#askStart){font:700 clamp(12px,3.4vw,15px) DM,sans-serif;padding:4px}
+ #home .mast nav .companion{padding:6px 8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.still) #home .intro{animation:arriveHome .48s ease-out}
+ html:not(.still) #home .displayCase{animation:arriveHome .65s ease-out}
+}
+@keyframes arriveHome{from{opacity:0;translate:0 16px}to{opacity:1;translate:0 0}}
+@media(max-width:740px){
+ #shelf #businessHub{gap:10px}
+ #shelf #businessHub a:nth-child(n){padding:12px 16px;min-height:0;gap:4px}
+ #shelf #businessHub svg{display:none}
+ #landingFooter #footerProduct{display:none}
+ #landingFooter .footerGrid>div{grid-column:1/-1}
+ #landingFooter .footerGrid nav:last-child{grid-column:auto}
+ #landingFooter{padding-bottom:24px}
+}
