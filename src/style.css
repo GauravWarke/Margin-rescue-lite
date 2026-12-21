@@ -1556,3 +1556,8 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 .coffeeApp .cupInputs>label,.coffeeApp #addPick>label{display:grid;gap:6px;margin-bottom:14px}
 .coffeeApp .companion .cupInputs input{min-width:0;width:100%;min-height:46px;border:1px solid #b68f76;border-radius:12px;padding:12px;background:#fffaf2;font-size:16px}
 @media(max-width:580px){.vault button{width:100%}.vaultEnd a{padding:10px 0}}
+#ledger .caseBox{margin:16px 0;padding:16px;border:1px solid #d4b99f;background:#fff8ed;border-radius:18px;overflow-wrap:anywhere}
+#ledger .caseBox summary{cursor:pointer;font-weight:700;display:block}
+#ledger .caseBox form>div{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin:14px 0}
+#ledger .caseBox label{min-width:0}
+#ledger .caseBox :is(input:not([type=checkbox]),select){display:block;width:100%;min-height:44px;margin-top:6px}

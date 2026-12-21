@@ -49,3 +49,23 @@ renamed.lines[0].a.item='Farm special'
 const saved=reference([renamed],renamed.id)
 const match=compareInvoices(saved.lines,csv(4,'Farm special'),['ex','ex']).rows[0]
 assert.equal(match.status,'needs_check')
+
+const claimStep=(rows,type,ref,more={})=>withEvent(rows,one.id,0,{type:'Claim '+type,actor:'Owner',checked:true,ref,...more})
+const promised=claimStep(first,'opened','Confirm1',{amount:8000,due:'2026-10-20'})
+const partial=claimStep(promised,'posted','ST1-1',{amount:5000,available:5000})
+const balances=(rows,posted,due)=>{
+ const f=analyse(validate(JSON.parse(JSON.stringify(rows))))[0]
+ assert.deepEqual([f.recovery?.amount||0,f.claim.balance],[posted,due])
+}
+balances(promised,0,8000)
+balances(partial,5000,3000)
+assert.throws(()=>claimStep(partial,'posted','st1 1',{amount:100,available:5000}),/already/)
+assert.throws(()=>claimStep(partial,'posted','ST2',{amount:3001,available:4000}),/exceeds/)
+assert.throws(()=>claimStep(partial,'posted','ST2',{amount:3000,available:2999}),/exceeds/)
+const settledCase=claimStep(partial,'posted','ST2',{amount:3000,available:3000})
+balances(settledCase,8000,0)
+const reopenedCase=claimStep(settledCase,'reversed','ST2',{reason:'Supplier voided'})
+balances(reopenedCase,5000,3000)
+assert.throws(()=>claimStep(reopenedCase,'reversed','ST2',{reason:'Repeat'}))
+balances(claimStep(promised,'rejected','Reply1',{reason:'Split delivery'}),0,0)
+console.log('Credit allocation and reversal checks passed')

@@ -837,8 +837,13 @@ function historyView(){
    panel.append(bodyLine(bill.source+' · '+bill.date+' · '+amount(bill.subtotal)+' goods + '+amount(bill.freight)+' freight − '+amount(bill.discount)+' discount = '+amount(bill.total)),el('a',{class:'btn ghost',href:'#purchase',text:'Record next purchase →'}))
  }
  if(all.length&&all.every(f=>f.l.a===null)&&watchTab!=='benefits')$('watchHint').textContent='Waiting for next purchase. Use a newer bill from this supplier to compare.'
- const view=watchTab==='benefits'?paid:watchTab==='trends'?all:issues.sort((a,b)=>Number(b.over>1e-9)-Number(a.over>1e-9)||(b.weekly||0)-(a.weekly||0))
- if(!view.length)list.append(bodyLine(watchTab==='benefits'?'No verified recoveries. Record a credit or correction against a finding after taking action.':'No open findings.'))
+ const cases=all.filter(f=>f.claim)
+ if(watchTab==='claims'){
+   const due=cases.reduce((sum,f)=>sum+f.claim.balance,0)
+   $('watchHint').textContent='Outstanding '+amount(due)+' · '+cases.length+' cases. Open a product in Price history to record a supplier promise.'
+ }
+ const view=watchTab==='claims'?cases:watchTab==='benefits'?paid:watchTab==='trends'?all:issues.sort((a,b)=>Number(b.over>1e-9)-Number(a.over>1e-9)||(b.weekly||0)-(a.weekly||0))
+ if(!view.length&&watchTab!=='claims')list.append(bodyLine(watchTab==='benefits'?'No verified recoveries. Record a credit or correction against a finding after taking action.':'No open findings.'))
  const limit=Number($('riseLimit').defaultValue)
  let shown=0
  const more=el('button',{text:'Show more'})
@@ -854,7 +859,7 @@ function historyView(){
        continue
      }
      const tag=f.tags.join(' · ')||'Price check'
-     const sub=recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
+     const sub=f.claim?caseLabel(f.claim):recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
        tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
      const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+pctText(m.pct)}),
        el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)+' · Check the maths'})))
@@ -864,6 +869,58 @@ function historyView(){
    shown+=30;if(shown<view.length)list.append(more)
  }
  more.onclick=batch;batch()
+}
+function caseLabel(c){
+ return c.rejected?'Claim rejected':c.balance?amount(c.balance)+' outstanding · due '+c.due:'Settled · '+amount(c.posted)
+}
+function caseForm(card,{claim:c,r,l}){
+ const box=el('details',{class:'caseBox'},el('summary',{text:c?caseLabel(c):'Record a supplier credit promise'}))
+ card.append(box)
+ if(c){
+   box.open=true
+   box.append(bodyLine('Agreed '+amount(c.amount)+' · Posted '+amount(c.posted)+' · '+c.ref))
+   for(const e of l.events.filter(x=>x.type.startsWith('Claim '))){
+     box.append(bodyLine([e.at,e.actor,e.type,e.ref,e.amount?amount(e.amount):e.reason].join(' · ')))
+   }
+   if(c.rejected)return
+ }
+ const form=el('form',{}),action=el('select',{'aria-label':'Case action'})
+ if(!c)action.add(new Option('Record promise','opened'))
+ else{
+   if(c.balance)action.add(new Option('Post statement credit','posted'))
+   if(c.posted)action.add(new Option('Reverse posting','reversed'))
+   else action.add(new Option('Record supplier rejection','rejected'))
+ }
+ const fields=el('div',{}),msg=el('p',{role:'status'}),submit=el('button',{class:'btn primary',text:'Save case update'})
+ function draw(){
+   fields.replaceChildren()
+   const input=(label,name,props={})=>fields.append(el('label',{},label,el('input',{name,required:'',maxlength:100,...props})))
+   input('Recorded by','actor',{maxlength:60})
+   if(action.value==='reversed'){
+     const lines=el('select',{name:'ref',required:''});lines.add(new Option('Choose a posting',''))
+     for(const e of c.active.values())lines.add(new Option(e.ref+' · '+amount(e.amount),e.ref))
+     fields.append(el('label',{},'Posting to reverse',lines))
+   }else input(action.value==='posted'?'Statement reference including line number':'Supplier response reference','ref')
+   if(action.value==='opened')input('Due date','due',{type:'date',min:r.date})
+   if(action.value==='posted')input('Available on this line (AUD)','available',{inputmode:'decimal'})
+   if(['opened','posted'].includes(action.value))input(c?'Amount to post (AUD)':'Agreed credit (AUD)','amount',{inputmode:'decimal'})
+   else input('Reason','reason',{maxlength:160})
+   fields.append(el('label',{class:'watchConfirm'},el('input',{type:'checkbox',required:''}),'I checked the supplier evidence, previous credits and GST basis.'))
+ }
+ action.onchange=draw;draw()
+ form.append(action,fields,submit,msg)
+ box.append(bodyLine('Use a unique reference per case and statement line. A line can only be used once. Record price corrections separately.'),form)
+ form.onsubmit=async event=>{
+   event.preventDefault()
+   submit.disabled=true
+   try{
+     const data=Object.fromEntries(new FormData(form))
+     for(const key of ['amount','available'])if(key in data)data[key]=cents(data[key])
+     if(!records.includes(r))throw Error('History changed. Reopen the invoice.')
+     await persist(withEvent(records,r.id,r.lines.indexOf(l),{...data,type:'Claim '+action.value,checked:true}))
+     watchTab='claims';historyView();note('Credit case updated for '+l.b.item)
+   }catch(e){msg.textContent=e.message;submit.disabled=false}
+ }
 }
 function expandFinding(card,f){
  card.append(correction(f))
@@ -884,7 +941,8 @@ function expandFinding(card,f){
    card.append(el('button',{text:'Draft enquiry',onclick:()=>{draft.hidden=false;draft.focus()}}),draft)
  }
  if(l.events.length)card.append(el('ul',{},...l.events.map(e=>el('li',{text:e.at.slice(0,10)+' · '+e.type+(e.amount?' · '+amount(e.amount)+' · '+e.ref:'')}))))
- if(f.recovery)return
+ if(f.claim||!f.recovery)caseForm(card,f)
+ if(f.recovery||f.claim)return
  const select=el('select',{'aria-label':'Update finding'}),value=el('input',{inputmode:'decimal',placeholder:'AUD amount'}),doc=el('input',{maxlength:100,placeholder:'Document reference'})
  for(const x of [...stages.slice(1),'Agreement',...(f.status==='Action taken'?kinds:[])])select.add(new Option(x,x))
  const confirm=el('input',{type:'checkbox'})

@@ -24,6 +24,41 @@ export function snapshot(meta,rows,usage){
    a:pack(r.a),b:pack(r.b),priorRef:r.a.reference||null,usage:usage[rowKey(r)]??null,events:[]
  }))}
 }
+// Replay the event log on restore as well as on each owner-confirmed update.
+function creditCase(events,date){
+ let claim=null
+ for(const e of events){
+  if(!e.type.startsWith('Claim ')){
+   check(!claim,'Use the case controls for an existing claim.')
+   continue
+  }
+  check(validText(e.actor,60)&&validText(e.ref)&&e.checked===true,'Confirm the evidence and enter your name and reference.')
+  if(e.type==='Claim opened'){
+   check(!claim&&e.amount&&/^\d{4}-\d{2}-\d{2}$/.test(e.due)&&e.due>=date&&Number.isFinite(Date.parse(e.due))&&new Date(e.due).toISOString().slice(0,10)===e.due,'Check the amount and due date against the invoice.')
+   claim={...e,posted:0,active:new Map(),used:new Set(),rejected:false}
+   continue
+  }
+  check(claim&&!claim.rejected)
+  const id=ref(e.ref)
+  if(e.type==='Claim posted'){
+   check(!claim.used.has(id),'Statement line already recorded.')
+   check(e.amount&&Number.isSafeInteger(e.available)&&e.available<=9999999999&&e.amount<=e.available&&e.amount<=claim.amount-claim.posted,'Allocation exceeds the statement credit or outstanding balance.')
+   claim.active.set(id,e);claim.used.add(id);claim.posted+=e.amount
+  }else{
+   check(validText(e.reason,160)&&e.amount===undefined,'Enter a reason.')
+   if(e.type==='Claim reversed'){
+    check(claim.active.has(id),'Select an active statement line.')
+    claim.posted-=claim.active.get(id).amount
+    claim.active.delete(id)
+   }else{
+    check(e.type==='Claim rejected'&&!claim.posted,'Reverse posted amounts before rejecting.')
+    claim.rejected=true
+   }
+  }
+ }
+ if(claim)claim.balance=claim.rejected?0:claim.amount-claim.posted
+ return claim
+}
 export function validate(records){
  check(Array.isArray(records)&&records.length<=500)
  const ids=new Set(),docs=new Set(),benefits=new Set()
@@ -65,7 +100,13 @@ export function validate(records){
    for(const e of l.events){
     check(e.amount===undefined||Number.isSafeInteger(e.amount)&&e.amount>0&&e.amount<=9999999999&&validText(e.ref))
     check(typeof e.at==='string'&&Number.isFinite(Date.parse(e.at))&&!verified)
-    if(e.type==='Agreement'){
+    if(e.type==='Claim posted'||e.type==='Claim opened'){
+      const doc=key(r.sample,clean(r.vendor),ref(e.ref))
+      check(!benefits.has(doc),'This supplier reference has already been recorded.')
+      benefits.add(doc)
+    }else if(['Claim reversed','Claim rejected'].includes(e.type)){
+      // Validated by replay below.
+    }else if(e.type==='Agreement'){
       check(Number.isSafeInteger(e.amount)&&e.amount>0&&validText(e.ref))
     }else if(kinds.includes(e.type)){
       check(status==='Action taken'&&validText(e.ref)&&Number.isSafeInteger(e.amount)&&e.amount>0&&e.amount<=9999999999)
@@ -74,6 +115,7 @@ export function validate(records){
       benefits.add(id);verified=true
     }else {check(stages.includes(e.type));status=e.type}
    }
+   creditCase(l.events,r.date)
   }
  }
  return records
@@ -116,9 +158,10 @@ export function analyse(records){
    if(change>1e-7&&!severity.length)severity.push('Above last purchase')
    if(latest&&!same(previous,m.unitA))severity.push('Prior invoice differs from history')
    const status=l.events.filter(e=>e.type!=='Agreement').at(-1)?.type||'Detected'
-   const recovery=l.events.find(e=>kinds.includes(e.type))
+   const claim=creditCase(l.events,r.date)
+   const recovery=claim?.posted?{type:kinds[0],amount:claim.posted,ref:claim.ref}:l.events.find(e=>kinds.includes(e.type))
    const entry={track:prior[0]?.track??findings.length,r,l,m,date:r.date,initial,previous,change,cumulative,consecutive,agreement,over,points,
-     tags:severity,status,recovery,open:!!severity.length&&!closed.includes(status)&&!recovery,
+     tags:severity,status,recovery,claim,open:claim?claim.balance>0:!!severity.length&&!closed.includes(status)&&!recovery,
      weekly:l.usage===null?null:(m.unitB-m.unitA)*l.usage}
    prior.push(entry)
    for(const s of [l.b,l.a??l.b])tracks.set(name(s),prior)

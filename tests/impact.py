@@ -70,6 +70,23 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(Path(__file
             go('shift')
             expect(view).to_contain_text('A$4.80')
             expect(view).to_contain_text('A$48.00')
+            go('ledger')
+            p.set_default_timeout(4500)
+            for action,values,balance in [
+                ('opened',dict(ref='C1',due='2026-12-28',amount='80'),'80.00 outstanding'),
+                ('posted',dict(ref='S1',amount='50',available='50'),'30.00 outstanding'),
+                ('posted',dict(ref='S2',amount='30',available='30'),'Settled'),
+                ('reversed',dict(reason='Void'),'30.00 outstanding')]:
+                p.locator('#history .watchRow > summary').first.click()
+                if action=='opened':p.click('.caseBox summary')
+                form=p.locator('.caseBox form').first
+                form.locator('select').first.select_option(action)
+                if action=='reversed':form.locator('[name=ref]').select_option('S2')
+                for field,value in dict(actor='Owner',**values).items():
+                    form.locator('[name='+field+']').fill(value)
+                form.locator('[type=checkbox]').check()
+                form.locator('button').click()
+                expect(p.locator('#history')).to_contain_text(balance)
             go('quotes')
             p.click('#emptyDemo')
             p.click('#sections a[href="#purchases"]')
