@@ -72,8 +72,8 @@
 <section class="wrap panel companion" data-tool-page="budget" hidden>
   <div class="cupStory">
     <div><small>Weekly budget</small><h2>Your coffee budget</h2>
-    <p>Check how much you’ll spend at each café and what’s left for the week.</p><div class="activeOrder"></div>
-    <div class="cupInputs">
+    <p>Plan your weekly spend and see how much you have left.</p><div class="activeOrder"></div>
+    <div class="cupInputs"><label>Price per drink (AUD)<input id="budgetPrice" inputmode="decimal" placeholder="e.g. 5.50" maxlength="9" required></label>
   <div class="coffeePair order">
     <label>Drinks per week<input id="cups" inputmode="numeric" maxlength="3" placeholder="e.g. 5"></label>
     <label>Weekly limit (AUD)<input id="limit" inputmode="decimal" maxlength="9" placeholder="e.g. 25.00"></label>
@@ -86,9 +86,9 @@
 <section class="wrap panel companion" data-tool-page="rewards" hidden>
   <div class="cupStory">
     <div><small>Loyalty cards</small><h2>Which card pays off?</h2>
-    <p>Compare the cost of the same order after free drinks. Start with empty cards. Free drinks earn no stamps.</p><div class="activeOrder"></div>
-    <div class="cupInputs">
-  <label>Total drinks, including free ones<input id="visits" inputmode="numeric" maxlength="4" placeholder="e.g. 20"></label>
+    <p>Start with an empty card. See how many free drinks you’ll get and what you’ll save. Free drinks earn no stamps.</p><div class="activeOrder"></div>
+    <div class="cupInputs"><label>Price per drink (AUD)<input id="rewardsPrice" inputmode="decimal" placeholder="e.g. 5.50" maxlength="9" required></label>
+  <label>Paid drinks per free drink<input id="soloPaid" maxlength="3" inputmode="numeric" placeholder="e.g. 9"></label><label>Total drinks, including free ones<input id="visits" inputmode="numeric" maxlength="4" placeholder="e.g. 20"></label>
   <div class="coffeePair order">
     <label><span id="rewardNameA">First café</span><input id="stampsA" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
     <label><span id="rewardNameB">Second café</span><input id="stampsB" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
@@ -102,8 +102,8 @@
 <section class="wrap panel companion" data-tool-page="shortlist" hidden>
   <div class="cupStory">
     <div><small>Saved orders</small><h2>My shortlist</h2>
-    <p>Revisit your favourite pairs. They stay in this tab until you refresh or close it.</p><div class="activeOrder"></div>
-    <div class="cupInputs">
+    <p>Save a single order or a café comparison. They stay in this tab until you refresh or close it.</p><div class="activeOrder"></div>
+    <div class="cupInputs"><form id="addPick"><div class="coffeePair order"><label>Café<input id="pickName" maxlength="60" required></label><label>Drink and size<input id="pickDrink" maxlength="60" required></label></div><label>Price per drink (AUD)<input id="shortlistPrice" inputmode="decimal" placeholder="e.g. 5.50" maxlength="9" required></label><button class="btn primary">Add to shortlist</button><p role="status" id="pickStatus"></p></form>
 </div></div>
     <div class="saucer" aria-hidden="true"></div>
   </div>
