@@ -1566,3 +1566,25 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 #owner .vaultActions{margin:16px 0}
 #owner [hidden]{display:none!important}
 #owner button:disabled{opacity:.55;cursor:default}
+
+/* Keep the cup and its frame on the same centre, with a separate control row. */
+#home .displayCase{container-type:size;--artHeight:calc(100% - 92px)}
+#home .displayCase:before{inset:0 auto auto 50%;width:77%;height:var(--artHeight);transform:translateX(-50%)}
+#home .displayCase .counter{width:min(63%,calc((100cqh - 92px)*.94));top:calc(50% - 46px);left:50%;transform:translate(-50%,-50%)}
+#home .displayCase .pack.pos0{left:4%;bottom:calc(102px + 5%)}
+#home .displayCase .pack.pos1{left:auto;right:4%;bottom:106px}
+#home .displayCase .pager{width:100%;left:0;bottom:42px;gap:4px;justify-content:center}
+#home .displayCase .pager button{width:44px;height:44px}
+#home .displayCase #dots button{width:clamp(26px,8cqw,38px)}
+#home .displayCase #motion{right:0;bottom:42px}
+#home .displayCase .caption{height:42px;display:grid;place-content:center;text-align:center;padding:0 4px;text-wrap:balance}
+#home .intro small{text-wrap:balance}
+@media(max-width:560px){
+ #home .displayCase{height:clamp(349px,91vw,440px)}
+ #home .displayCase .pack{width:32%;padding:6px}
+ #home .displayCase .pack .art{height:clamp(58px,18vw,81px)}
+ #home .displayCase .pack .trend{font-size:11px}
+ #home .startOptions{gap:8px}
+ #home .startOptions>*{padding-inline:10px}
+}
+@container (max-width:310px){#home .displayCase .pager{gap:0;padding-right:12px}}
