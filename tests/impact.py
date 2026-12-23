@@ -61,7 +61,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(Path(__file
             expect(view).to_contain_text('0 of 1')
             go('ledger')
             p.locator('#history .watchRow summary').first.click()
-            edit=p.locator('.correction').first
+            edit=p.locator('#history .watchRow[open] .correction').first
             edit.locator('summary').click()
             for i,value in enumerate(['2','33','66','18','Checked bill']):
                 edit.locator('input').nth(i).fill(value)

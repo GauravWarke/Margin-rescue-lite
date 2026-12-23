@@ -1965,7 +1965,7 @@ const buyingScreens=['buyDesk','basketBox','auditBox','scoresBox'];
 const inputScreens=['compare','manual','optional','purchase'];
 // One shared map for the directory, persistent navigation and active section.
 const sections=[
- ['Overview','Review purchase costs, sales, stock and waste.',['shift'],'M3 20h18M6 16v-5m6 5V4m6 12V8'],
+ ['Business Overview','Review purchase costs, sales, stock and waste.',['shift'],'M3 20h18M6 16v-5m6 5V4m6 12V8'],
  ['Purchases','Add bills, check price changes and revisit purchase history.',['purchases',...inputScreens,'reviewPane','insights','purchaseHistory'],'M5 3h14v18l-4-2-3 2-3-2-3 2ZM9 8h6M9 13h4'],
  ['Pricing & Margins','Cost a recipe and find a selling price for your target margin.',['simulate'],'M5 19 19 5M9 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
  ['Suppliers','Compare delivered quotes, check supplier scores and plan orders.',['quotes','scoresBox','basketBox'],'M2 6h12v11H7m-4 0H2V6m12 4h4l4 5v2h-2m-4 0h-2M7 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0m13 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
@@ -1987,6 +1987,7 @@ for(const [name,summary,[entry],path] of sections){
  $('sections').append(el('a',{href:'#'+entry,text:name}))
 }
 function sectionNav(next,data){
+ $('viewResults').hidden=!data
  const active=sections.findIndex(([, ,pages])=>pages.includes(next))
  const group=sections[active]?.[2]||[]
  const purchases=group.includes('compare')
@@ -2192,8 +2193,9 @@ function num(v,money=false,zero=false){
 }
 const kinds=['Café','Bakery','Grocery brand'];
 const samples=[['Coffee beans','g',10000,30000,2000,'Espresso',18,400],['Flour','g',20000,4000,3000,'Bread roll',80,120],['Granola','g',12000,9600,1500,'Retail pouch',300,850]];
-let kind=0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
+let started=false,kind=0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
 function example(){
+ started=true;
  const [name,unit,q,c,min,title,use,p]=samples[kind];
  stock=[{name,unit,q,c,min}];items=[{name:title,p,parts:[[0,use]]}];demo=true;
  events=[{text:'Opening · '+name+' '+q+' '+unit+' · '+price(c)}];tab=2;draw()
@@ -2224,7 +2226,8 @@ const icon=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21
 function switchView(k){
  snapshots[kind]={stock,items,events,demo,historyDay};kind=k;
  if(snapshots[k])({stock,items,events,demo,historyDay}=snapshots[k]);
- else seed();
+ else if(demo)seed();
+ else{stock=[];items=[];events=[];historyDay=[]}
  tab=5
 }
 function seed(){
@@ -2314,6 +2317,12 @@ function wireImport(){
 }
 
 function draw(note=''){
+ if(!started&&tab===5){
+   root.innerHTML='<section class="wrap panel shiftChoice"><h2>How would you like to start?</h2><div class="paths"><button id="blankShift"><b>Start empty</b>Add your own stock, products and sales.</button><button id="exampleShift"><b>Try an example business</b>Explore a sample café with practice sales and waste.</button></div><p>Your saved purchases stay separate from this shift.</p></section><section class="wrap impactPanel" id="savedImpact"></section>'
+   overview(el('savedImpact'),records,nextStep,deskDownload)
+   return
+ }
+ started=true
  const sum=k=>events.reduce((a,b)=>a+(b[k]||0),0),rev=sum('sale'),cost=sum('cost'),loss=sum('waste'),net=rev-cost-loss;
  const low=stock.filter(s=>s.q<=s.min);
  const sales=events.filter(e=>e.sale),recent=sales.slice(-8);
@@ -2348,13 +2357,18 @@ function draw(note=''){
  }
 }
 root.onclick=e=>{
- const b=e.target.closest('button');if(!b||b.form||b.closest('#bulk'))return;
+ const b=e.target.closest('button');if(!b||b.form||b.closest('#bulk,#savedImpact'))return;
  if(b.matches('.feedbackOpen'))return openFeedback();
  if(b.id==='loadDay')return el('restoreFile').click();
  if(b.dataset.entry!==undefined){el('vDetail').textContent=events[+b.dataset.entry].text.split(' · Import [')[0];return}
  if(b.dataset.tab==="8")return visit("compare");
  if(b.dataset.tab==='6')return visit('shelf');
  if(b.dataset.tab!==undefined)tab=+b.dataset.tab;
+ if(b.id==='blankShift'||b.id==='exampleShift'){
+   started=true
+   if(b.id==='exampleShift')seed()
+   draw();el('business').focus({preventScroll:true});return
+ }
  if(b.id==='tryShift')return example();
  if(b.id==='resetDay'){if(!confirm('Clear this shift including all entries?'))return;stock=[];items=[];events=[];historyDay=[];demo=false;tab=5}
  if(b.id==='undoDay')[stock,items,events]=historyDay.pop();
@@ -2389,7 +2403,7 @@ root.onsubmit=e=>{
  historyDay.push(prev);if(historyDay.length>30)historyDay.shift();draw(events.at(-1).text)
  }catch(err){el('alertDay').textContent=err.message}
 };
-seed();tab=5;draw();
+tab=5;draw();
 document.addEventListener('click',e=>{
  if(e.target.closest('a[href="#shift"]:not(#goTopic)')){tab=5;draw()}
 },true);
@@ -2471,7 +2485,7 @@ async function cloudReply(question){
 }
 function say(t){const p=document.createElement('p');p.textContent=t;reply.append(p);reply.scrollTop=reply.scrollHeight}
 el('askGuide').onclick=e=>{e.preventDefault();chat.showModal();el('coachTitle').focus()};
-go.onclick=()=>{chat.close();if(go.dataset.example&&!stock.length){switchView(Number(go.dataset.example));if(!stock.length)example();else draw();return}if(last>=0&&intents[last][2]==='shift'){if(last>=6&&last<=8)switchView(last-6);tab=({1:2,2:3,4:1,16:5,17:5,18:4})[last]??0;draw();if(last===16)el('bulk').open=true}};
+go.onclick=()=>{chat.close();if(go.dataset.example&&!stock.length){switchView(Number(go.dataset.example));if(!stock.length)example();else draw();return}if(last>=0&&intents[last][2]==='shift'){if(last>=6&&last<=8)switchView(last-6);tab=({1:2,2:3,4:1,16:5,17:5,18:4})[last]??0;draw();if(last===16&&el('bulk'))el('bulk').open=true}};
 const neb=el('nebHelp'),nebAsk=el('nebAsk');
 let connected=false;
 if(hosted)fetch('/api/status').then(r=>r.json()).then(c=>{

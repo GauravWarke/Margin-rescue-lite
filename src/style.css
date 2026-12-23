@@ -1588,3 +1588,28 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
  #home .startOptions>*{padding-inline:10px}
 }
 @container (max-width:310px){#home .displayCase .pager{gap:0;padding-right:12px}}
+
+/* Keep the carousel stacking order stable while transforms are active. */
+#home #products{z-index:2;animation:none}
+#home .pager,#home #motion{z-index:3}
+#home .displayCase #motion:before{width:38px;height:38px;background:#fff8ec;border-color:#996242}
+#home .displayCase #motion:after{height:14px;width:11px}
+#home .displayCase #motion[data-paused=true]:after{width:12px;height:14px}
+#viewResults:not([hidden]){display:inline-flex;margin-bottom:18px}
+#viewResults[hidden]{display:none}
+.shiftChoice{margin:20px auto}
+.shiftChoice .paths{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shiftChoice button{padding:20px;text-align:left;background:#fff9ee;color:#43271a;border:1px solid #b99576;border-radius:18px;font:16px/1.45 DM;cursor:pointer}
+.shiftChoice button:hover,.shiftChoice button:focus-visible{background:#f8e5cd}
+@media(max-width:740px){
+ .shiftChoice .paths{grid-template-columns:1fr;gap:10px}
+ .shiftChoice button,#purchases .paths a{padding:12px 14px}
+ .shiftChoice .paths b,#purchases .paths b{font-size:20px;margin:0 0 4px}
+ #purchases{margin:10px auto;padding:16px}
+ #purchases h2{font-size:26px;margin:5px 0}
+ #purchases p{margin:6px 0;line-height:1.35}
+ #purchases .paths{gap:8px;margin-top:12px}
+ #purchases .paths a{font-size:15px;line-height:1.35}
+ #purchases .cta{margin-top:12px}
+ #home .mast .upload{font-size:clamp(11px,3vw,14px);padding-inline:8px}
+}
