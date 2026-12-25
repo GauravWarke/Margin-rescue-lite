@@ -1,3 +1,4 @@
+import {profiles,directory} from './workspace.js'
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
 import {reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
@@ -716,7 +717,29 @@ async function persist(next,remember=savedCopy!==null){
  }
  records=next
 }
+function refreshDirectory(){
+ for(const [place,source] of [['venue','vendor'],['billVenue','billVendor']]){
+   const location=$(place),supplier=$(source)
+   if(!location||!supplier)continue
+   const data=directory(records,location.value)
+   for(const [field,values] of [[location,data.venues],[supplier,data.suppliers]]){
+     const id=field.id+'Choices'
+     let list=$(id)
+     if(!list){
+       list=document.createElement('datalist')
+       list.id=id
+       document.body.append(list)
+       field.setAttribute('list',id)
+     }
+     list.replaceChildren(...values.map(value=>new Option(value,value)))
+   }
+ }
+}
+document.addEventListener('focusin',e=>{
+ if(['venue','vendor','billVenue','billVendor'].includes(e.target.id))refreshDirectory()
+})
 function syncWatch(select){
+ refreshDirectory()
  const groups=new Map(),real=new Map()
  for(const r of [...records].sort((x,y)=>y.date.localeCompare(x.date)||y.created.localeCompare(x.created))){
    const k=seriesId(r)
@@ -802,8 +825,13 @@ $('applyDefaults').onclick=()=>{
  limit.defaultValue=limit.value
  venue.defaultValue=venue.value.trim()
  if(!state.sample&&!state.prior&&!$('venue').value.trim())$('venue').value=venue.defaultValue
+ if($('billVenue')&&!$('intake').dataset.started&&!$('billVenue').value.trim()&&!$('billVendor').value.trim()&&!$('billRef').value&&!$('billTotal').value&&!$('billDate').value&&venue.defaultValue){
+   $('billVenue').value=venue.defaultValue
+   $('billVenue').dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ refreshDirectory()
  $('limitLink').textContent='Alerts from '+limit.value+'% · Settings and backups'
- $('defaultStatus').textContent='Applied for this tab. The venue fills blank fields on new comparisons. Existing records stay unchanged.'
+ $('defaultStatus').textContent='Applied for this tab. New purchases and comparisons use this venue. Choose a venue for supplier suggestions from saved purchases. Existing records stay unchanged.'
  historyView()
 }
 for(const b of $('watchTabs').children)b.onclick=()=>{watchTab=b.value;historyView()}
@@ -2191,7 +2219,7 @@ function num(v,money=false,zero=false){
  check((money?/^\d{1,7}(\.\d{1,2})?$/:/^\d{1,7}$/).test(v)&&(zero||+v>0),money?'Enter a valid AUD amount, up to two decimal places.':'Use whole quantities up to seven digits. Use grams or mL for smaller amounts.');
  return money?Math.round(Number(v)*100):Number(v)
 }
-const kinds=['Café','Bakery','Grocery brand'];
+const kinds=profiles.map(p=>p.name);
 const samples=[['Coffee beans','g',10000,30000,2000,'Espresso',18,400],['Flour','g',20000,4000,3000,'Bread roll',80,120],['Granola','g',12000,9600,1500,'Retail pouch',300,850]];
 let started=false,kind=0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
 function example(){
@@ -2317,8 +2345,10 @@ function wireImport(){
 }
 
 function draw(note=''){
+ el('profileType').textContent=kinds[kind]
  if(!started&&tab===5){
-   root.innerHTML='<section class="wrap panel shiftChoice"><h2>How would you like to start?</h2><div class="paths"><button id="blankShift"><b>Start empty</b>Add your own stock, products and sales.</button><button id="exampleShift"><b>Try an example business</b>Explore a sample café with practice sales and waste.</button></div><p>Your saved purchases stay separate from this shift.</p></section><section class="wrap impactPanel" id="savedImpact"></section>'
+   root.innerHTML='<section class="wrap panel shiftChoice"><h2>How would you like to start?</h2><label>Business type <select id="initialType">'+kinds.map((name,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+name+'</option>').join('')+'</select></label><p>'+profiles[kind].tip+'</p><div class="paths"><button id="blankShift"><b>Start empty</b>Add your own stock, products and sales.</button><button id="exampleShift"><b>Try an example business</b>Explore a sample '+kinds[kind].toLowerCase()+' with practice sales and waste.</button></div><p>Your saved purchases stay separate from this shift.</p></section><section class="wrap impactPanel" id="savedImpact"></section>'
+   el('initialType').onchange=e=>{kind=Number(e.target.value);draw();el('initialType').focus({preventScroll:true})}
    overview(el('savedImpact'),records,nextStep,deskDownload)
    return
  }
@@ -2348,6 +2378,7 @@ function draw(note=''){
  root.innerHTML='<div class="vShell"><aside><nav aria-label="Business">'+[5,0,1,4].map(i=>action(i,i===5?'Shift summary':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav></aside><div class="vBody"><div class="vTop"><span>'+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
  '<div class="vTools"><button type="button" class="feedbackOpen">Give feedback</button><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
  if(tab===5){const report=document.createElement("section"); report.className="impactPanel";report.id="savedImpact";root.querySelector(".vTitle").after(report);overview(report,records,nextStep,deskDownload)}
+ if(tab===5&&!stock.length)el('dayNote').append(' '+profiles[kind].tip)
  wireImport();el('business').onchange=e=>{switchView(+e.target.value);draw()};
  el('restoreFile').onchange=async e=>{
  const file=e.target.files[0],entry=e.target;if(!file)return;
@@ -2814,7 +2845,7 @@ function setupPurchase(){
  function loadItems(items){
    if(!items.length||items.length>100)throw Error('Check the source and enter the items manually.')
    if(list.querySelector('input:not([type=hidden])')&&[...list.querySelectorAll('input,select')].some(x=>x.value)&&!confirm('Replace the current item rows with this file?'))return
-   invalidate()
+   root.dataset.started='yes';invalidate()
    list.replaceChildren()
    sourceTax=items[0].tax||'';sourceDate=items[0].date||''
    $('billTax').value=sourceTax
@@ -2843,6 +2874,7 @@ function setupPurchase(){
  function reset(){
    ticket++
    invalidate();preview.replaceChildren();list.replaceChildren();list.inert=false
+   delete root.dataset.started
    source='Manual';sourceDate=sourceTax=''
    for(const input of root.querySelectorAll('input,select'))if(input.type!=='checkbox')input.value=input.defaultValue||''
    $('billVenue').value=$('defaultVenue').defaultValue||''
@@ -2880,7 +2912,7 @@ function setupPurchase(){
      status.textContent='Could not read this bill. '+err.message+' Clear entry to type it manually.'
    }finally{if(ticket===request)list.inert=false}
  }
- root.addEventListener('input',e=>{if(!['billVerified','billFile'].includes(e.target.id))invalidate()})
+ root.addEventListener('input',e=>{root.dataset.started='yes';if(!['billVerified','billFile'].includes(e.target.id))invalidate()})
  $('addBillItem').onclick=()=>{invalidate();add()?.querySelector('input').focus()}
  $('clearBill').onclick=()=>{reset();$('billVenue').focus()}
  $('billVerified').onchange=()=>{$('postBill').disabled=!reviewed||!$('billVerified').checked}
@@ -2911,6 +2943,7 @@ function setupPurchase(){
  reset()
 }
 setupPurchase()
+refreshDirectory()
 
 function correction(f){
  const {r,l,m}=f

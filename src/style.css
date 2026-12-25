@@ -1613,3 +1613,7 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
  #purchases .cta{margin-top:12px}
  #home .mast .upload{font-size:clamp(11px,3vw,14px);padding-inline:8px}
 }
+
+.productFamily{padding-block:1rem;max-width:68ch}
+.productFamily summary{cursor:pointer;font-weight:700}
+.shiftChoice #initialType{padding:.65rem 1rem;border:1px solid currentColor;border-radius:.8rem;font:inherit;color:inherit;background:transparent;max-width:100%}

@@ -104,6 +104,7 @@ def verify(browser, width, height, motion):
     page.fill('#riseLimit','8')
     page.click('#applyDefaults')
     assert 'Applied' in page.inner_text('#defaultStatus')
+    assert page.input_value('#billVenue') == 'West'
     capture('prefs')
     page.click('#remember')
     page.locator('#storageState').filter(has_text='Saved').wait_for()
