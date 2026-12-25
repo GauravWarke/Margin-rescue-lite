@@ -2273,7 +2273,8 @@ function num(v,money=false,zero=false){
 }
 const kinds=profiles.map(p=>p.name);
 const samples=[['Coffee beans','g',10000,30000,2000,'Espresso',18,400],['Flour','g',20000,4000,3000,'Bread roll',80,120],['Granola','g',12000,9600,1500,'Retail pouch',300,850]];
-let started=false,kind=0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
+let started=false,kind=Number(new URLSearchParams(globalThis.location?.search).get("industry"))||0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
+if(!Number.isInteger(kind)||!profiles[kind])kind=0
 function example(){
  started=true;
  const [name,unit,q,c,min,title,use,p]=samples[kind];
@@ -3194,3 +3195,16 @@ function ownerTools(){
  tools.querySelectorAll('button[data-task]').forEach(b=>b.onclick=()=>run(b.dataset.task))
 }
 ownerTools()
+
+// One-time catalogue entry points. Preserve existing hash routes on refresh.
+{
+ const url=new URL(location.href)
+ const start=url.searchParams.get('start')
+ if(['example','rescue','account'].includes(start)){
+   url.searchParams.delete('start')
+   history.replaceState(history.state,'',url.href)
+   if(start==='example')$('btn-sample').click()
+   if(start==='rescue')$('askStart').click()
+   if(start==='account'&&$('owner')){$('owner').open=true;$('ownerEmail').focus()}
+ }
+}

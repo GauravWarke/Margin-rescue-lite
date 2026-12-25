@@ -1,3 +1,4 @@
+import {catalogue} from './catalogue.mjs'
 import {commercial} from './server/release.mjs'
 import {readFileSync,writeFileSync,rmSync,mkdirSync,cpSync,readdirSync} from 'node:fs'
 // Only remove generated output, never an arbitrary caller's public directory.
@@ -22,3 +23,5 @@ if(commercial()){
  writeFileSync('public/index.html',page.replace(/<details id="owner"[\s\S]*?<\/details>/,''))
  writeFileSync('public/app.js',app.replace(/^ownerTools\(\)$/m,''))
 }
+
+catalogue(commercial()||process.env.VERCEL_ENV!=='production')

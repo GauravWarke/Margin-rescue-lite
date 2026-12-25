@@ -1632,3 +1632,10 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 #reviewList,#sharedVenues{display:grid;gap:.5rem;max-height:18rem;overflow:auto}
 #reviewList button,#sharedVenues button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #viewerList,#accountId{overflow-wrap:anywhere}
+
+#landingFooter .productFamily{display:flex;flex-wrap:wrap;gap:0 18px;max-width:none;align-items:center;border-top:1px solid #aa865955}
+#landingFooter .productFamily a{display:inline-flex;align-items:center;min-height:44px;color:inherit}
+#landingFooter .productFamily span{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+.coffeeMast nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:1150px){#home .mast{flex-wrap:wrap}#home .mast nav{order:3;width:100%;display:flex;justify-content:space-between;gap:0}}
+@media(max-width:420px){#home .mast nav :is(a,#askStart){font-size:clamp(11px,3vw,13px);padding-inline:2px}#home .mast nav .companion{padding-inline:5px}.coffeeApp .coffeeMast nav a{font-size:11px;padding:7px}}
