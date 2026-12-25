@@ -59,6 +59,7 @@ function creditCase(events,date){
  if(claim)claim.balance=claim.rejected?0:claim.amount-claim.posted
  return claim
 }
+export const documentKey=r=>key(r.sample,clean(r.venue),clean(r.vendor),ref(r.ref))
 export function validate(records){
  check(Array.isArray(records)&&records.length<=500)
  const ids=new Set(),docs=new Set(),benefits=new Set(),statements=new Map()
@@ -73,7 +74,7 @@ export function validate(records){
     check(r.total>0&&r.discount<=r.subtotal&&r.total===r.subtotal+r.freight-r.discount&&r.lines.reduce((n,l)=>n+Math.round(l.b.price*100)*l.b.ordered,0)===r.subtotal,'Check saved invoice totals.')
   }
   ids.add(r.id)
-  const doc=key(r.sample,clean(r.venue),clean(r.vendor),ref(r.ref))
+  const doc=documentKey(r)
   check(!docs.has(doc),'Already saved this invoice reference for this venue and supplier.')
   docs.add(doc)
   const products=new Set()

@@ -356,7 +356,20 @@
 <p>Saved prices, product and pack details, usage, invoice and recovery references are unencrypted. Anyone using this browser profile can read them. Use a private device.</p>
 <div class="vaultActions"><button id="remember">Remember on this device</button><button id="exportLog">Export backup</button><button id="restoreLog">Restore backup</button><input type="file" accept=".json" hidden id="watchFile"></div><div class="vaultEnd"><a href="#ledger">Open cost monitor →</a><button id="erase">Delete all history</button></div>
 
-  <p id="storageNotice" role="status"></p>
+  <dialog id="backupReview" aria-labelledby="restoreHeading">
+<h3 id="restoreHeading">Review backup</h3>
+<p id="restoreSummary"></p>
+<p id="restoreCounts"></p>
+<p id="restoreWarning" role="alert"></p>
+<details id="restoreDetails"><summary>Check records by venue</summary><ul id="restoreRows"></ul></details>
+<p id="restoreLocation"></p>
+<div class="vaultActions">
+<button id="mergeHistory" type="button">Add new records</button>
+<button id="cancelReview" type="button" autofocus>Cancel</button>
+</div>
+<button id="replaceHistory" type="button">Replace all history…</button>
+</dialog>
+<p id="storageNotice" role="status"></p>
 </div>
 </section>
 <section class="wrap panel inner" id="study">

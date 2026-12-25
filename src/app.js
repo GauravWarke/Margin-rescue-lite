@@ -1,4 +1,4 @@
-import {profiles,directory} from './workspace.js'
+import {profiles,directory,reviewHistory} from './workspace.js'
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
 import {reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
@@ -806,18 +806,53 @@ $('erase').onclick=async ()=>{
 }
 $('exportLog').onclick=()=>deskDownload('cost-monitor.json',backup(records))
 $('restoreLog').onclick=()=>$('watchFile').click()
+const reviewBox=$('backupReview')
+let pendingRestore=null
+$('cancelReview').onclick=()=>reviewBox.close()
+reviewBox.onclose=()=>{pendingRestore=null;$('restoreRows').replaceChildren()}
 $('watchFile').onchange=async e=>{
  const file=e.target.files[0];e.target.value=''
  if(!file)return
  try{
-   if(file.size>16000000)throw Error('Backup too large.')
+   if(file.size>16000000)throw Error()
    const rows=unpack(await file.text())
-   if(records.length&&!confirm('Replace all monitor history with this backup? Export your current records first.'))return
-   await persist(rows)
-   if($('priorPrices').value){$('priorPrices').value='';usePrior()}
-   syncWatch();note('Backup restored. Check document references before relying on totals.')
- }catch(e){note(e.message.includes('another tab')?e.message:'Could not restore this backup. Check its format, duplicate references and available space.')}
+   if(!rows.length)return note('This backup is empty. Your history is unchanged.')
+   const plan=reviewHistory(records,rows)
+   pendingRestore={rows,plan,before:backup(records),saved:savedCopy}
+   $('restoreSummary').textContent=records.length+' current records · '+rows.length+' in backup · '+rows.filter(r=>r.sample).length+' examples'
+   $('restoreCounts').textContent=plan.additions.length+' new · '+plan.duplicates.length+' identical · '+plan.conflicts.length+(plan.conflicts.length===1?' conflict':' conflicts')
+   $('restoreWarning').textContent=plan.warning
+   $('restoreLocation').textContent=savedCopy===null?'Session only. Refreshing clears this history.':'Changes will be saved in this browser.'
+   $('restoreDetails').open=!!plan.conflicts.length
+   $('restoreRows').replaceChildren()
+   for(const [label,group] of [['Conflict',plan.conflicts],['New',plan.additions],['Identical',plan.duplicates]]){
+     for(const row of group){
+       const li=document.createElement('li')
+       li.textContent=[label,scopeLabel(row),row.ref,row.date].join(' · ')
+       $('restoreRows').append(li)
+     }
+   }
+   $('mergeHistory').disabled=!plan.merged
+   $('replaceHistory').hidden=!records.length
+   reviewBox.showModal()
+ }catch{pendingRestore=null;note('Could not open this backup. Check the format, file size and duplicate references.')}
 }
+async function commitRestore(replace){
+ const pending=pendingRestore
+ if(!pending)return
+ const next=replace?pending.rows:pending.plan.merged
+ if(!next)return
+ if(replace&&!confirm('Replace ALL '+records.length+' current records across every venue with '+next.length+' backup records? Export your current history first.'))return
+ pendingRestore=null
+ reviewBox.close()
+ if(backup(records)!==pending.before||savedCopy!==pending.saved||storageError)return note('History or storage changed. Reload and review the backup again.')
+ try{await persist(next)}catch{return note('Restore failed. Check other tabs and available storage before retrying.')}
+ if($('priorPrices').value){$('priorPrices').value='';usePrior()}
+ syncWatch()
+ note(replace?'History replaced from backup.':pending.plan.additions.length+(pending.plan.additions.length===1?' record':' records')+' added. Existing history kept.')
+}
+$('mergeHistory').onclick=()=>commitRestore(false)
+$('replaceHistory').onclick=()=>commitRestore(true)
 $('watchScope').onchange=historyView
 $('applyDefaults').onclick=()=>{
  const limit=$('riseLimit'), venue=$('defaultVenue')
