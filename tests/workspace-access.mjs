@@ -36,3 +36,19 @@ await assert.rejects(execute(`insert into mr_venues values(${a},default,'Leak')`
 await assert.rejects(execute(`insert into mr_products values(${b},${s},default,'Mixed',null)`),{code:'23503'})
 await db.close()
 console.log('Seven workspace tables passed local access checks')
+
+const sharing=new PGlite()
+await sharing.exec(`create role authenticated;create role anon;create role service_role bypassrls;
+create schema auth;create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql as 'select current_setting(''test.id'')::uuid';
+grant usage on schema auth to authenticated;insert into auth.users values(${a}),(${b});`)
+for(const file of ['owner','viewers'])await sharing.exec(readFileSync('db/'+file+'.sql','utf8'))
+await sharing.exec(`set role service_role;insert into mr_backup(owner_id,venue,payload) values(${a},'shop','[]');
+insert into mr_viewers(owner_id,venue,viewer_id) values(${a},'shop',${b});
+reset role;set role authenticated;set test.id=${b}`)
+assert.equal((await sharing.query('select * from mr_backup')).rows.length,0)
+await assert.rejects(sharing.exec('select * from mr_viewers'),{code:'42501'})
+await sharing.exec('reset role;set role service_role;delete from mr_backup')
+assert.equal((await sharing.query('select * from mr_viewers')).rows.length,0)
+await sharing.close()
+console.log('Viewer isolation and deletion passed')

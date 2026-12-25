@@ -8,6 +8,7 @@ Function('profiles','assert','parseCSV',part('const price=c=>','const field=(lab
 stock=processRows('item,quantity,total cost,unit,min\\nMilk,2000,6,mL,300','opening').next[0]
 items=[{name:'Latte',parts:[[0,200]],p:400}]
 const b=processRows('item\\tqty\\tunit price\\nLatte\\t3\\t4.50','sales')
+assert.equal(processRows('Item,Items Sold,Net Sales\\nLatte,3,13.50','net').next[2][0].sale,1350)
 assert.equal(b.next[0][0].q,1400);assert.equal(b.next[2][0].sale,1350);assert.equal(b.next[2][0].cost,180)
 assert.equal(stock[0].q,2000)
 for(const row of ['Latte,30,4','Latte,1,4e2','Latte,1,','Latte,1,3\\nLatte,1,4','Latte,1,3\\nX,1,4'])assert.throws(()=>processRows('item,qty,unit price\\n'+row,'sales'))

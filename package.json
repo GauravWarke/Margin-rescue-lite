@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "build": "node stage.mjs",
-    "test": "node tests/workspace.mjs && node tests/accounts.mjs && node tests/versions.mjs && node tests/impact.mjs && node tests/intake.mjs && node tests/baseline.mjs && node tests-cloud.mjs && cd src && node tests/v3.mjs && node tests/monitor.mjs",
+    "test": "node tests/connections.mjs && node tests/workspace.mjs && node tests/accounts.mjs && node tests/versions.mjs && node tests/impact.mjs && node tests/intake.mjs && node tests/baseline.mjs && node tests-cloud.mjs && cd src && node tests/v3.mjs && node tests/monitor.mjs",
     "deploy": "npm run build && npx wrangler deploy"
   },
   "dependencies": {

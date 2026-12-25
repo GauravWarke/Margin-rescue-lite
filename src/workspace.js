@@ -19,6 +19,11 @@ export function directory(records,venue){
 
 import {validate,documentKey} from './monitor.js'
 
+// JSONB may return object fields in a different order.
+function canonical(record){
+ return JSON.stringify(record,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
+   ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
+}
 export function reviewHistory(current,incoming){
  validate(current)
  validate(incoming)
@@ -28,7 +33,7 @@ export function reviewHistory(current,incoming){
  for(const row of incoming){
    const prior=byId.get(row.id)||byDocument.get(documentKey(row))
    if(!prior)additions.push(row)
-   else if(JSON.stringify(prior)===JSON.stringify(row))duplicates.push(row)
+   else if(canonical(prior)===canonical(row))duplicates.push(row)
    else conflicts.push(row)
  }
  // Never split a linked credit or reversal across a partial import.
@@ -42,4 +47,18 @@ export function reviewHistory(current,incoming){
    }catch{warning='These histories cannot be combined. Check credit references and history limits.'}
  }
  return {merged,additions,duplicates,conflicts,warning}
+}
+
+export function reviewSchedule(records,days,today){
+ if(!Number.isInteger(days)||days<1||days>365)throw Error('Choose 1–365 days.')
+ const latest=new Map()
+ for(const r of records){
+   if(r.sample!==false)continue
+   const key=JSON.stringify([clean(r.venue),clean(r.vendor),r.tax])
+   if(!latest.has(key)||latest.get(key).date<r.date)latest.set(key,r)
+ }
+ return [...latest.values()].map(row=>{
+   const due=new Date(Date.parse(row.date)+days*86400000).toISOString().slice(0,10)
+   return {row,due,ready:due<=today}
+ }).sort((a,b)=>a.due.localeCompare(b.due))
 }

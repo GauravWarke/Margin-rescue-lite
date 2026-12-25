@@ -94,3 +94,4 @@ for(const clash of [{...extra,ref:'inv1'},{...extra,id:one.id}]){
 assert.equal(reviewHistory(first,first).merged,null)
 assert.throws(()=>reviewHistory(first,[extra,extra]))
 assert.equal(reviewHistory(first,[{...extra,venue:'B',ref:one.ref}]).merged.length,2)
+assert.equal(reviewHistory(first,[Object.fromEntries(Object.entries(one).reverse())]).duplicates.length,1)

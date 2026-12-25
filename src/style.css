@@ -1628,3 +1628,7 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 #backupReview #mergeHistory:enabled{background:#542d1a;color:white}
 #backupReview #replaceHistory{margin-top:1rem;background:transparent;color:#912c19;border:0;text-decoration:underline}
 #restoreWarning{color:#8a2c16}
+
+#reviewList,#sharedVenues{display:grid;gap:.5rem;max-height:18rem;overflow:auto}
+#reviewList button,#sharedVenues button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+#viewerList,#accountId{overflow-wrap:anywhere}

@@ -1,4 +1,4 @@
-import {profiles,directory,reviewHistory} from './workspace.js'
+import {profiles,directory,reviewHistory,reviewSchedule} from './workspace.js'
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
 import {reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
@@ -815,7 +815,10 @@ $('watchFile').onchange=async e=>{
  if(!file)return
  try{
    if(file.size>16000000)throw Error()
-   const rows=unpack(await file.text())
+   openRestore(unpack(await file.text()))
+ }catch{pendingRestore=null;note('Could not open this backup. Check the format, file size and duplicate references.')}
+}
+function openRestore(rows,cloud=false){
    if(!rows.length)return note('This backup is empty. Your history is unchanged.')
    const plan=reviewHistory(records,rows)
    pendingRestore={rows,plan,before:backup(records),saved:savedCopy}
@@ -833,9 +836,8 @@ $('watchFile').onchange=async e=>{
      }
    }
    $('mergeHistory').disabled=!plan.merged
-   $('replaceHistory').hidden=!records.length
+   $('replaceHistory').hidden=cloud||!records.length
    reviewBox.showModal()
- }catch{pendingRestore=null;note('Could not open this backup. Check the format, file size and duplicate references.')}
 }
 async function commitRestore(replace){
  const pending=pendingRestore
@@ -870,7 +872,22 @@ $('applyDefaults').onclick=()=>{
  historyView()
 }
 for(const b of $('watchTabs').children)b.onclick=()=>{watchTab=b.value;historyView()}
+function drawSchedule(){
+ const now=new Date()
+ const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+ const tasks=reviewSchedule(records,Number($('reviewDays').value),today)
+ $('schedule').hidden=!tasks.length
+ $('scheduleTitle').textContent='Supplier reviews · '+tasks.filter(t=>t.ready).length+' due'
+ $('reviewList').replaceChildren(...tasks.map(({row,due,ready})=>{
+   const button=el('button',{type:'button',text:(ready?'Due · ':'Next · ')+due+' · '+scopeLabel(row)})
+   button.onclick=()=>{$('watchScope').value=seriesId(row);watchTab='trends';historyView();$('history').scrollIntoView()}
+   return button
+ }))
+}
+$('reviewDays').onchange=drawSchedule
+$('schedule').ontoggle=()=>{if($('schedule').open)drawSchedule()}
 function historyView(){
+ drawSchedule()
  const selected=records.filter(r=>seriesId(r)===$('watchScope').value)
  const all=analyse(selected),issues=all.filter(f=>f.open),paid=all.filter(f=>f.recovery)
  const total=kind=>paid.reduce((t,f)=>t+(f.recovery.type===kind?f.recovery.amount:0),0)
@@ -2326,7 +2343,7 @@ function importPanel(){
  return `<details class="vCard" id="bulk"><summary>Import sales or stock</summary>
  ${demo?'<p><b>Practice mode.</b> Use sample rows only. Choose Start empty for real data.</p><button id="testImport" class="btn ghost">Fill sample sales</button>':''}
  <p>Use CSV or paste spreadsheet rows with headings. AUD excluding GST. Only import new transactions. Undo reverses the entire import.</p>
- <label>Record type<select id="mode"><option value="sales">POS sales</option><option value="delivery">Stock received</option><option value="opening">Opening stock</option></select></label>
+ <label>Record type<select id="mode"><option value="sales">POS sales</option><option value="net">POS net sales totals</option><option value="delivery">Stock received</option><option value="opening">Opening stock</option></select></label>
  <p id="layout"></p><input type="file" accept=".csv" aria-label="Import CSV" id="posFile"><textarea rows="4" id="pos" aria-label="Paste rows"></textarea>
  <button class="vAction" id="previewBatch">Preview rows</button><div id="rowsCheck" role="status"></div><button hidden class="btn primary" id="applyBatch">Confirm import</button></details>`
 }
@@ -2334,8 +2351,10 @@ function processRows(raw,mode){
  check(raw.length<=500000,'File too large.');
  const rows=parseCSV(sheet(raw)),cols=rows.shift()?.map(x=>x.trim().toLowerCase().replaceAll('_',' '));
  check(cols&&rows.length&&rows.length<=300,'Use 1–300 rows and a header.');
+ const net=mode==='net'
  const keys=layouts[mode],indexes=keys.map(key=>cols.findIndex(c=>aliases[key].includes(c)));
  check(indexes.every((i,j)=>i>=0&&cols.filter(c=>aliases[keys[j]].includes(c)).length===1),'Missing or ambiguous column. Use '+keys.join(', '));
+ if(net)mode='sales'
  const before=[stock,items,events],seen=new Set(),preview=[];
  try{
  [stock,items,events]=structuredClone(before);
@@ -2343,7 +2362,9 @@ function processRows(raw,mode){
  check(r.length===cols.length,'Check columns in row '+(i+2));
  const [name,count,amount,unit,min]=indexes.map(j=>r[j].trim()),key=name.toLowerCase();
  check(name&&name.length<=65&&!seen.has(key),'Use one row per product. Check row '+(i+2));seen.add(key);
- const n=num(count),c=num(amount,true);
+ const n=num(count),total=num(amount.replace(/^A?\$/,''),true)
+ if(net)check(total%n===0,'Net sales cannot be split into equal cents. Use separate price groups or manual sales.')
+ const c=net?total/n:total;
  const stamp=' · Import '+JSON.stringify([mode,key,n,c,unit||'']);
  check(!events.some(e=>e.text.endsWith(stamp)),'Row '+(i+2)+' looks like a repeat import. Use manual entry for a separate identical transaction.');
  const s=stock.find(x=>x.name.toLowerCase()===key);
@@ -2365,13 +2386,13 @@ function processRows(raw,mode){
  return {next:[stock,items,events],preview,labels:indexes.map((n,i)=>cols[n]+' → '+keys[i]).join(' · ')}
  }finally{[stock,items,events]=before}
 }
-const layouts={sales:['product','quantity','unit price'],delivery:['product','quantity','total cost','unit'],opening:['product','quantity','total cost','unit','minimum']};
-const aliases={product:['product','item','name','product name','item name'],quantity:['qty','quantity','units sold','sold'],'unit price':['unit price','price each','sale price'],'total cost':['total cost','line cost'],unit:['unit'],minimum:['minimum','reorder at','min']};
+const layouts={net:['product','quantity','net sales'],sales:['product','quantity','unit price'],delivery:['product','quantity','total cost','unit'],opening:['product','quantity','total cost','unit','minimum']};
+const aliases={'net sales':['net sales','net amount'],product:['product','item','name','product name','item name'],quantity:['qty','quantity','units sold','sold','items sold'],'unit price':['unit price','price each','sale price'],'total cost':['total cost','line cost'],unit:['unit'],minimum:['minimum','reorder at','min']};
 function wireImport(){
  if(!el('bulk'))return;
  const mode=el('mode'),pos=el('pos'),apply=el('applyBatch'),out=el('rowsCheck'),file=el('posFile');
  let pending,seq=0;
- function reset(){seq++;pending=null;apply.hidden=true;out.textContent='';el('layout').textContent=layouts[mode.value].join(', ')+(mode.value==='sales'?' · Match saved products. Use actual price per sale.':' · Use g, mL or each.')}
+ function reset(){seq++;pending=null;apply.hidden=true;out.textContent='';el('layout').textContent=layouts[mode.value].join(', ')+(mode.value==='net'?' · One row per recipe, excluding GST and refunds. Use the net total after discounts.':mode.value==='sales'?' · Match saved products. Use actual price per sale.':' · Use g, mL or each.')}
  mode.onchange=pos.oninput=reset;reset();
  if(el('testImport')&&items.length)el('testImport').onclick=()=>{mode.value='sales';reset();pos.value='product,quantity,unit price\n'+items[0].name+',1,'+(items[0].p/100).toFixed(2)};
  file.onchange=async()=>{reset();const id=seq,f=file.files[0];pos.value='';try{check(f&&f.size<=500000,'Choose a CSV up to 500 KB.');const v=await f.text();if(id===seq)pos.value=v}catch(e){out.textContent=e.message}};
@@ -2787,7 +2808,7 @@ function setupCupGuide(){
 }
 setupCupGuide()
 
-import {purchase,readTable,sheetRows,recognise} from './intake.js'
+import {xeroBill,purchase,readTable,sheetRows,recognise} from './intake.js'
 import {readDocument} from './documents.js'
 function setupPurchase(){
  const root=$('intake')
@@ -2796,7 +2817,7 @@ function setupPurchase(){
  <div class="billLayout">
  <div>
  <label class="billDrop">Read a bill on this device
- <span>CSV, Excel (.xlsx), PDF or photo · 8 MB max</span>
+ <span>CSV (including one Xero bill), Excel (.xlsx), PDF or photo · 8 MB max</span>
  <input id="billFile" type="file" accept=".csv,.xlsx,.pdf,.jpg,.jpeg,.png,.webp"></label>
  <p id="readStatus" role="status">Or enter a purchase below. For one bag of beans, use 1 unit per pack and 1 pack bought.</p>
  <div id="billPreview"></div>
@@ -2917,6 +2938,17 @@ function setupPurchase(){
    add()
    status.textContent='Or enter a purchase below. For one bag of beans, use 1 unit per pack and 1 pack bought.'
  }
+ root.addEventListener('connectedBill',event=>{
+   const bill=event.detail
+   if(!confirm('Replace the current purchase entry with '+bill.ref+' for review?'))return
+   reset()
+   source='Xero'
+   loadItems(bill.items)
+   $('billVendor').value=bill.vendor
+   $('billRef').value=bill.ref
+   status.textContent='Xero · '+bill.tax+' · '+bill.basis+' · invoice total '+money(bill.total)+'. Enter pack details and the matching total on the selected GST basis.'
+   visit('purchase')
+ })
  $('billFile').onchange=async e=>{
    const file=e.target.files[0]
    if(!file)return
@@ -2932,6 +2964,14 @@ function setupPurchase(){
      if(ticket!==request)return
      if(data.table!==undefined){
        const {rows,roles}=sheetRows(data.table)
+       const xero=xeroBill(rows)
+       if(xero){
+         loadItems(xero.items)
+         $('billVendor').value=xero.vendor
+         $('billRef').value=xero.ref
+         status.textContent='Xero · '+xero.tax+'. Confirm AUD, GST basis, pack sizes and total against the bill.'
+         return
+       }
        status.textContent=rows.length-1+' rows found. Check the columns below.'
        map(rows,roles)
      }else{
@@ -3031,7 +3071,16 @@ function ownerTools(){
   return data
  }
  async function refresh(){
-  files=(await call('list')).files
+  const listing=await call('list')
+  files=listing.files
+  const connections=listing.connections||[]
+  $('linkedSources').hidden=!connections.length
+  $('linkedProvider').replaceChildren(...connections.map(name=>new Option(name==='xero'?'Xero supplier bill':'Square completed order',name)))
+  $('documentId').oninput=$('linkedProvider').onchange=()=>$('linkedReview').replaceChildren()
+  $('linkedReview').replaceChildren()
+  $('accountId').textContent='Your account ID · '+listing.account
+  $('viewerList').replaceChildren()
+  venue.onchange=()=>$('viewerList').replaceChildren()
   const names=new Set([...files.map(f=>f.venue),...records.filter(r=>!r.sample).map(r=>clean(r.venue))])
   venue.replaceChildren(...Array.from(names,n=>new Option(n+(files.some(f=>f.venue===n)?' · saved':''),n)))
   if(!names.size)venue.add(new Option('Record a purchase first',''))
@@ -3046,6 +3095,10 @@ function ownerTools(){
   busy=true;msg.textContent='Working…'
   try{
    if(task==='logout'){
+    for(const id of ['accountId','viewerList','sharedVenues'])$(id).replaceChildren()
+    $('linkedReview').replaceChildren()
+    $('documentId').value=''
+    $('viewerId').value=''
     token='';files=[];venue.replaceChildren();tools.hidden=true;login.hidden=false;login.reset();msg.textContent='Signed out of this tab.';return
    }
    if(task==='login'){
@@ -3057,15 +3110,79 @@ function ownerTools(){
     const dest=new URL((await call(task)).url)
     if(!['https://checkout.stripe.com','https://billing.stripe.com'].includes(dest.origin))throw Error('Invalid billing destination.')
     location.assign(dest.href);return
+   }else if(task==='connection'){
+    const provider=$('linkedProvider').value,documentId=$('documentId').value.trim(),box=$('linkedReview')
+    box.replaceChildren()
+    const data=await call(task,{provider,documentId})
+    if(provider!==$('linkedProvider').value||documentId!==$('documentId').value.trim())throw Error('Selection changed. Fetch again.')
+    if(provider==='xero'){
+      box.append(bodyLine(data.vendor+' · '+data.ref+' · '+data.items.length+' lines · '+money(data.total)),
+        el('button',{text:'Review purchase',onclick:()=>$('intake').dispatchEvent(new CustomEvent('connectedBill',{detail:data}))}))
+    }else{
+      const text=el('textarea')
+      text.readOnly=true
+      text.rows=5
+      text.setAttribute('aria-label','Square sales for import')
+      text.value=['product\tquantity\tunit price',...data.lines.map(l=>[l.name,l.qty,(l.price/100).toFixed(2)].join('\t'))].join('\n')
+      box.append(bodyLine('Copy these AUD rows excluding GST. In Business Overview, use Import sales or stock → POS sales. Match product names to saved recipes and preview once.'),text,el('a',{href:'#shift',text:'Business Overview →'}))
+    }
+    msg.textContent='Ready for review. Nothing recorded.'
+    return
+   }else if(task==='shared'){
+    const box=$('sharedVenues')
+    box.replaceChildren()
+    const {grants}=await call('shared')
+    if(!grants.length)box.textContent='No shared venues.'
+    for(const grant of grants){
+      const output=bodyLine('')
+      const button=el('button',{text:grant.venue+' · '+grant.owner_id})
+      button.onclick=async()=>{
+        output.textContent='Checking access…'
+        try{
+          const info=await call('summary',{venue:grant.venue,owner:grant.owner_id})
+          output.textContent=info.purchases+' records · '+info.suppliers+' suppliers · '+info.open+' open issues · Last purchase '+info.latest
+        }catch{output.textContent='Summary unavailable. Refresh access.'}
+      }
+      box.append(button,output)
+    }
+    msg.textContent='Shared venues checked.'
+    return
    }else if(task!=='refresh'){
     const name=venue.value,file=files.find(f=>f.venue===name)
     if(!name||(!file&&task!=='save'))throw Error('Choose an available venue or refresh.')
     const rows=records.filter(r=>!r.sample&&clean(r.venue)===name)
+    if(['members','share','revoke'].includes(task)){
+     const viewer=$('viewerId').value.trim()
+     $('viewerList').replaceChildren()
+     if(task!=='members'){
+       if(!confirm((task==='share'?'Share summary for ':'Revoke summary access for ')+name+' · '+viewer+'?')){msg.textContent='Cancelled.';return}
+       await call(task,{venue:name,viewer})
+     }
+     const {members}=await call('members',{venue:name})
+     if(venue.value===name){
+       $('viewerList').textContent=members.length?'Viewers · '+members.map(v=>v.viewer_id).join(', '):'No viewers.'
+     }
+     msg.textContent='Access checked.'
+     return
+    }
+    if(task==='pull'){
+      const copy=validate((await call('read',{venue:name})).rows)
+      if(!copy.every(r=>!r.sample&&clean(r.venue)===name))throw Error('Unexpected venue.')
+      openRestore(copy,true)
+      msg.textContent='Cloud history reviewed locally. Saving back requires a separate confirmation.'
+      return
+    }
     if(task==='read'){
      const copy=await call(task,{venue:name})
      deskDownload('venue-backup.json',backup(validate(copy.rows)))
     }else{
      if(task==='save'&&!rows.length)throw Error('No local purchases for this venue.')
+     if(task==='save'&&file){
+       const cloud=validate((await call('read',{venue:name})).rows)
+       const review=reviewHistory(rows,cloud)
+       if(review.additions.length)throw Error('Cloud purchases are missing here. Review cloud changes before saving.')
+       if(review.conflicts.length&&!confirm(review.conflicts.length+' records differ. Overwrite those cloud records with local changes?')){msg.textContent='Cancelled.';return}
+     }
      if(!confirm(task==='save'?'Upload '+rows.length+' records for '+name+' and replace its cloud copy?':'Delete the cloud backup for '+name+'?')){msg.textContent='Cancelled.';return}
      await call(task,{venue:name,updated:file?.updated,...(task==='save'?{rows}:{})})
     }
