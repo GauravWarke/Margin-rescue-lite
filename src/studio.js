@@ -29,11 +29,17 @@ export function studio(){
    const net=confirmed.length?(gross-falls)*weeks:null
    work.innerHTML=`<div class="terminal studio">
    <div class="panorama total">
-   <div class="caption"><small>${label} &nbsp; / &nbsp; AUD</small>
+   <div class="forecastCopy"><small>${label} &nbsp; / &nbsp; AUD</small>
    <h2>${net===null?'Know your<br><em>costs.</em>':money(net)}</h2>
    <p>${net===null?'Load the example or enter a weekly cost below.':'Net cost change over '+weeks+(weeks===1?' week':' weeks')+' at unchanged usage'}</p>
    <div class="terms">${[1,4,13,52].map(w=>`<button data-term="${w}" aria-pressed="${weeks===w}">${w}w</button>`).join('')}</div></div>
-   <div class="filmType">01 &nbsp; / &nbsp; COST OUTLOOK</div></div>
+   <div class="horizonDial">
+   <svg viewBox="0 0 240 240" aria-hidden="true">
+   <circle cx="120" cy="120" r="108" pathLength="52" stroke-dasharray=".13 .87" stroke-width="12"/>
+   <circle cx="120" cy="120" r="91" stroke-width="1"/>
+   <circle class="elapsed" cx="120" cy="120" r="91" pathLength="52" stroke-width="6" stroke-dasharray="${weeks} 52" transform="rotate(-90 120 120)"/>
+   <text x="120" y="128">${weeks}</text><text x="120" y="155">WEEKS</text></svg>
+   <label>Forecast period<input type="range" min="1" max="52" value="${weeks}" aria-label="Forecast period in weeks"></label></div></div>
    <div class="toolbar">${venue?selector:''}${available.length>1?'<label>GST basis<select class="tax">'+available.map(k=>'<option value="'+k+'" '+(tax===k?'selected':'')+'>'+taxes[k]+'</option>').join('')+'</select></label>':''}<span>${confirmed.length} of ${items.length} items estimated${warning?' · '+warning+' excluded for unknown GST':''}</span></div>
    ${confirmed.length?`<dl>${[['Weekly increases',gross],['Weekly decreases',falls],['Net per week',gross-falls]].map(([title,n])=>'<div><dt>'+title+'</dt><dd>'+money(n)+'</dd><i style="width:'+Math.abs(n)/(Math.max(gross,falls)||1)*100+'%"></i></div>').join('')}</dl>`:''}
    <div class="decision"><section><small>02 / Evidence</small><h3>Supplier changes</h3>
@@ -66,9 +72,22 @@ export function studio(){
    refresh()
    q('.reset').onclick=()=>{drafts.delete(scope);again();q('.manualCost').focus()}
    if(q('.tax'))q('.tax').onchange=e=>{tax=e.target.value;again();q('.tax').focus()}
-   work.querySelectorAll('[data-term]').forEach(b=>b.onclick=()=>{
-     weeks=Number(b.dataset.term);again();q('[data-term="'+weeks+'"]').focus({preventScroll:true})
-   })
+   const slider=q('.horizonDial input')
+   function forecast(w){
+     weeks=w
+     slider.value=w
+     q('.elapsed').setAttribute('stroke-dasharray',w+' 52')
+     q('.horizonDial text').textContent=w
+     q('.horizonDial text:last-child').textContent=w===1?'WEEK':'WEEKS'
+     work.querySelectorAll('[data-term]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.term)===w))
+     if(confirmed.length){
+       q('.forecastCopy h2').textContent=money((gross-falls)*w)
+       q('.forecastCopy p').textContent='Net cost change over '+w+(w===1?' week':' weeks')+' at unchanged usage'
+     }
+   }
+   forecast(weeks)
+   slider.oninput=()=>forecast(slider.valueAsNumber)
+   work.querySelectorAll('[data-term]').forEach(b=>b.onclick=()=>forecast(Number(b.dataset.term)))
    work.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>{
      draft.selected=id(ranked[b.dataset.model]);draft.cost=null;draft.units='';again();q('.units').focus()
    })

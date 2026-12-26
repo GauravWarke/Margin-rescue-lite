@@ -34,6 +34,7 @@ export function suite(){
  const dashboard=studio()
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
  const deadlines=new Map(),manualTasks=[],models=new Map()
+ let laneFocus=-1,largePrint=false
  let draftTitle=''
  const tasks=new Map(),notes=new Map(),volumes=new Map()
  return function show(root,records){
@@ -136,6 +137,25 @@ export function suite(){
      get('.places').insertAdjacentHTML('beforebegin','<small>VENUES</small>')
      const done=rises.filter(r=>task(r).stage===2).length
      get('.lanes').insertAdjacentHTML('beforebegin',`<div class="queue"><label>Show <select class="filter"><option value="all">All tasks</option><option value="open">Open only</option><option value="free">Unassigned</option><option value="due">Overdue</option></select></label><span>${done} / ${rises.length} reviewed</span><div class="flowTrack" aria-hidden="true">${names.map((_,i)=>'<i style="width:'+100*rises.filter(r=>task(r).stage===i).length/(rises.length||1)+'%"></i>').join('')}</div></div>`)
+     const board=get('.lanes')
+     board.insertAdjacentHTML('beforebegin','<div class="switchLane" role="group" aria-label="Focus on a review stage"></div>')
+     const strip=get('.switchLane')
+     function focusStage(index,animate=true){
+       laneFocus=index
+       board.classList.toggle('focused',index>=0)
+       Array.from(board.children).forEach((col,i)=>{
+         col.hidden=index>=0&&index!==i
+         if(animate&&!col.hidden)play(col,[{transform:'translateX(-12px)',opacity:.45},{transform:'none',opacity:1}],210)
+       })
+       Array.from(strip.children).forEach((b,i)=>b.setAttribute('aria-pressed',index===i-1))
+     }
+     ;['Full board',...names].forEach((name,i)=>{
+       const b=document.createElement('button')
+       b.textContent=name
+       b.onclick=()=>focusStage(i-1)
+       strip.append(b)
+     })
+     focusStage(laneFocus,false)
      let dragging
      for(const [index,lane] of [...root.querySelectorAll('.lanes section')].entries()){
        lane.ondragover=e=>{if(dragging){e.preventDefault();lane.classList.add('over')}}
@@ -222,6 +242,16 @@ export function suite(){
      get('.proof').onclick=()=>{preview=!preview;again();get('.proof').focus({preventScroll:true})
        play(get('.casebook article'),[{transform:'perspective(1250px) rotateY(-12deg) translateY(6px)',opacity:.55},{transform:'none',opacity:1}],460)}
      sheet.classList.toggle('proofing',preview)
+     if(preview){
+       get('.proof').insertAdjacentHTML('afterend','<button class="typeSize" aria-label="Larger reading text">Aa +</button>')
+       const resize=()=>{
+         sheet.classList.toggle('largePrint',largePrint)
+         get('.typeSize').setAttribute('aria-pressed',largePrint)
+         get('.typeSize').textContent=largePrint?'Aa −':'Aa +'
+       }
+       get('.typeSize').onclick=()=>{largePrint=!largePrint;resize()}
+       resize()
+     }
      if(preview){
        sheet.querySelector('label').hidden=true
        sheet.insertAdjacentHTML('beforeend','<h3>Advice and next steps</h3><p class="written"></p>')

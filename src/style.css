@@ -1943,12 +1943,72 @@ body[data-screen=partners]{background:#f7f1e9}
 }
 @media(prefers-reduced-motion:no-preference){
 @keyframes roasterFocus{from{transform:scale(1.1);filter:brightness(.55)}}
-@keyframes briefRise{from{opacity:.2;transform:translateY(10px)}}
+@keyframes briefRise{from{opacity:.2;transform:translateY(4px)}}
 #pro .studio .panorama:before{animation:roasterFocus 1.5s cubic-bezier(.18,.72,.2,1) both}
 #pro .studio dl i{animation:extendLine .45s ease-out}
-#pro .studio .caption,#pro .studio details[open] p{animation:briefRise .35s ease-out}
+#pro .studio .forecastCopy,#pro .studio details[open] p{animation:briefRise .35s ease-out}
 }
 #pro .studio.revisit .panorama:before,html.still #pro .studio *,html.still #pro .studio .panorama:before{animation:none}
 #pro .studio .panorama .filmType{position:absolute;inset:20px 24px auto auto;transform:none;writing-mode:horizontal-tb}
-#pro .studio.revisit .caption{animation:none}
+#pro .studio.revisit .forecastCopy{animation:none}
 #pro .studio .panorama h2{color:#fff2de;overflow-wrap:anywhere}
+/* Distinct controls for each work surface */
+@media screen{
+body[data-screen=pro]:has(.studio){background:#080d12}
+#pro:has(.studio){--accent:#71f6db;--on:#06201c;--edge:#304249;--base:#0b141b;--text:#effafa;--round:0;--family:instrument-sans}
+#pro:has(.studio) :is(.identity,nav,.source,button,small,output,dd,.toolbar){font-family:ibm-plex-mono,monospace}
+#pro:has(.studio) :is(nav a,button){border-radius:0;font-size:13px}
+#pro:has(.studio) nav [aria-current],#pro .studio .terms [aria-pressed=true]{background:#71f6db;color:#071916}
+#pro .studio .panorama{align-items:center;background:#08151c;gap:24px;padding:clamp(20px,3vw,48px)}
+#pro .studio .panorama:before{background:linear-gradient(90deg,#071219 5%,#08141c66 58%,#04161cf5),url(roastery.webp) center/cover;background-blend-mode:normal,luminosity;background-color:#1b3743}
+#pro .studio .forecastCopy{flex:1;z-index:1}
+#pro .studio .panorama h2,#pro .studio .panorama em{font:400 clamp(36px,5.6vw,88px)/1.06 ibm-plex-mono,monospace;color:#f2ffff;letter-spacing:-.07em}
+#pro .studio .panorama em,#pro .studio :is(small,output){color:#71f6db}
+#pro .studio .terms button{background:#051118;border:1px solid #49646b;min-height:44px}
+#pro .studio .price{background:#101e27;border-left:2px solid var(--accent)}
+#pro .studio .decision p{color:#c0d2db}
+#pro .studio dl i{background:#ff8468}
+#pro .studio dl div:nth-child(2) i{background:#71f6db}
+#pro .studio dl div:last-child i{background:#91bcff}
+#pro .horizonDial{width:clamp(188px,20vw,310px);color:#71f6db;text-align:center;position:relative}
+#pro .horizonDial svg{display:block;width:100%;stroke:#8caebc;fill:none}
+#pro .horizonDial .elapsed{stroke:currentColor}
+#pro .horizonDial text{font:54px ibm-plex-mono;text-anchor:middle;fill:#fff;stroke:none}
+#pro .horizonDial text:last-child{font-size:12px;letter-spacing:2px}
+#pro .horizonDial label{font:13px ibm-plex-mono;color:white;display:block}
+#pro .horizonDial input{display:block;width:100%;background:transparent;padding:0;border:none;appearance:auto;accent-color:#71f6db;height:36px;cursor:ew-resize}
+#teams{--accent:#ff8651;--on:#101b30;--round:14px}
+#teams :is(button,input,select,nav a){border-radius:12px;font-family:manrope}
+#teams .work header h2{font:700 clamp(32px,4vw,66px)/1 manrope;letter-spacing:-.055em}
+#teams .switchLane{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}
+#teams .switchLane button{border-radius:40px;font-size:14px}
+#teams .switchLane [aria-pressed=true],#teams .places [aria-pressed=true],#teams .newTask button{background:#ff9061;color:#0b192d}
+#teams .lanes.focused{display:block}
+#teams .lanes.focused section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+#teams .lanes.focused h3{grid-column:1/-1}
+#teams .lanes article{border-radius:16px;box-shadow:0 6px 16px #02081740}
+#partners{--base:#fffdf8;--accent:#591636;--family:Georgia,serif}
+#partners :is(nav,.source,.casebook aside,button,label){font-family:dm-sans,sans-serif}
+#partners .work header h2{font:400 clamp(38px,5vw,78px)/1.12 bodoni-moda,serif}
+#partners .work header{flex-wrap:wrap;gap:12px}
+#partners .work header button{background:none;color:#591636;border:0;border-bottom:1px solid;border-radius:0;padding:10px 3px}
+#partners .casebook article{font:18px/1.65 Georgia,serif;box-shadow:0 14px 40px #37142414;border-top:1px solid #8e6349}
+#partners .casebook article.proofing{max-width:790px;margin:auto;padding:clamp(22px,5vw,70px)}
+#partners .casebook article.largePrint p{font:23px/1.7 Georgia,serif}
+#partners .casebook textarea{font:18px/1.75 Georgia,serif;background:repeating-linear-gradient(transparent 0 30.5px,#dcd0bf 30.5px 31.5px);border:none;border-radius:0;padding:0}
+@media(max-width:720px){
+#pro .studio .panorama{flex-direction:column;align-items:stretch;gap:12px}
+#pro .horizonDial{width:100%;display:flex;align-items:center;gap:12px}
+#pro .horizonDial svg{width:104px}
+#pro .horizonDial label{flex:1}
+#pro .studio .terms button{flex:1;padding:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+html:not(.still) #pro .elapsed{transition:stroke-dasharray .28s ease-out}
+html:not(.still) #teams .lanes article{transition:translate .2s,box-shadow .2s}
+html:not(.still) #teams .lanes article:hover{box-shadow:0 8px 24px #02091788}
+html:not(.still) #partners .work header button{transition:letter-spacing .22s}
+html:not(.still) #partners .work header button:hover{letter-spacing:.04em}
+}
+}
+#pro .studio .panorama .forecastCopy{position:relative;inset:auto;transform:none;align-self:center;width:100%}

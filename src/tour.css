@@ -76,3 +76,11 @@ html{scroll-behavior:smooth}
  @keyframes etch{from{stroke-dashoffset:1}}
  @keyframes beacon{50%{stroke:#ff87485c;stroke-width:22px}}
 }
+.pro{--bg:#080d12;--ink:#effafa;--accent:#71f6db;--line:#304249;--body:instrument-sans}
+.pro :is(h1,h2,output,header,.open,button){font-family:ibm-plex-mono,monospace;letter-spacing:-.06em;border-radius:0}
+.pro .film .scene{filter:grayscale(1);mix-blend-mode:luminosity}
+.pro .film{background:#102833}
+.pro .embers i,.pro .measure i{background:#71f6db;box-shadow:none}
+.teams :is(button,.open){border-radius:40px;font-family:manrope}
+.partners p{font-family:Georgia,serif;line-height:1.65}
+.partners header .open{border:0;border-bottom:1px solid;border-radius:0;background:none;color:#591636}

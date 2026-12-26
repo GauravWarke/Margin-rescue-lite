@@ -71,4 +71,4 @@ if(document.body.matches('.pro')){
  links.forEach((l,i)=>l.onclick=()=>turn(i))
  turn(0)
 }
-enter(main.querySelector('.intro'),'translateY(24px)')
+enter(main.querySelector('.intro'),document.body.matches('.pro')?'translateX(-28px)':document.body.matches('.teams')?'translateY(24px)':'perspective(1100px) rotateY(-12deg)')
