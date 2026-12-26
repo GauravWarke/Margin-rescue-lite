@@ -2012,3 +2012,46 @@ html:not(.still) #partners .work header button:hover{letter-spacing:.04em}
 }
 }
 #pro .studio .panorama .forecastCopy{position:relative;inset:auto;transform:none;align-self:center;width:100%}
+
+/* Product typography and interaction states */
+@media screen{
+body[data-screen]:not(:is([data-screen=pro],[data-screen=teams],[data-screen=partners])){
+ --ink:#342218;--accent:#963d20;--muted:#695344;--bg:#fff9ee;--font:dm-sans,Arial,sans-serif
+}
+#home h1,#home h2{letter-spacing:-.035em;line-height:1.08;text-wrap:balance}
+#home #btn-sample{background:#93391c;color:#fffaf2;font-family:dm-sans,sans-serif}
+#workspace :is(input,output,td){font-variant-numeric:tabular-nums}
+#pro:has(.studio){--accent:#83f5d4;--text:#f0fcfc;--edge:#415c63}
+#pro .studio .panorama h2{font-family:instrument-sans,sans-serif;font-weight:700;letter-spacing:-.052em;font-variant-numeric:tabular-nums}
+#pro .studio .panorama h2 em{font:inherit;color:var(--accent)}
+#pro .studio .decision h3{font-family:instrument-sans,sans-serif;line-height:1.1}
+#pro .studio :is(dt,small,.terms button){font:400 13px/1.45 ibm-plex-mono,monospace;letter-spacing:.045em}
+#pro .studio .terms [aria-pressed=true]{color:#031e1a;background:var(--accent)}
+#pro .studio .price output{color:#a0f6df;line-height:1.4}
+#teams{--base:#0b1b38;--edge:#455f80;--text:#f6f9ff;--accent:#ff9767;--on:#101d32}
+#teams .lanes :is(h3,label),#teams .queue{font:700 14px/1.45 manrope,sans-serif;letter-spacing:.01em}
+#teams .lanes article>b{font:700 21px/1.25 manrope,sans-serif;letter-spacing:-.03em}
+#teams .lanes article p{color:#c5d8f4}
+#teams .lanes section:last-child{border-color:#5fd6b2}
+#teams .switchLane button[aria-pressed=true],#teams .newTask button{background:var(--accent);color:#0b192d}
+#partners .casebook article{background:#fffdf7;color:#351627}
+#partners .casebook article :is(h2,h3),#partners .work header h2{font-family:bodoni-moda,Georgia,serif;letter-spacing:-.035em;line-height:1.13}
+#partners .casebook article :is(p,.written){font-family:Georgia,serif;line-height:1.65}
+#partners .casebook aside label,#partners .work header button{font-family:dm-sans,sans-serif;font-weight:700}
+#partners .casebook aside [aria-pressed=true]{color:#fffaf3;background:#581633}
+.coffeeApp{--cocoa:#421d16}
+.coffeeApp #featured,.coffeeApp .companion .cupStory h2,.coffeeApp .coffeeMast strong{font-family:Roast,Georgia,serif;letter-spacing:-.035em;line-height:1.09}
+.coffeeApp #coffeeNav a{font-family:dm-sans,sans-serif;font-weight:700}
+.coffeeApp #coffeeNav [aria-current]:hover{background:var(--glint);color:#22150b}
+:is(.suite,.coffeeApp,#home) :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid currentColor;outline-offset:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+html:not(.still) :is(.suite,#home,.coffeeApp) :is(button,nav a){transition:background-color .16s,color .16s,border-color .16s}
+html:not(.still) #pro .studio .terms button:hover{border-color:#83f5d4}
+html:not(.still) #teams .switchLane button:hover{border-color:#ff9767}
+html:not(.still) #partners .work header button:hover{letter-spacing:normal;background:#f0e3da}
+html:not(.still) #pro .studio .panorama:before{animation-duration:.8s}
+html:not(.still) #home #btn-sample:hover{background:#702c18}
+.coffeeApp [data-tool-page]:not([hidden]){animation:coffeeOpen .23s ease-out}
+@keyframes coffeeOpen{from{opacity:.7;translate:0 6px}}
+}

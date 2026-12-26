@@ -84,3 +84,21 @@ html{scroll-behavior:smooth}
 .teams :is(button,.open){border-radius:40px;font-family:manrope}
 .partners p{font-family:Georgia,serif;line-height:1.65}
 .partners header .open{border:0;border-bottom:1px solid;border-radius:0;background:none;color:#591636}
+
+.pro{--accent:#83f5d4;--line:#415c63}
+.pro :is(h1,h2){font-family:instrument-sans,sans-serif;font-weight:700;line-height:1.01;letter-spacing:-.05em}
+.pro :is(header,.open,button){letter-spacing:0}
+.pro output{font-variant-numeric:tabular-nums}
+.teams{--accent:#ff9767;--bg:#08162d;--line:#455f80}
+.teams :is(h1,h2){font-family:manrope,sans-serif;font-weight:700;letter-spacing:-.045em}
+.teams .map button[aria-pressed=true]{color:var(--accent)}
+.partners{--bg:#fbf5ec;--accent:#581633;--ink:#351627}
+.partners :is(h1,h2){letter-spacing:-.04em;line-height:1.1}
+.partners #report{background:#46142e}
+:is(a,button,input,summary,select):focus-visible{outline:3px solid currentColor;outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){
+header a,.map button,#report button{transition:background-color .16s,color .16s,border-color .16s}
+.engraving path{animation-duration:.85s}
+.measure i{transition:width .14s ease-out}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}

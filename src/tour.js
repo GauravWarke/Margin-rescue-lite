@@ -1,7 +1,9 @@
 const main=document.querySelector('main')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function enter(el,transform){
- if(!reduced.matches)el.animate([{transform,opacity:.15},{transform:'none',opacity:1}],{duration:520,easing:'cubic-bezier(.18,.72,.22,1)'})
+ if(reduced.matches)return
+ el.getAnimations().filter(a=>a.id==='tourEntry').forEach(a=>a.cancel())
+ el.animate([{transform,opacity:.15},{transform:'none',opacity:1}],{id:'tourEntry',duration:document.body.matches('.teams')?200:document.body.matches('.partners')?340:280,easing:'cubic-bezier(.18,.72,.22,1)'})
 }
 const photo=(key,alt)=>'<img class="scene" fetchpriority="high" src="'+key+'-scene.webp" alt="'+alt+'">'
 if(document.body.matches('.pro')){
@@ -51,7 +53,7 @@ if(document.body.matches('.pro')){
    count();route()
    enter(stage,'translateY(18px)')
  }
- buttons.forEach((b,i)=>b.onclick=()=>{select(i);enter(main.querySelector('img'),'scale(1.08)');if(innerWidth<800)stage.scrollIntoView({block:'nearest'})})
+ buttons.forEach((b,i)=>b.onclick=()=>{select(i);enter(main.querySelector('img'),'scale(1.035)');if(innerWidth<800)stage.scrollIntoView({block:'nearest'})})
  select(0)
 }else{
  const pages=[['Espresso beans','A$34 now buys 900 g instead of 1 kg.','+11.1%','Increase in price per kilogram.'],['Weekly impact','At 10 kg per week, the extra cost is','A$37.78','Based on the unrounded cost per gram.'],['Next steps','Ask the supplier to confirm the new pack size.','A$30.60','Price for 900 g at the original rate.']]
@@ -66,9 +68,9 @@ if(document.body.matches('.pro')){
    btn.textContent=(i===2?'Start over':'Next page')+'  ·  '+(i+1)+' / 3  →'
    a.style.setProperty('--page',((i+1)*100/3)+'%')
    btn.onclick=()=>turn((i+1)%3)
-   enter(a,'perspective(1100px) rotateY(-26deg)')
+   enter(a,'perspective(1100px) rotateY(-8deg)')
  }
  links.forEach((l,i)=>l.onclick=()=>turn(i))
  turn(0)
 }
-enter(main.querySelector('.intro'),document.body.matches('.pro')?'translateX(-28px)':document.body.matches('.teams')?'translateY(24px)':'perspective(1100px) rotateY(-12deg)')
+enter(main.querySelector('.intro'),document.body.matches('.pro')?'translateX(-28px)':document.body.matches('.teams')?'translateY(12px)':'perspective(1100px) rotateY(-12deg)')

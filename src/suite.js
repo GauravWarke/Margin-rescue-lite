@@ -25,9 +25,10 @@ export function latestRows(records){
 export function estimate(row){
  return row.old===null||row.use==null?null:(row.price-row.old)*row.use
 }
-function play(node,frames,duration=340,delay=0){
+function play(node,frames,duration=235,delay=0){
  if(!node||document.documentElement.classList.contains('still')||matchMedia('(prefers-reduced-motion: reduce)').matches)return
- node.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.19,.76,.26,1)'})
+ node.getAnimations().filter(a=>a.id==='suiteEntry').forEach(a=>a.cancel())
+ node.animate(frames,{id:'suiteEntry',duration,delay,fill:'backwards',easing:'cubic-bezier(.19,.76,.26,1)'})
 }
 
 export function suite(){
@@ -240,7 +241,7 @@ export function suite(){
      if(!preview)sheet.insertAdjacentHTML('beforeend','<h3>Recommendations</h3><p class="written"></p>')
      get('.export').insertAdjacentHTML('beforebegin',`<button class="proof">${preview?'Edit brief':'Preview brief'}</button>`)
      get('.proof').onclick=()=>{preview=!preview;again();get('.proof').focus({preventScroll:true})
-       play(get('.casebook article'),[{transform:'perspective(1250px) rotateY(-12deg) translateY(6px)',opacity:.55},{transform:'none',opacity:1}],460)}
+       play(get('.casebook article'),[{transform:'perspective(1250px) rotateY(-6deg) translateY(6px)',opacity:.55},{transform:'none',opacity:1}],300)}
      sheet.classList.toggle('proofing',preview)
      if(preview){
        get('.proof').insertAdjacentHTML('afterend','<button class="typeSize" aria-label="Larger reading text">Aa +</button>')
@@ -276,7 +277,7 @@ export function suite(){
    }
    if(entering){
      const target={pro:'.terminal article',teams:'.lanes>section',partners:'.casebook article'}[page]
-     root.querySelectorAll(target).forEach((node,i)=>play(node,[{opacity:.3,transform:page==='pro'?'translateY(10px)':page==='partners'?'perspective(1000px) rotateY(-8deg)':'translateY(18px)'},{opacity:1,transform:'none'}],410,55*i))
+     root.querySelectorAll(target).forEach((node,i)=>play(node,[{opacity:.3,transform:page==='pro'?'translateY(10px)':page==='partners'?'perspective(1000px) rotateY(-8deg)':'translateY(18px)'},{opacity:1,transform:'none'}],page==='teams'?210:300,30*i))
    }
    if(get('.venue'))get('.venue').onchange=e=>{venue=e.target.value;again()}
  }
