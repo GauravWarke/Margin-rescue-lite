@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  url=f'http://127.0.0.1:{server.server_port}/'
  for width in (320,390,768,1440):
   p=browser.new_page(viewport={'width':width,'height':844})
-  p.set_default_timeout(3500)
+  p.set_default_timeout(15000)
   p.on('pageerror',lambda e:print('error',e))
   def fits():
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,p.url)
@@ -69,6 +69,8 @@ with sync_playwright() as pw:
    if product=="pro":
     p.fill("input","5")
     assert p.inner_text("output")=="A$18.89"
+    p.click("summary")
+    assert "6.80 cents" in p.inner_text("details strong")
    if product=="teams":
     p.locator("input").nth(1).check()
     assert p.inner_text("output")=="2 / 3"

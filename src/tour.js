@@ -8,7 +8,7 @@ if(document.body.matches('.pro')){
  main.innerHTML=`<div class="film">${photo('pro','Roasted espresso bean suspended in copper light')}<div class="intro"><small>01 — Supplier pricing</small><h1>Same price.<br><em>Less coffee.</em></h1><p>See what a missing 100 grams costs your café.</p><a href="#pack">Follow the order ↓</a></div></div>
  <section id="pack"><div><small>02 — Delivery / Example</small><h2>Two bags.<br>Both A$34.</h2><p>The supplier changed the pack size. Compare the cost of the same weight.</p></div>
  <div class="bags">${['1 kg','900 g'].map((size,i)=>`<figure><div>ESPRESSO<b>${size}</b></div><figcaption>${i?'Now · A$37.78/kg':'Before · A$34/kg'}</figcaption></figure>`).join('')}</div></section>
- <section class="calc"><div><small>03 — Weekly impact / Example</small><h2>Extra cost<br>per week</h2><p>Based on the unrounded difference per kilogram.</p></div><div><output aria-live="polite"></output><label>Beans used per week <b></b><input aria-label="Kilograms per week" type="range" min="1" max="25" value="10"></label><p></p><a href="./#pro">Model my costs ↗</a></div></section>`
+ <section class="calc"><div><small>03 — Weekly impact / Example</small><h2>Extra cost<br>per week</h2><p>Based on the unrounded difference per kilogram.</p></div><div><output aria-live="polite"></output><label>Beans used per week <b></b><input aria-label="Kilograms per week" type="range" min="1" max="25" value="10"></label><p></p><details><summary>What does this mean per cup?</summary><label>Ground coffee per cup <select aria-label="Grams per cup"><option>9 g</option><option selected>18 g</option><option>20 g</option><option>22 g</option></select></label><strong aria-live="polite"></strong></details><a href="./#pro">Model my costs ↗</a></div></section>`
  const slider=main.querySelector('input')
  slider.oninput=()=>{
    const kg=slider.valueAsNumber,extra=(34/.9-34)*kg
@@ -17,6 +17,9 @@ if(document.body.matches('.pro')){
    main.querySelector('.calc div:last-child p').textContent='A$'+(extra*26).toFixed(2)+' over 26 weeks at this usage.'
  }
  slider.oninput()
+ const dose=main.querySelector("select")
+ dose.onchange=()=>{main.querySelector("details strong").textContent=((34/.9-34)*parseInt(dose.value)/10).toFixed(2)+" cents more per cup (AUD), beans only."}
+ dose.onchange()
 }else if(document.body.matches('.teams')){
  const venues=['Carlton','Richmond','Brunswick']
  const tasks=[['Check bean delivery','Confirm milk price','Review bread order'],['Check fruit invoice','Count takeaway cups','Confirm butter delivery'],['Review flour quote','Check syrup stock','Log damaged packs']]

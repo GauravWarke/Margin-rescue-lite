@@ -54,3 +54,6 @@ html{scroll-behavior:smooth}
 }
 @media(max-width:800px){.map svg{display:none}.map button{display:grid;gap:4px;text-align:center}.map button span{font-size:11px}}
 @media(prefers-reduced-motion:no-preference){.map path{animation:trace .65s ease-out}@keyframes trace{from{stroke-dasharray:0 1}to{stroke-dasharray:1 1}}}
+.pro details{padding:16px 0;border-block:1px solid var(--line)}
+.pro summary{cursor:pointer}.pro select{padding:8px 14px;margin-left:8px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line)}.pro details strong{display:block;margin:12px 0;color:var(--accent)}
+#report{overflow-x:clip;padding-right:max(6vw,24px)}
