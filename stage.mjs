@@ -25,3 +25,13 @@ if(commercial()){
 }
 
 catalogue(commercial()||process.env.VERCEL_ENV!=='production')
+
+// Product typefaces are self-hosted with their redistribution licences.
+for(const family of ['space-grotesk','plus-jakarta-sans','source-serif-4']){
+ const base='node_modules/@fontsource/'+family
+ cpSync(base+'/LICENSE','public/'+family+'-license.txt')
+ for(const weight of [400,700]){
+   const name=family+'-latin-'+weight+'-normal.woff2'
+   cpSync(base+'/files/'+name,'public/'+name)
+ }
+}

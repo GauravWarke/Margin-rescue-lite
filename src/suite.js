@@ -29,28 +29,17 @@ function play(node,frames,duration=340,delay=0){
  node.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.19,.76,.26,1)'})
 }
 
-function opening(page){
- const copy={
-   pro:['Supplier costs','What changed per sale?','See which prices rose, then model the adjustment needed to cover them.','Explore the forecast'],
-   teams:['Venue operations','Keep every review moving.','Assign price checks, set deadlines and see what still needs attention at each location.','Try the review board'],
-   partners:['Advisory desk','From purchases to a clear brief.','Review the numbers for one venue, add your recommendations and prepare a private report.','Preview a venue brief']
- }[page]
- return `<section class="scene">
-   <div class="set" aria-hidden="true"><i></i><i></i><i></i></div>
-   <div class="filmCopy"><small>${copy[0]}</small><h2>${copy[1]}</h2><p>${copy[2]}</p>
-   <div class="pathsFilm"><button class="toggle">${copy[3]} →</button><a href="#purchase">Record a purchase</a></div>
-   <span>Examples use fictional venues.</span></div></section>`
-}
-
 export function suite(){
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
- const deadlines=new Map()
+ const deadlines=new Map(),manualTasks=[],models=new Map()
+ let draftTitle=''
  const tasks=new Map(),notes=new Map(),volumes=new Map()
  return function show(root,records){
    const entering=!root.firstElementChild
    const page=root.id,live=latestRows(records)
    const rows=example?sample:live
    const venues=[...new Map(rows.map(r=>[clean(r.venue),r.venue])).entries()]
+   if(!venues.length)venues.push(['','My workspace'])
    if(!venues.some(([key])=>key===venue))venue=venues[0]?.[0]||''
    const local=rows.filter(r=>clean(r.venue)===venue)
    const rises=local.filter(r=>r.old!==null&&r.price>r.old).sort((a,b)=>(estimate(b)??-1)-(estimate(a)??-1))
@@ -64,8 +53,8 @@ export function suite(){
    const selector='<label>Venue <select class="venue">'+venues.map(([key,name])=>'<option value="'+escape(key)+'" '+(key===venue?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>'
    const brand={pro:'Pro',teams:'Teams',partners:'Partners'}[page]
    root.innerHTML=`<div class="identity"><a href="#home">Margin Rescue</a><b>${brand}</b></div><nav aria-label="Product workspace"><a href="#shelf">Lite</a>${['pro','teams','partners'].map(key=>'<a href="#'+key+'" '+(key===page?'aria-current="page"':'')+'>'+key+'</a>').join('')}<a href="#settings">Settings</a><button class="help">Ask Rescue</button></nav>
-   ${rows.length?`<div class="source"><strong>${example?'Example · Fictional venues':'Local · Saved purchases'}</strong><button class="toggle">${example?'Use my records':'Try example venues'}</button></div>`:''}
-   <div class="work">${rows.length?'':opening(page)}</div>
+   <div class="source"><strong>${example?'Example · Fictional venues':'Local · Saved purchases'}</strong><button class="toggle">${example?'Use my records':'Try example venues'}</button><a href="#purchase">Add purchase ↗</a></div>
+   <div class="work"></div>
    <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. Weekly increases exclude decreases and missing quantities. Assignments and notes stay in this tab until reload.</p>`
    get('.help').onclick=()=>document.getElementById('askGuide').click()
    get('.toggle').onclick=()=>{
@@ -76,49 +65,59 @@ export function suite(){
    const work=get('.work')
    if(page==='teams')get('nav').insertAdjacentHTML('afterbegin','<small>WORKSPACES</small>')
    if(page==='partners')get('nav').setAttribute('aria-label','Advisory navigation')
-   if(!rows.length)root.dataset.empty='yes'
-   else delete root.dataset.empty
-   if(!rows.length){
-     for(const [i,node] of [...root.querySelectorAll('.filmCopy>*')].entries()){
-       play(node,[{opacity:.1,transform:'translateY(14px)'},{opacity:1,transform:'none'}],410,i*42)
-     }
-     return
-   }
    if(page==='pro'){
      const active=rises.find(r=>r.id===chosen)||rises[0]
-     work.innerHTML=`<header><div><small>PRO / COST ANALYSIS</small><h2>Price movements</h2></div>${selector}</header>
-     <article class="total"><small>Estimated extra per week</small><h2>${known.length?cash(total):'—'}</h2>${known.length} of ${rises.length} rises have usage estimates</article>
-     <div class="split"><article><h3>Highest weekly impact</h3>${rises.map((r,i)=>`<button class="rank" data-pick="${i}" aria-pressed="${active===r}"><span>${escape(r.item)}<small>${escape(r.vendor)}</small></span><b>${estimate(r)===null?'Usage needed':cash(estimate(r))}</b></button>`).join('')||'<p>No comparable price increases yet.</p>'}</article>
-     <article><h3>Price adjustment</h3>${active?`<p>${escape(active.item)} · ${pct((active.price/active.old-1)*100)}</p><p>${cash(active.old)} → ${cash(active.price)} per ${escape(active.unit)}<br>${escape(active.date)} · ${escape(active.ref)}</p>
-     <label>Weekly sales to spread this rise across<input type="number" min="1" max="1000000" step="1" class="units" value="${volumes.get(active.id)||''}" placeholder="Units sold"></label><output aria-live="polite"></output><p>Rounds up to a cent before fees and tax. Assumes unchanged sales.</p>`:'<p>Check a supplier with two comparable orders.</p>'}<a href="#ledger">Review cost history →</a></article></div>`
-     get('.total').innerHTML=`<div><small>Extra cost · ${weeks===1?'weekly':weeks+' weeks'}</small><h2>${known.length?cash(total*weeks):'—'}</h2><span>${known.length} of ${rises.length} increases estimated</span></div>
-     <div class="forecast"><div class="range">${[1,4,13,52].map(n=>`<button data-term="${n}" aria-pressed="${n===weeks}">${n}w</button>`).join('')}</div>
-     <div class="bars" aria-label="Projected cost at 1, 4, 13 and 52 weeks">${known.length?[1,4,13,52].map(n=>`<i data-now="${n===weeks}" style="height:${100*n/52}%" title="${cash(total*n)}"><span>${n}w</span></i>`).join(''):''}</div>
-     <small>Compare periods at unchanged weekly usage</small></div>`
-     for(const b of root.querySelectorAll('[data-term]'))b.onclick=()=>{weeks=+b.dataset.term;again();get('[data-term="'+weeks+'"]').focus({preventScroll:true})
-       play(get('.total h2'),[{opacity:.15,transform:'translateY(10px)'},{opacity:1,transform:'none'}])
-       play(get('.bars [data-now=true]'),[{filter:'brightness(1.8)'},{filter:'none'}],500)}
+     const model=models.get(scope)||{cost:null}
+     models.set(scope,model)
+     work.innerHTML=`<header><h2>Cost forecast</h2>${rows.length?selector:''}</header>
+     <div class="terminal">
+     <article class="total"><div class="range">${[1,4,13,52].map(n=>`<button data-term="${n}" aria-pressed="${n===weeks}">${n}w</button>`).join('')}</div>
+     <small class="horizon"></small><h2></h2><div class="plot"></div><p class="basis"></p></article>
+     <article class="model"><small>SIMULATOR / AUD</small><h3>Cover a cost rise</h3>
+     <label>Extra cost per week<input class="manualCost" type="number" min="0.01" max="10000000" step="0.01" placeholder="Enter an amount"></label>
+     <label>Weekly units sold<input class="units" type="number" min="1" max="1000000" step="1" placeholder="Units sold"></label>
+     <output aria-live="polite"></output><p>Rounded up to a cent before fees and tax. Sales volume stays constant.</p><button class="clearModel">Reset model</button></article>
+     <article class="signals"><h3>Supplier increases</h3><p>${known.length} of ${rises.length} increases have weekly usage. Choose a line to model it.</p>
+     ${rises.map((r,i)=>`<button class="rank" data-pick="${i}" aria-pressed="${active===r}"><b>${escape(r.item)}</b><span>${escape(r.vendor)}</span><span>${pct((r.price/r.old-1)*100)}</span><b>${estimate(r)===null?'Usage needed':cash(estimate(r))+'/wk'}</b></button>`).join('')||'<p>No comparable rises. Enter a weekly cost above or record two orders.</p>'}
+     ${active?`<p>${cash(active.old)} → ${cash(active.price)} per ${escape(active.unit)} · ${escape(active.date)} · ${escape(active.ref)}</p>`:''}<a href="#ledger">Cost history ↗</a></article></div>`
+     const cost=get('.manualCost'),units=get('.units')
+     const key=active?.id||scope
+     cost.value=model.cost??((active&&estimate(active)!=null)?estimate(active).toFixed(2):'')
+     units.value=volumes.get(key)||''
+     function update(){
+       const manual=model.cost!==null
+       const value=manual?(cost.value&&cost.validity.valid?cost.valueAsNumber:null):active?estimate(active):null
+       const forecast=manual?value:known.length?total:null
+       get('.horizon').textContent=(manual?'Manual scenario':'Estimated increase')+' / '+weeks+(weeks===1?' week':' weeks')
+       get('.total h2').textContent=forecast>0?cash(forecast*weeks):'—'
+       get('.basis').textContent=forecast>0?'Cumulative cost at unchanged weekly usage. '+(manual?'Manual scenario only.':'All estimated increases included.'):'Add a weekly cost or try example venues to plot a forecast.'
+       get('.plot').innerHTML=`<svg viewBox="0 0 600 145" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fadeCost" x2="0" y2="1"><stop stop-color="#57f2cd" stop-opacity=".32"/><stop offset="1" stop-color="#57f2cd" stop-opacity="0"/></linearGradient></defs>${forecast>0?'<path d="M5 139 L595 8 V140 H5Z" fill="url(#fadeCost)"/><path d="M5 139 L595 8" stroke="#57f2cd" stroke-width="3"/><circle cx="595" cy="8" r="5" fill="#57f2cd"/>':''}</svg><div><span>Today</span><span>Week ${weeks}</span></div>`
+       get('output').textContent=!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(Math.ceil(value*100/units.valueAsNumber-1e-9)/100)+' per sale':'Enter a whole sales quantity.'
+     }
+     cost.oninput=()=>{model.cost=cost.value;update()}
+     units.oninput=()=>{volumes.set(key,units.value);update()}
+     get('.clearModel').onclick=()=>{model.cost=null;volumes.delete(key);again()}
+     update()
+     for(const b of root.querySelectorAll('[data-term]'))b.onclick=()=>{weeks=+b.dataset.term;again();get('[data-term="'+weeks+'"]').focus({preventScroll:true})}
      for(const b of root.querySelectorAll('[data-pick]')){
        const amount=estimate(rises[b.dataset.pick])
        if(amount!==null&&total>0)b.style.setProperty('--fraction',100*amount/total+'%')
      }
-     root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{chosen=rises[b.dataset.pick].id;again();get('.rank[aria-pressed=true]').focus({preventScroll:true});play(get('.split article:last-child'),[{opacity:.4,transform:'translateX(12px)'},{opacity:1,transform:'none'}])})
-     if(active){
-       const units=get('.units')
-       units.oninput=()=>{
-         const amount=estimate(active)
-         const valid=units.validity.valid&&units.valueAsNumber>0
-         volumes.set(active.id,valid?units.valueAsNumber:null)
-         get('output').textContent=amount===null?'Add weekly usage in the cost monitor.':valid?'Add '+cash(Math.ceil(amount*100/units.valueAsNumber-1e-9)/100)+' per sale':'Enter a whole sales quantity.'
-       }
-       units.oninput()
-     }
+     root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{model.cost=null;chosen=rises[b.dataset.pick].id;again();get('.units').focus()})
    }else if(page==='teams'){
      const all=rows.filter(r=>r.old!==null&&r.price>r.old)
+     rises.push(...manualTasks.filter(r=>r.scope===scope))
      work.innerHTML=`<header><div><small>TEAMS / OPERATIONS</small><h2>Venue review board</h2></div>${selector}</header>
-     <div class="places">${venues.map(([key,name],i)=>`<button data-place="${i}" aria-pressed="${key===venue}">${escape(name)} · ${all.filter(r=>clean(r.venue)===key&&task(r).stage!==2).length} open</button>`).join('')}</div>
-     <p>Assign a review locally. No invitations or messages are sent.</p>
-     <div class="lanes">${names.map((name,n)=>`<section><h3>${name} · ${rises.filter(r=>task(r).stage===n).length}</h3>${rises.map((r,i)=>task(r).stage!==n?'':`<article data-taskrow="${i}"><b>${escape(r.item)}</b><p>${escape(r.vendor)} · ${pct((r.price/r.old-1)*100)}</p><label>Reviewer<input maxlength="60" value="${escape(task(r).owner)}" placeholder="Name"></label><label>Status<select>${names.map((s,j)=>'<option '+(j===n?'selected':'')+'>'+s+'</option>').join('')}</select></label></article>`).join('')||''}</section>`).join('')}</div>`
+     <div class="places">${venues.map(([key,name],i)=>`<button data-place="${i}" aria-pressed="${key===venue}">${escape(name)} · ${all.filter(r=>clean(r.venue)===key&&task(r).stage!==2).length+manualTasks.filter(r=>r.scope===(example?'demo:':'local:')+key&&task(r).stage!==2).length} open</button>`).join('')}</div>
+     <form class="newTask"><input required aria-label="New review" maxlength="90" placeholder="What needs checking?"><button>+ Add review</button></form>
+     <div class="lanes">${names.map((name,n)=>`<section><h3>${name} · ${rises.filter(r=>task(r).stage===n).length}</h3>${rises.map((r,i)=>task(r).stage!==n?'':`<article data-taskrow="${i}"><b>${escape(r.item)}</b><p>${r.scope?"Manual review":escape(r.vendor)+" · "+pct((r.price/r.old-1)*100)}</p><label>Reviewer<input maxlength="60" value="${escape(task(r).owner)}" placeholder="Name"></label><label>Status<select>${names.map((s,j)=>'<option '+(j===n?'selected':'')+'>'+s+'</option>').join('')}</select></label></article>`).join('')||''}</section>`).join('')}</div>`
+     get('.newTask').onsubmit=e=>{
+       e.preventDefault()
+       const item=get('.newTask input').value.trim()
+       if(!item)return
+       manualTasks.push({item,scope,id:'custom-'+manualTasks.length})
+       filter='all';again();get('.newTask input').focus()
+     }
      get('header label').hidden=true
      get('.places').insertAdjacentHTML('beforebegin','<small>VENUES</small>')
      const done=rises.filter(r=>task(r).stage===2).length
@@ -162,7 +161,7 @@ export function suite(){
      })
      applyFilter()
    }else{
-     const name=venues.find(([key])=>key===venue)[1]
+     const name=venue?venues.find(([key])=>key===venue)[1]:draftTitle||'Untitled brief'
      const lines=rises.map(r=>[r.item,r.vendor,r.date,r.ref,estimate(r)===null?'Usage missing':cash(estimate(r))+'/week',names[task(r).stage]].join(' · '))
      work.innerHTML=`<header><div><small>PARTNERS / ADVISORY</small><h2>Review brief</h2></div><button class="export">Download brief ↓</button></header>
      <div class="casebook"><aside><label>Find a venue<input class="search" type="search" value="${escape(query)}"></label>${venues.map(([key,n],i)=>`<button data-client="${i}" aria-pressed="${key===venue}">${escape(n)}</button>`).join('')}<p>Local venues only. Client accounts are not connected.</p></aside>
@@ -170,6 +169,16 @@ export function suite(){
      ${lines.map(l=>'<p class="line">'+escape(l)+'</p>').join('')||'<p>No price rises to review.</p>'}
      <label>Advice and agreed next steps<textarea rows="4" maxlength="2000" placeholder="Record the follow-up for this venue"></textarea></label></article></div>`
      const sheet=get('.casebook article')
+     const side=get('aside')
+     if(!venue){
+       side.innerHTML='<label>Brief title<input class="search" maxlength="80" placeholder="Business or review name"></label><p>Personal draft · No linked purchases</p>'
+       get('.search').value=draftTitle
+       get('.search').oninput=e=>{draftTitle=e.target.value;sheet.querySelector('h2').textContent=draftTitle||'Untitled brief'}
+     }
+     const editor=sheet.querySelector('label')
+     if(!preview)side.append(editor)
+     side.insertAdjacentHTML('afterbegin','<h3>Brief editor</h3>')
+     if(!preview)sheet.insertAdjacentHTML('beforeend','<h3>Recommendations</h3><p class="written"></p>')
      get('.export').insertAdjacentHTML('beforebegin',`<button class="proof">${preview?'Edit brief':'Preview brief'}</button>`)
      get('.proof').onclick=()=>{preview=!preview;again();get('.proof').focus({preventScroll:true})
        play(get('.casebook article'),[{transform:'perspective(1250px) rotateY(-12deg) translateY(6px)',opacity:.55},{transform:'none',opacity:1}],460)}
@@ -183,20 +192,21 @@ export function suite(){
      }
      const search=get('.search'),note=get('textarea')
      note.value=notes.get(scope)||''
-     note.oninput=()=>notes.set(scope,note.value)
+     if(!preview)get('.written').textContent=note.value||'Your advice will appear here.'
+     note.oninput=()=>{notes.set(scope,note.value);get('.written').textContent=note.value||'Your advice will appear here.'}
      const buttons=root.querySelectorAll('[data-client]')
      buttons.forEach(b=>b.onclick=()=>{venue=venues[b.dataset.client][0];preview=false;again();play(get('.casebook article'),[{transform:'translateY(14px) rotate(.7deg)',opacity:.4},{transform:'none',opacity:1}])})
      get('aside').insertAdjacentHTML('beforeend','<p class="miss" hidden>No venues match.</p>')
-     search.oninput=()=>{query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(query)));get('.miss').hidden=[...buttons].some(b=>!b.hidden)}
-     search.oninput()
+     if(venue)search.oninput=()=>{query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(query)));get('.miss').hidden=[...buttons].some(b=>!b.hidden)}
+     if(venue)search.oninput()
      get('.export').onclick=()=>{
-       const content=[example?'EXAMPLE · Fictional data':'Private venue review',name,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?cash(total)+'/week':'No estimate',...lines,'Advice',note.value].join('\n')
+       const content=[example?'EXAMPLE · Fictional data':'Private venue review',sheet.querySelector('h2').textContent,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?cash(total)+'/week':'No estimate',...lines,'Advice',note.value].join('\n')
        const a=document.createElement('a')
        a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.download='venue-review.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
      }
    }
    if(entering){
-     const target={pro:'.bars i',teams:'.lanes>section',partners:'.casebook article'}[page]
+     const target={pro:'.terminal article',teams:'.lanes>section',partners:'.casebook article'}[page]
      root.querySelectorAll(target).forEach((node,i)=>play(node,[{opacity:.3,transform:page==='pro'?'scaleY(.12)':page==='partners'?'perspective(1000px) rotateY(-8deg)':'translateY(18px)'},{opacity:1,transform:'none'}],410,55*i))
    }
    if(get('.venue'))get('.venue').onchange=e=>{venue=e.target.value;again()}
