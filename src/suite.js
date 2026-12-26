@@ -1,3 +1,4 @@
+import {studio} from './studio.js'
 import {analyse,clean} from './monitor.js'
 const cash=n=>'A$'+n.toFixed(2)
 const pct=n=>(n>0?'+':'')+n.toFixed(1)+'%'
@@ -30,6 +31,7 @@ function play(node,frames,duration=340,delay=0){
 }
 
 export function suite(){
+ const dashboard=studio()
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
  const deadlines=new Map(),manualTasks=[],models=new Map()
  let draftTitle=''
@@ -65,7 +67,9 @@ export function suite(){
    const work=get('.work')
    if(page==='teams')get('nav').insertAdjacentHTML('afterbegin','<small>WORKSPACES</small>')
    if(page==='partners')get('nav').setAttribute('aria-label','Advisory navigation')
-   if(page==='pro'){
+   if(page==='pro'&&(new URLSearchParams(location.search).get('studio')??document.body.dataset.studio)==='1'){
+     dashboard(work,records,venue,example,local,selector,again)
+   }else if(page==='pro'){
      const active=rises.find(r=>r.id===chosen)||rises[0]
      const model=models.get(scope)||{cost:null}
      models.set(scope,model)

@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync,rmSync,mkdirSync,cpSync,readdirSync} from 'no
 process.chdir(import.meta.dirname)
 rmSync('public',{recursive:true,force:true})
 mkdirSync('public',{recursive:true})
-for(const name of readdirSync('src'))if(/^(index\.html|coffee\.html|coffee\.js|app\.js|impact\.js|report\.js|history\.js|pro-summary\.js|suite\.js|workspace\.js|monitor\.js|samples\.js|core\.js|style\.css|ocr|intake\.js|documents\.js|.*-license\.txt|.*\.(webp|woff))$/.test(name))cpSync('src/'+name,'public/'+name,{recursive:true})
+for(const name of readdirSync('src'))if(/^(index\.html|coffee\.html|coffee\.js|app\.js|impact\.js|report\.js|history\.js|pro-summary\.js|studio\.js|suite\.js|workspace\.js|monitor\.js|samples\.js|core\.js|style\.css|ocr|intake\.js|documents\.js|.*-license\.txt|.*\.(webp|woff))$/.test(name))cpSync('src/'+name,'public/'+name,{recursive:true})
 
 // Serve the reader and its worker from this origin. No invoice leaves the browser.
 for(const file of ['pdf.min.mjs','pdf.worker.min.mjs'])
@@ -37,3 +37,7 @@ for(const family of ['bodoni-moda', 'dm-sans', 'geist-mono', 'ibm-plex-mono', 'i
 }
 
 for(const f of ['tour.css','tour.js'])cpSync('src/'+f,'public/'+f)
+if(process.env.VERCEL_ENV==='preview'||process.env.PRO_STUDIO==='1'){
+ const path='public/index.html'
+ writeFileSync(path,readFileSync(path,'utf8').replace('<body>','<body data-studio="1">'))
+}
