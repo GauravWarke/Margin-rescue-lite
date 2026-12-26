@@ -81,9 +81,11 @@ export function suite(){
      ${rises.map((r,i)=>`<button class="rank" data-pick="${i}" aria-pressed="${active===r}"><b>${escape(r.item)}</b><span>${escape(r.vendor)}</span><span>${pct((r.price/r.old-1)*100)}</span><b>${estimate(r)===null?'Usage needed':cash(estimate(r))+'/wk'}</b></button>`).join('')||'<a href="#purchase">Record purchases ↗</a> · '}
      ${active?`<p>${cash(active.old)} → ${cash(active.price)} per ${escape(active.unit)} · ${escape(active.date)} · ${escape(active.ref)}</p>`:''}<a href="#ledger">Cost history ↗</a></article></div>`
      const cost=get('.manualCost'),units=get('.units')
+     get('.total').insertAdjacentHTML('afterbegin',`<svg class="dial" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="71" fill="none" stroke="#ffda954d" stroke-dasharray="1 3.289" stroke-width="6"/><circle cx="80" cy="80" r="71" fill="none" stroke="#f6cf92" stroke-width="6" pathLength="52" stroke-dasharray="${weeks} 52" transform="rotate(-90 80 80)"/><circle cx="80" cy="80" r="60" fill="#100905aa" stroke="#f6cf9266"/><text x="80" y="84" font-size="38">${weeks}</text><text x="80" y="105" font-size="11">WEEK${weeks===1?'':'S'}</text></svg>`)
      const key=active?.id||scope
      cost.value=model.cost??((active&&estimate(active)!=null)?estimate(active).toFixed(2):'')
      units.value=volumes.get(key)||''
+     let plotted
      function update(){
        const manual=model.cost!==null
        const value=manual?(cost.value&&cost.validity.valid?cost.valueAsNumber:null):active?estimate(active):null
@@ -94,7 +96,8 @@ export function suite(){
        get('.basis').textContent=forecast>0?cash(forecast)+' per week at constant usage. '+(manual?'Manual scenario only.':known.length+' of '+rises.length+' increases included.'):'Enter a weekly cost, add purchases or load the example to see costs over time.'
        const plot=get('.plot')
        plot.hidden=!(forecast>0)
-       if(forecast>0){
+       if(forecast>0&&plotted!==forecast){
+         plotted=forecast
          const bars=Array.from({length:weeks},(_,i)=>'<i style="height:'+100*(i+1)/weeks+'%" title="Week '+(i+1)+' · '+cash(forecast*(i+1))+'"></i>').join('')
          plot.innerHTML=weeks===1?'<div class="annual">52 weeks at this rate <b>'+cash(forecast*52)+'</b></div>':'<div class="columns" aria-hidden="true">'+bars+'</div><div><span>Week 1 · '+cash(forecast)+'</span><span>Week '+weeks+'</span></div>'
        }
@@ -128,7 +131,7 @@ export function suite(){
      get('header label').hidden=true
      get('.places').insertAdjacentHTML('beforebegin','<small>VENUES</small>')
      const done=rises.filter(r=>task(r).stage===2).length
-     get('.lanes').insertAdjacentHTML('beforebegin',`<div class="queue"><label>Show <select class="filter"><option value="all">All tasks</option><option value="open">Open only</option><option value="free">Unassigned</option><option value="due">Overdue</option></select></label><span>${done} / ${rises.length} reviewed</span><progress value="${done}" max="${rises.length||1}"></progress></div>`)
+     get('.lanes').insertAdjacentHTML('beforebegin',`<div class="queue"><label>Show <select class="filter"><option value="all">All tasks</option><option value="open">Open only</option><option value="free">Unassigned</option><option value="due">Overdue</option></select></label><span>${done} / ${rises.length} reviewed</span><div class="flowTrack" aria-hidden="true">${names.map((_,i)=>'<i style="width:'+100*rises.filter(r=>task(r).stage===i).length/(rises.length||1)+'%"></i>').join('')}</div></div>`)
      let dragging
      for(const [index,lane] of [...root.querySelectorAll('.lanes section')].entries()){
        lane.ondragover=e=>{if(dragging){e.preventDefault();lane.classList.add('over')}}
@@ -193,6 +196,7 @@ export function suite(){
      ${lines.map(l=>'<p class="line">'+escape(l)+'</p>').join('')||'<p>No supplier increases recorded.</p>'}
      <label>Advice and agreed next steps<textarea rows="4" maxlength="2000" placeholder="Record the follow-up for this venue"></textarea></label></article></div>`
      const sheet=get('.casebook article')
+     if(total>0)sheet.querySelector('h2').nextElementSibling.insertAdjacentHTML('afterend',`<div class="breakdown"><small>Share of weekly increase</small>${known.map(r=>'<div><span>'+escape(r.item)+'</span><b>'+cash(estimate(r))+'</b><i style="width:'+100*estimate(r)/total+'%"></i></div>').join('')}</div>`)
      const side=get('aside')
      if(!venue){
        side.innerHTML='<label>Brief title<input class="search" maxlength="80" placeholder="Business or review name"></label><p>Start with a title or load an example.</p>'
