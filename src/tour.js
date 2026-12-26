@@ -1,35 +1,64 @@
-const stage=document.querySelector('section')
-const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
-const show=(el,from)=>{if(motion)el.animate([{transform:from,opacity:.3},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.7,.2,1)'})}
+const main=document.querySelector('main')
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+function enter(el,transform){
+ if(!reduced.matches)el.animate([{transform,opacity:.15},{transform:'none',opacity:1}],{duration:520,easing:'cubic-bezier(.18,.72,.22,1)'})
+}
+const photo=(key,alt)=>'<img class="scene" fetchpriority="high" src="'+key+'-scene.webp" alt="'+alt+'">'
 if(document.body.matches('.pro')){
- stage.innerHTML=`<small>01 / Espresso beans · Example</small><h2>A$34 per bag</h2><p>1 kg before · 900 g now</p><div class="graph" aria-hidden="true">${Array.from({length:26},(_,i)=>'<i style="--n:'+(i+1)+'"></i>').join('')}</div><p class="period">26 weeks at this usage <span></span></p><label>Weekly usage <b></b><input aria-label="Kilograms per week" type="range" min="1" max="25" value="10"></label><output></output><p>Extra per week at the same usage</p>`
- const slider=stage.querySelector('input')
+ main.innerHTML=`<div class="film">${photo('pro','Roasted espresso bean suspended in copper light')}<div class="intro"><small>01 — Supplier pricing</small><h1>Same price.<br><em>Less coffee.</em></h1><p>See what a missing 100 grams costs your café.</p><a href="#pack">Follow the order ↓</a></div></div>
+ <section id="pack"><div><small>02 — Delivery / Example</small><h2>Two bags.<br>Both A$34.</h2><p>The supplier changed the pack size. Compare the cost of the same weight.</p></div>
+ <div class="bags">${['1 kg','900 g'].map((size,i)=>`<figure><div>ESPRESSO<b>${size}</b></div><figcaption>${i?'Now · A$37.78/kg':'Before · A$34/kg'}</figcaption></figure>`).join('')}</div></section>
+ <section class="calc"><div><small>03 — Weekly impact / Example</small><h2>Extra cost<br>per week</h2><p>Based on the unrounded difference per kilogram.</p></div><div><output aria-live="polite"></output><label>Beans used per week <b></b><input aria-label="Kilograms per week" type="range" min="1" max="25" value="10"></label><p></p><a href="./#pro">Model my costs ↗</a></div></section>`
+ const slider=main.querySelector('input')
  slider.oninput=()=>{
-   const kg=slider.valueAsNumber
-   stage.querySelector(".period span").textContent="A$"+((34/.9-34)*kg*26).toFixed(2)
-   stage.querySelector('b').textContent=kg+' kg'
-   stage.querySelector('output').textContent='A$'+((34/.9-34)*kg).toFixed(2)
-   stage.style.setProperty('--scale',kg/25)
+   const kg=slider.valueAsNumber,extra=(34/.9-34)*kg
+   main.querySelector('label b').textContent=kg+' kg'
+   main.querySelector('output').textContent='A$'+extra.toFixed(2)
+   main.querySelector('.calc div:last-child p').textContent='A$'+(extra*26).toFixed(2)+' over 26 weeks at this usage.'
  }
  slider.oninput()
 }else if(document.body.matches('.teams')){
- const tasks=['Check bean delivery','Confirm milk price','Review bread order']
- stage.innerHTML='<small>CARLTON / MORNING SHIFT · SAMPLE</small><h2>Handover <output></output></h2>'+tasks.map((label,i)=>'<label><input type="checkbox" '+(i===0?'checked':'')+'><span>'+label+'</span><small>'+['Mia','Sam','Alex'][i]+'</small></label>').join('')+'<p>Tick a review to update the shift.</p>'
- const count=()=>stage.querySelector('output').textContent=stage.querySelectorAll(':checked').length+' / 3'
- stage.onchange=e=>{count();show(e.target.parentElement,'translateX(-14px)')}
- count()
-}else{
- stage.innerHTML='<article><small>FIELD NOTES &nbsp; / &nbsp; EXAMPLE</small><h2></h2><hr><p></p><strong></strong><p></p></article><button>Next page →</button>'
- const pages=[['Espresso beans','A$34 now buys 900 g instead of 1 kg.','+11.1%','Increase in price per kilogram.'],['Weekly impact','At 10 kg per week, the extra cost is','A$37.78','Based on the unrounded cost per gram.'],['Next steps','Ask the supplier to confirm the new pack size.','A$30.60','Price for 900 g at the original rate.']]
- let page=0
- const turn=()=>{
-   const a=stage.querySelector('article')
-   a.querySelectorAll('h2,p,strong').forEach((el,i)=>el.textContent=pages[page][i])
-   stage.querySelector('button').textContent=(page===2?'Start over':'Next page')+'  ·  '+(page+1)+' / 3  →'
-   show(a,'perspective(900px) rotateY(-22deg)')
-   page=(page+1)%pages.length
+ const venues=['Carlton','Richmond','Brunswick']
+ const tasks=[['Check bean delivery','Confirm milk price','Review bread order'],['Check fruit invoice','Count takeaway cups','Confirm butter delivery'],['Review flour quote','Check syrup stock','Log damaged packs']]
+ const checks=[[true,false,false],[true,true,false],[false,false,false]]
+ main.innerHTML=`<div class="map">${photo('teams','Architectural model of a café at night')}<div class="intro"><small>Operations / Demo</small><h1>Shift <br>control<span>.</span></h1><p>Pick a venue to review the morning handover.</p></div><nav aria-label="Venues">${venues.map(v=>'<button>'+v+'</button>').join('')}</nav></div><section id="shift"></section>`
+ const stage=main.querySelector('section'),buttons=[...main.querySelectorAll('button')]
+ const map=main.querySelector('.map')
+ function route(){
+   const i=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true')
+   if(i<0||innerWidth<=800)return
+   const r=map.getBoundingClientRect(),b=buttons[i].getBoundingClientRect()
+   const x=r.width*.55,y=r.height*[.4,.53,.64][i],end=b.left-r.left,j=b.top-r.top+b.height/2
+   map.querySelector('svg')?.remove()
+   map.insertAdjacentHTML('beforeend',`<svg aria-hidden="true"><path pathLength="1" d="M${x} ${y} H${x+(end-x)*.45} L${x+(end-x)*.75} ${j} H${end}"/><circle cx="${x}" cy="${y}" r="6"/></svg>`)
  }
- stage.querySelector('button').onclick=turn
- turn()
+ new ResizeObserver(route).observe(map)
+ function select(i){
+   stage.innerHTML='<small>07:00 / '+venues[i]+' · Example</small><h2>Handover <output aria-live="polite"></output></h2>'+tasks[i].map((label,j)=>'<label><input type="checkbox" '+(checks[i][j]?'checked':'')+'><span>'+label+'</span><small>'+['Mia','Sam','Alex'][j]+'</small></label>').join('')
+   const count=()=>{
+     stage.querySelector('output').textContent=checks[i].filter(Boolean).length+' / 3'
+     buttons.forEach((b,k)=>{b.setAttribute('aria-pressed',k===i);b.innerHTML=venues[k]+' <span>'+checks[k].filter(x=>!x).length+' open</span>'})
+   }
+   stage.querySelectorAll('input').forEach((box,j)=>box.onchange=()=>{checks[i][j]=box.checked;count();enter(box.parentElement,'translateX(-12px)')})
+   count();route()
+   enter(stage,'translateY(18px)')
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>{select(i);enter(main.querySelector('img'),'scale(1.08)');if(innerWidth<800)stage.scrollIntoView({block:'nearest'})})
+ select(0)
+}else{
+ const pages=[['Espresso beans','A$34 now buys 900 g instead of 1 kg.','+11.1%','Increase in price per kilogram.'],['Weekly impact','At 10 kg per week, the extra cost is','A$37.78','Based on the unrounded cost per gram.'],['Next steps','Ask the supplier to confirm the new pack size.','A$30.60','Price for 900 g at the original rate.']]
+ main.innerHTML=`<div class="cover">${photo('partners','Plum advisory folio on a sunlit stone desk')}<div class="intro"><small>Margin Rescue Partners &nbsp; / &nbsp; Vol. 01</small><h1>The weekly<br><em>brief.</em></h1><p>Turn a supplier price change into advice a client can act on.</p><a href="#report">Read the sample ↓</a></div></div>
+ <section id="report"><nav aria-label="Report chapters"><small>Contents / Example</small>${pages.map(([title],i)=>'<a href="#report">0'+(i+1)+' &nbsp; '+title+'</a>').join('')}</nav><div><article aria-live="polite"><small></small><h2></h2><p></p><strong></strong><p></p></article><button></button></div></section>`
+ const a=main.querySelector('article'),btn=main.querySelector('button'),links=[...main.querySelectorAll('nav a')]
+ function turn(i){
+   links.forEach((l,j)=>l.setAttribute('aria-current',i===j?'page':'false'))
+   a.querySelector('small').textContent='Carlton Café   /   0'+(i+1)
+   a.querySelectorAll('h2,p,strong').forEach((el,j)=>el.textContent=pages[i][j])
+   btn.textContent=(i===2?'Start over':'Next page')+'  ·  '+(i+1)+' / 3  →'
+   btn.onclick=()=>turn((i+1)%3)
+   enter(a,'perspective(1100px) rotateY(-26deg)')
+ }
+ links.forEach((l,i)=>l.onclick=()=>turn(i))
+ turn(0)
 }
-if(motion)show(document.querySelector('.copy'),'translateY(20px)')
+enter(main.querySelector('.intro'),'translateY(24px)')

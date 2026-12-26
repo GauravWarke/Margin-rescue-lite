@@ -32,9 +32,8 @@ export function catalogue(accounts){
  for(const [slug,name,status,audience,title,description,href,action,other,secondary,...features] of entries){
   if(status==='Preview'){
     writeFileSync('public/'+slug+'.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name} | Product tour</title><link rel="stylesheet" href="tour.css"></head>
-    <body class="${slug}"><header><a href="./#home">Margin Rescue <b>${name.split(' ').pop()}</b></a><a href="products.html">All products</a></header>
-    <main><div class="copy"><small>${audience} / Preview</small><h1>${{pro:'What does a smaller bag cost you?',teams:'Who’s on it?',partners:'The weekly brief.'}[slug]}</h1><p>${title}</p><a class="open" href="./#${slug}">Open ${name.split(' ').pop()} ↗</a></div><section aria-label="Interactive example"></section></main>
-    <footer>Example data · Changes here stay in this demo.<a href="./#${slug}">Use my records →</a></footer><script src="tour.js"></script></body></html>`)
+    <body class="${slug}"><header><a href="./#home">Margin Rescue <b>${name.split(' ').pop()}</b></a><a href="products.html">All products</a><a class="open" href="./#${slug}">Open ${name.split(' ').pop()} ↗</a></header>
+    <main></main><footer>Interactive preview · Fictional data<a href="./#${slug}">Enter workspace ↗</a></footer><script src="tour.js"></script></body></html>`)
     continue
   }
   page(slug,name,`<section class="lead"><small>${audience} · ${status}</small><h1>${name}</h1><h2>${title}</h2><p>${description}</p><div class="actions">${link(href,action)}${link(other,secondary)}</div></section>
