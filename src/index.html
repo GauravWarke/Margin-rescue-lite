@@ -10,15 +10,17 @@
 </head>
 <body>
 <div class="rail" aria-hidden="true"><i id="reading"></i></div>
+<dialog id="suiteMenu"><form method="dialog"><button aria-label="Close products">×</button></form><h2>Margin Rescue</h2><p>Switch workspaces in this tab.</p>
+<a href="#shelf">Lite · Business tools</a><a href="#pro">Pro · Price movements</a><a href="#teams">Teams · Venue reviews</a><a href="#partners">Partners · Review briefs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a><a href="products.html" target="_blank" rel="noopener">Products and pricing ↗</a></dialog>
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
-<a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
-<nav aria-label="Main"><a href="#shelf">Tools</a><button id="askStart">Ask Rescue</button><a class="companion" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
+<a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue</span></a>
+<nav aria-label="Main"><button type="button" id="suiteOpen" aria-haspopup="dialog">Products</button><a href="#shelf">Tools</a><button id="askStart">Ask Rescue</button><a class="companion" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
 <a class="upload" href="#shift">Business Overview <span aria-hidden="true">→</span></a>
 </header>
 <section class="splash" aria-label="Illustrative supplier price changes">
 <div class="intro">
-<span class="eyeline">Margin tools for independent food businesses</span>
+<span class="eyeline">Lite · For independent food businesses</span>
 <h1>Your supplier costs are changing.<br><em>Are your margins keeping up?</em></h1>
 <p>Spot supplier price rises, see what they cost each week and decide what to charge.</p>
 <div class="startOptions">
@@ -49,6 +51,7 @@
 <section id="shelf" class="landingBand"><span class="eyeline">Features</span><h2>Business tools</h2>
 <a id="viewResults" hidden class="btn ghost" href="#insights">View Invoice Results →</a>
 <nav id="businessHub" aria-label="Business sections"></nav>
+<nav class="suiteLinks" aria-label="Product previews"><strong>Workspaces</strong><a href="#pro">Pro · Pricing</a><a href="#teams">Teams · Reviews</a><a href="#partners">Partners · Briefs</a></nav>
 </section>
 <section id="resources" class="landingBand"><div><h2>Need a hand?</h2>
 <a id="firstOrder" href="#purchase">Record your first purchase →</a></div>
@@ -65,11 +68,20 @@
 <nav aria-label="Resources"><b>Resources</b><a href="#how">Coffee cost example</a><button id="footerSample">Try an example</button><a href="#methods">Calculation methods</a><a href="#resources">FAQs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
 <nav aria-label="Support and legal"><b>Support &amp; legal</b><button class="feedbackOpen" aria-haspopup="dialog">Give feedback</button><a href="#privacy">Privacy</a><button class="legalLink" aria-haspopup="dialog">Terms &amp; licence</button><a href="#settings">Data &amp; business settings</a></nav>
 </div>
+<nav class="productFamily" aria-label="Margin Rescue products">
+<a href="products.html" target="_blank" rel="noopener">All products ↗</a>
+<a href="lite.html" target="_blank" rel="noopener">Lite</a>
+<a href="rescue.html" target="_blank" rel="noopener">Rescue</a>
+<a href="coffee-compare.html" target="_blank" rel="noopener">Coffee Compare</a>
+<span>Preview</span>
+<a href="#pro">Pro</a>
+<a href="#teams">Teams</a>
+<a href="#partners">Partners</a></nav>
 <p>© 2026 Margin Rescue Lite™ · All prices in AUD</p>
 </footer></div>
 <main id="workspace" hidden>
 <header id="pageBar">
-<a href="#home" class="pageBrand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue Lite™</span></a>
+<a href="#home" class="pageBrand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue</span></a>
 <nav id="sections" aria-label="Workspace"></nav></header>
 <div id="crumbs"><button type="button" id="returnPage">Back</button><span id="pageTitle"></span><a href="#shelf">All tools</a></div>
 <nav id="related" class="wrap" aria-label="Section tools" hidden></nav>
@@ -317,6 +329,9 @@
 </details>
 </section>
 </section>
+<section class="suite" id="pro" hidden></section>
+<section class="suite" id="teams" hidden></section>
+<section class="suite" id="partners" hidden></section>
 <section id="shift" hidden></section>
 <section id="settings" class="wrap panel" hidden>
   <h2>Business settings</h2>
@@ -336,16 +351,33 @@
  <div id="ownerTools" hidden>
  <p id="ownerPlan"></p>
  <div class="vaultActions"><button data-task="checkout">Stripe test checkout</button><button data-task="portal">Manage or cancel</button><button data-task="refresh">Refresh</button><button data-task="logout">Sign out</button></div>
+ <section id="linkedSources" hidden>
+ <h3>Read a connected record</h3>
+ <p>Fetch one record through the server. Review it before recording it locally. No changes are sent to your provider.</p>
+ <label>Source<select id="linkedProvider"></select></label>
+ <label>Invoice ID or order ID<input id="documentId" maxlength="100" autocomplete="off"></label>
+ <button data-task="connection">Fetch for review</button>
+ <div id="linkedReview"></div>
+ </section>
  <h3>Venue history</h3>
  <p>Saving sends confirmed monitor history including prices, document references and case notes to your private account. Original files stay on this device. Deleting local history leaves cloud copies intact.</p>
  <label>Venue<select id="ownerVenue"></select></label>
  <div class="vaultActions"><button data-task="save">Save cloud backup</button><button data-task="read">Download backup</button><button data-task="remove">Delete cloud copy</button></div>
- <p>Restore a downloaded copy with Restore backup below. This replaces local history.</p>
+ <button type="button" data-task="pull">Review cloud changes</button>
+ <p>Merge new purchases into this browser, then save the merged history to update the cloud copy. Conflicts require review.</p>
+ <h3>Team access</h3>
+ <p id="accountId"></p>
+ <label>Viewer account ID<input id="viewerId" maxlength="36" autocomplete="off"></label>
+ <p>Only share with a trusted account. Viewers see counts and the latest purchase date for this saved venue, including future updates.</p>
+ <div class="vaultActions"><button data-task="members">List viewers</button><button data-task="share">Share summary</button><button data-task="revoke">Revoke access</button></div>
+ <div id="viewerList"></div>
+ <button data-task="shared">Show venues shared with me</button>
+ <div id="sharedVenues"></div>
  </div>
  <p role="status" id="ownerMsg"></p>
 </details>
   <p id="defaultStatus" role="status"></p>
-  <p><a href="#shift">Choose business type and manage shift backups →</a></p>
+  <p><a href="#shift">Business Overview · <span id="profileType">Café</span> · Change type or manage shift backups →</a></p>
   <hr>
 <div class="vault">
 <header><h3>Cost monitor storage</h3><strong id="storageState"></strong></header>
@@ -353,7 +385,20 @@
 <p>Saved prices, product and pack details, usage, invoice and recovery references are unencrypted. Anyone using this browser profile can read them. Use a private device.</p>
 <div class="vaultActions"><button id="remember">Remember on this device</button><button id="exportLog">Export backup</button><button id="restoreLog">Restore backup</button><input type="file" accept=".json" hidden id="watchFile"></div><div class="vaultEnd"><a href="#ledger">Open cost monitor →</a><button id="erase">Delete all history</button></div>
 
-  <p id="storageNotice" role="status"></p>
+  <dialog id="backupReview" aria-labelledby="restoreHeading">
+<h3 id="restoreHeading">Review backup</h3>
+<p id="restoreSummary"></p>
+<p id="restoreCounts"></p>
+<p id="restoreWarning" role="alert"></p>
+<details id="restoreDetails"><summary>Check records by venue</summary><ul id="restoreRows"></ul></details>
+<p id="restoreLocation"></p>
+<div class="vaultActions">
+<button id="mergeHistory" type="button">Add new records</button>
+<button id="cancelReview" type="button" autofocus>Cancel</button>
+</div>
+<button id="replaceHistory" type="button">Replace all history…</button>
+</dialog>
+<p id="storageNotice" role="status"></p>
 </div>
 </section>
 <section class="wrap panel inner" id="study">
@@ -398,6 +443,10 @@
  <a href="#settings" id="limitLink">Alerts from 5% · Settings and backups</a></div>
  <nav id="watchTabs" aria-label="Cost monitor views">
  <button value="alerts">Action centre</button><button value="trends">Price history</button><button value="claims">Credits</button><button value="benefits">Savings</button></nav>
+ <details class="vault" id="schedule"><summary id="scheduleTitle">Supplier reviews</summary>
+ <label>Check prices every <select id="reviewDays"><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+ <p>Based on the latest saved purchase for each supplier, venue and GST basis. This reminder appears here only.</p>
+ <div id="reviewList"></div></details>
  <p id="watchHint"></p><div id="history"></div>
 
 </section>

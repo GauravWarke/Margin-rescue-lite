@@ -2,10 +2,16 @@
   "private": true,
   "scripts": {
     "build": "node stage.mjs",
-    "test": "node tests/accounts.mjs && node tests/versions.mjs && node tests/impact.mjs && node tests/intake.mjs && node tests/baseline.mjs && node tests-cloud.mjs && cd src && node tests/v3.mjs && node tests/monitor.mjs",
+    "test": "node tests/connections.mjs && node tests/workspace.mjs && node tests/accounts.mjs && node tests/versions.mjs && node tests/impact.mjs && node tests/intake.mjs && node tests/baseline.mjs && node tests-cloud.mjs && cd src && node tests/v3.mjs && node tests/monitor.mjs",
     "deploy": "npm run build && npx wrangler deploy"
   },
   "dependencies": {
-    "pdfjs-dist": "5.6.205"
+    "pdfjs-dist": "5.6.205",
+    "@fontsource/bodoni-moda": "6.0.0",
+    "@fontsource/dm-sans": "6.0.0",
+    "@fontsource/geist-mono": "6.0.0",
+    "@fontsource/ibm-plex-mono": "6.0.0",
+    "@fontsource/instrument-sans": "6.0.0",
+    "@fontsource/manrope": "6.0.0"
   }
 }

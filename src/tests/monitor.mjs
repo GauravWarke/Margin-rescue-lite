@@ -79,3 +79,19 @@ assert.throws(()=>reconcile(split,one,statement,'Owner'))
 assert.throws(()=>reconcile(both,one,statement+'1','Owner'))
 assert.throws(()=>reconcile(both,one,statement.replace(',A,',',B,'),'Owner'))
 console.log('Split statement checks passed')
+
+import {reviewHistory} from '../workspace.js'
+const extra={...one,id:'other',ref:'INV-2'}
+const review=reviewHistory(first,[structuredClone(one),extra])
+assert.deepEqual(review.merged,[one,extra])
+assert.equal(review.duplicates.length,1)
+assert.equal(first.length,1)
+for(const clash of [{...extra,ref:'inv1'},{...extra,id:one.id}]){
+ const result=reviewHistory(first,[clash])
+ assert.equal(result.conflicts.length,1)
+ assert.equal(result.merged,null)
+}
+assert.equal(reviewHistory(first,first).merged,null)
+assert.throws(()=>reviewHistory(first,[extra,extra]))
+assert.equal(reviewHistory(first,[{...extra,venue:'B',ref:one.ref}]).merged.length,2)
+assert.equal(reviewHistory(first,[Object.fromEntries(Object.entries(one).reverse())]).duplicates.length,1)

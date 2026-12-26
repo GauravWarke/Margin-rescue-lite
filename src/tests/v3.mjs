@@ -1,19 +1,21 @@
+import {profiles} from '../workspace.js'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {parseCSV} from '../core.js'
 const src=fs.readFileSync('app.js','utf8')
 const part=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)))
-Function('assert','parseCSV',part('const price=c=>','const field=(label')+part('function pack(){','const action=(i')+part('function processRows','function wireImport')+part('function sheet(raw)',"$('pasteRun')")+ `
+Function('profiles','assert','parseCSV',part('const price=c=>','const field=(label')+part('function pack(){','const action=(i')+part('function processRows','function wireImport')+part('function sheet(raw)',"$('pasteRun')")+ `
 stock=processRows('item,quantity,total cost,unit,min\\nMilk,2000,6,mL,300','opening').next[0]
 items=[{name:'Latte',parts:[[0,200]],p:400}]
 const b=processRows('item\\tqty\\tunit price\\nLatte\\t3\\t4.50','sales')
+assert.equal(processRows('Item,Items Sold,Net Sales\\nLatte,3,13.50','net').next[2][0].sale,1350)
 assert.equal(b.next[0][0].q,1400);assert.equal(b.next[2][0].sale,1350);assert.equal(b.next[2][0].cost,180)
 assert.equal(stock[0].q,2000)
 for(const row of ['Latte,30,4','Latte,1,4e2','Latte,1,','Latte,1,3\\nLatte,1,4','Latte,1,3\\nX,1,4'])assert.throws(()=>processRows('item,qty,unit price\\n'+row,'sales'))
 assert.equal(stock[0].q,2000)
 assert.equal(processRows('item,qty,total cost,unit\\nMilk,100,1,mL','delivery').next[0][0].q,2100)
 assert.throws(()=>processRows('item,qty,total cost,unit\\nMilk,100,1,g','delivery'))
-`)(assert,parseCSV)
+`)(profiles,assert,parseCSV)
 console.log('Bulk import checks passed')
 const pricing=Function(part('function planPrice','function updatePlan')+'return planPrice')()
 const sample=pricing(['6.07','10','15','12','3','30','100'])

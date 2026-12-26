@@ -29,3 +29,16 @@ assert.equal(readTable(rows,roles)[0].ordered,'1')
 assert.throws(()=>readTable(rows,roles.map(x=>x==='pack_price'?'':x)))
 assert.equal(recognise('Invoice 55\nBeans 1 x 900 g $34.00\nTotal 34')[0].row,2)
 console.log('Purchase entry, baseline, totals and duplicate checks passed')
+
+import {xeroBill} from '../src/intake.js'
+const headings=['*ContactName','*InvoiceNumber','*InvoiceDate','*Description','*Quantity','*UnitAmount','*TaxType','Currency']
+const entry=['Roaster','B-1','15/12/2026','Beans','2.00','34.50','GST on Expenses','AUD']
+const mapped=xeroBill([headings,entry])
+assert.equal(mapped.items[0].date,'2026-12-15')
+assert.equal(mapped.items[0].size,'')
+assert.equal(mapped.items[0].ordered,'2')
+assert.equal(mapped.ref,'B-1')
+for(const [i,x] of [[0,'Other'],[1,'B-2'],[2,'31/02/2026'],[4,'-1'],[5,'3e2'],[6,'Other'],[7,'USD']]){
+ const changed=[...entry];changed[i]=x
+ assert.throws(()=>xeroBill([headings,entry,changed]))
+}

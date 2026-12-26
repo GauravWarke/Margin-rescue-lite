@@ -60,3 +60,36 @@ for(const body of [raw,raw,raw+' ']){
 }
 assert.equal(events.size,1)
 console.log('Mock owner isolation, plan, cancellation and signed replay tests passed')
+
+// Only the authenticated grant recipient can read aggregate data.
+const owner='00000000-0000-4000-8000-000000000001'
+const viewer='00000000-0000-4000-8000-000000000002'
+const grants=new Set()
+const provider=global.fetch
+global.fetch=async(url,opts)=>{
+ const u=new URL(url)
+ if(u.pathname!=='/rest/v1/mr_viewers')return provider(url,opts)
+ const get=k=>u.searchParams.get(k)?.slice(3)
+ if(opts.method==='POST'){
+   const g=JSON.parse(opts.body)
+   grants.add([g.owner_id,g.venue,g.viewer_id].join('/'))
+   return new Response(null,{status:204})
+ }
+ const key=[get('owner_id'),get('venue'),get('viewer_id')].join('/')
+ if(opts.method==='DELETE'){grants.delete(key);return new Response(null,{status:204})}
+ return Response.json(grants.has(key)?[{mr_backup:{payload:rows}}]:[])
+}
+assert.equal((await call(viewer,'summary',{owner})).code,403)
+assert.equal((await call(owner,'share',{viewer})).code,200)
+const summary=await call(viewer,'summary',{owner})
+assert.deepEqual(Object.keys(summary.value).sort(),['latest','open','purchases','suppliers'])
+assert.equal((await call(viewer,'summary',{owner,venue:'East'})).code,403)
+assert.equal((await call('another','summary',{owner})).code,403)
+await call(owner,'revoke',{viewer})
+assert.equal((await call(viewer,'summary',{owner})).code,403)
+
+import {commercial} from '../server/release.mjs'
+const live={...process.env,VERCEL_ENV:'production',MR_COMMERCIAL:'enabled',STRIPE_SECRET_KEY:'sk_live_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture'}
+assert.equal(commercial(live),true)
+for(const key of ['MR_COMMERCIAL','APP_ORIGIN','SUPABASE_URL','STRIPE_WEBHOOK_SECRET','STRIPE_SECRET_KEY','STRIPE_PRICE_ID','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY'])assert.equal(commercial({...live,[key]:''}),false)
+assert.equal(commercial({...live,VERCEL_ENV:'preview'}),false)
