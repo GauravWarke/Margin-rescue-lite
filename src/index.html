@@ -10,10 +10,12 @@
 </head>
 <body>
 <div class="rail" aria-hidden="true"><i id="reading"></i></div>
+<dialog id="suiteMenu"><form method="dialog"><button aria-label="Close products">×</button></form><h2>Margin Rescue</h2><p>Switch workspaces in this tab.</p>
+<a href="#shelf">Lite · Business tools</a><a href="#pro">Pro · Price movements</a><a href="#teams">Teams · Venue reviews</a><a href="#partners">Partners · Review briefs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a><a href="products.html" target="_blank" rel="noopener">Products and pricing ↗</a></dialog>
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
 <a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue</span></a>
-<nav aria-label="Main"><a href="products.html" target="_blank" rel="noopener">Products</a><a href="#shelf">Tools</a><button id="askStart">Ask Rescue</button><a class="companion" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
+<nav aria-label="Main"><button type="button" id="suiteOpen" aria-haspopup="dialog">Products</button><a href="#shelf">Tools</a><button id="askStart">Ask Rescue</button><a class="companion" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
 <a class="upload" href="#shift">Business Overview <span aria-hidden="true">→</span></a>
 </header>
 <section class="splash" aria-label="Illustrative supplier price changes">
@@ -49,6 +51,7 @@
 <section id="shelf" class="landingBand"><span class="eyeline">Features</span><h2>Business tools</h2>
 <a id="viewResults" hidden class="btn ghost" href="#insights">View Invoice Results →</a>
 <nav id="businessHub" aria-label="Business sections"></nav>
+<nav class="suiteLinks" aria-label="Product previews"><strong>Workspaces</strong><a href="#pro">Pro · Pricing</a><a href="#teams">Teams · Reviews</a><a href="#partners">Partners · Briefs</a></nav>
 </section>
 <section id="resources" class="landingBand"><div><h2>Need a hand?</h2>
 <a id="firstOrder" href="#purchase">Record your first purchase →</a></div>
@@ -70,10 +73,10 @@
 <a href="lite.html" target="_blank" rel="noopener">Lite</a>
 <a href="rescue.html" target="_blank" rel="noopener">Rescue</a>
 <a href="coffee-compare.html" target="_blank" rel="noopener">Coffee Compare</a>
-<span>Planned</span>
-<a href="pro.html" target="_blank" rel="noopener">Pro</a>
-<a href="teams.html" target="_blank" rel="noopener">Teams</a>
-<a href="partners.html" target="_blank" rel="noopener">Partners</a></nav>
+<span>Preview</span>
+<a href="#pro">Pro</a>
+<a href="#teams">Teams</a>
+<a href="#partners">Partners</a></nav>
 <p>© 2026 Margin Rescue Lite™ · All prices in AUD</p>
 </footer></div>
 <main id="workspace" hidden>
@@ -326,6 +329,9 @@
 </details>
 </section>
 </section>
+<section class="suite" id="pro" hidden></section>
+<section class="suite" id="teams" hidden></section>
+<section class="suite" id="partners" hidden></section>
 <section id="shift" hidden></section>
 <section id="settings" class="wrap panel" hidden>
   <h2>Business settings</h2>

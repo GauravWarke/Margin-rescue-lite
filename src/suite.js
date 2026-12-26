@@ -1,0 +1,111 @@
+import {analyse,clean} from './monitor.js'
+const cash=n=>'A$'+n.toFixed(2)
+const pct=n=>(n>0?'+':'')+n.toFixed(1)+'%'
+const escape=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const sample=[
+ ['Carlton','Espresso beans','North Roast',34,34/0.9,10,'kg'],
+ ['Carlton','Almond meal','Mill House',14.5,16.8,4,'kg'],
+ ['Richmond','Butter','Dairy Lane',9,10,14,'kg'],
+ ['Richmond','Full cream milk','Dairy Lane',2,2.12,80,'L'],
+ ['Brunswick','Bread flour','Mill House',1.3,1.3,15,'kg']
+].map(([venue,item,vendor,old,price,use,unit],i)=>({venue,item,vendor,old,price,unit,use,date:'2026-12-18',id:'demo'+i,ref:'DEMO-'+(i+1)}))
+
+export function latestRows(records){
+ const seen=new Set(),rows=[]
+ for(const f of analyse(records.filter(r=>!r.sample))){
+   if(seen.has(f.track))continue
+   seen.add(f.track)
+   const {r,l,m}=f
+   rows.push({venue:r.venue,vendor:r.vendor,item:l.b.item,unit:m.displayUnit,date:r.date,ref:r.ref,
+     old:l.a===null?null:m.unitA,price:m.unitB,use:l.usage,id:JSON.stringify([r.id,r.lines.indexOf(l),r.date,m.unitB])})
+ }
+ return rows
+}
+export function estimate(row){
+ return row.old===null||row.use==null?null:(row.price-row.old)*row.use
+}
+export function suite(){
+ let example=false,venue='',chosen='',query=''
+ const tasks=new Map(),notes=new Map(),volumes=new Map()
+ return function show(root,records){
+   const page=root.id,live=latestRows(records)
+   const rows=example?sample:live
+   const venues=[...new Map(rows.map(r=>[clean(r.venue),r.venue])).entries()]
+   if(!venues.some(([key])=>key===venue))venue=venues[0]?.[0]||''
+   const local=rows.filter(r=>clean(r.venue)===venue)
+   const rises=local.filter(r=>r.old!==null&&r.price>r.old).sort((a,b)=>(estimate(b)??-1)-(estimate(a)??-1))
+   const known=rises.filter(r=>estimate(r)!==null)
+   const total=known.reduce((n,r)=>n+estimate(r),0)
+   const scope=(example?'demo:':'local:')+venue
+   const task=r=>tasks.get(r.id)||{owner:'',stage:0}
+   const names=['To review','In progress','Reviewed']
+   const get=s=>root.querySelector(s)
+   const again=()=>show(root,records)
+   const selector='<label>Venue <select class="venue">'+venues.map(([key,name])=>'<option value="'+escape(key)+'" '+(key===venue?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>'
+   root.innerHTML=`<nav aria-label="Product workspace"><a href="#shelf">Lite</a>${['pro','teams','partners'].map(key=>'<a href="#'+key+'" '+(key===page?'aria-current="page"':'')+'>'+key+'</a>').join('')}<a href="#settings">Settings</a></nav>
+   <div class="source"><strong>${example?'Example · Fictional venues':'Local · Saved purchases'}</strong><button class="toggle">${example?'Use my records':'Try example venues'}</button></div>
+   <div class="work"></div>
+   <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. Weekly increases exclude decreases and missing quantities. Assignments and notes stay in this tab until reload.</p>`
+   get('.toggle').onclick=()=>{example=!example;query='';again()}
+   const work=get('.work')
+   if(!rows.length){
+     const start='<a href="#purchase">Record a purchase →</a>'
+     if(page==='pro')work.innerHTML=`<article class="total"><small>PRO / COST ANALYSIS</small><h2>What changed per sale?</h2>Compare two orders and add weekly usage to see your largest price rises.</article><div class="split"><article><h3>01 · Add your first order</h3><p>Record a supplier, pack size and price in Lite.</p>${start}</article><article><h3>02 · Model a price change</h3><p>Try example venues above to see how many cents per sale would cover a rise.</p></article></div>`
+     if(page==='teams')work.innerHTML=`<header><h2>Venue review board</h2>${start}</header><div class="lanes">${names.map((name,i)=>'<section><h3>'+name+'</h3><p>'+['Save comparable orders to see price rises here.','Assign a reviewer and track their progress in this tab.','Completed reviews appear in the venue brief.'][i]+'</p></section>').join('')}</div>`
+     if(page==='partners')work.innerHTML=`<div class="casebook"><aside><h3>Venues</h3><p>No saved venues yet.</p>${start}</aside><article><small>PARTNERS / ADVISORY</small><h2>Prepare your first brief</h2><p>Select a venue from saved purchases, review its cost increases and add advice before downloading a private summary.</p><p>Try example venues above to explore the report without adding business records.</p></article></div>`
+     return
+   }
+   if(page==='pro'){
+     const active=rises.find(r=>r.id===chosen)||rises[0]
+     work.innerHTML=`<header><div><small>PRO / COST ANALYSIS</small><h2>Price movements</h2></div>${selector}</header>
+     <article class="total"><small>Estimated extra per week</small><h2>${known.length?cash(total):'—'}</h2>${known.length} of ${rises.length} rises have usage estimates</article>
+     <div class="split"><article><h3>Highest weekly impact</h3>${rises.map((r,i)=>`<button class="rank" data-pick="${i}" aria-pressed="${active===r}"><span>${escape(r.item)}<small>${escape(r.vendor)}</small></span><b>${estimate(r)===null?'Usage needed':cash(estimate(r))}</b></button>`).join('')||'<p>No comparable price increases yet.</p>'}</article>
+     <article><h3>Price adjustment</h3>${active?`<p>${escape(active.item)} · ${pct((active.price/active.old-1)*100)}</p><p>${cash(active.old)} → ${cash(active.price)} per ${escape(active.unit)}<br>${escape(active.date)} · ${escape(active.ref)}</p>
+     <label>Weekly sales to spread this rise across<input type="number" min="1" max="1000000" step="1" class="units" value="${volumes.get(active.id)||''}" placeholder="Units sold"></label><output aria-live="polite"></output><p>Rounds up to a cent before fees and tax. Assumes unchanged sales.</p>`:'<p>Check a supplier with two comparable orders.</p>'}<a href="#ledger">Review cost history →</a></article></div>`
+     root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{chosen=rises[b.dataset.pick].id;again();get('[aria-pressed=true]').focus()})
+     if(active){
+       const units=get('.units')
+       units.oninput=()=>{
+         const amount=estimate(active)
+         const valid=units.validity.valid&&units.valueAsNumber>0
+         volumes.set(active.id,valid?units.valueAsNumber:null)
+         get('output').textContent=amount===null?'Add weekly usage in the cost monitor.':valid?'Add '+cash(Math.ceil(amount*100/units.valueAsNumber-1e-9)/100)+' per sale':'Enter a whole sales quantity.'
+       }
+       units.oninput()
+     }
+   }else if(page==='teams'){
+     const all=rows.filter(r=>r.old!==null&&r.price>r.old)
+     work.innerHTML=`<header><div><small>TEAMS / OPERATIONS</small><h2>Venue review board</h2></div>${selector}</header>
+     <div class="places">${venues.map(([key,name],i)=>`<button data-place="${i}" aria-pressed="${key===venue}">${escape(name)} · ${all.filter(r=>clean(r.venue)===key&&task(r).stage!==2).length} open</button>`).join('')}</div>
+     <p>Assign a review locally. No invitations or messages are sent.</p>
+     <div class="lanes">${names.map((name,n)=>`<section><h3>${name} · ${rises.filter(r=>task(r).stage===n).length}</h3>${rises.map((r,i)=>task(r).stage!==n?'':`<article data-taskrow="${i}"><b>${escape(r.item)}</b><p>${escape(r.vendor)} · ${pct((r.price/r.old-1)*100)}</p><label>Reviewer<input maxlength="60" value="${escape(task(r).owner)}" placeholder="Name"></label><label>Status<select>${names.map((s,j)=>'<option '+(j===n?'selected':'')+'>'+s+'</option>').join('')}</select></label></article>`).join('')||'<p>No items</p>'}</section>`).join('')}</div>`
+     root.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{venue=venues[b.dataset.place][0];again()})
+     root.querySelectorAll('[data-taskrow]').forEach(card=>{
+       const row=rises[card.dataset.taskrow],name=card.querySelector('input'),status=card.querySelector('select')
+       name.oninput=()=>tasks.set(row.id,{owner:name.value,stage:status.selectedIndex})
+       status.onchange=()=>{name.oninput();again();get('[data-taskrow="'+card.dataset.taskrow+'"] select').focus()}
+     })
+   }else{
+     const name=venues.find(([key])=>key===venue)[1]
+     const lines=rises.map(r=>[r.item,r.vendor,r.date,r.ref,estimate(r)===null?'Usage missing':cash(estimate(r))+'/week',names[task(r).stage]].join(' · '))
+     work.innerHTML=`<header><div><small>PARTNERS / ADVISORY</small><h2>Review brief</h2></div><button class="export">Download brief ↓</button></header>
+     <div class="casebook"><aside><label>Find a venue<input class="search" type="search" value="${escape(query)}"></label>${venues.map(([key,n],i)=>`<button data-client="${i}" aria-pressed="${key===venue}">${escape(n)}</button>`).join('')}<p>Local venues only. Client accounts are not connected.</p></aside>
+     <article><small>${example?'EXAMPLE · ':''}CONFIDENTIAL · AUD</small><h2>${escape(name)}</h2><p>${rises.length} increases · ${known.length} estimated · ${known.length?cash(total)+'/week':'No weekly estimate'}</p>
+     ${lines.map(l=>'<p class="line">'+escape(l)+'</p>').join('')||'<p>No price rises to review.</p>'}
+     <label>Advice and agreed next steps<textarea rows="4" maxlength="2000" placeholder="Record the follow-up for this venue"></textarea></label></article></div>`
+     const search=get('.search'),note=get('textarea')
+     note.value=notes.get(scope)||''
+     note.oninput=()=>notes.set(scope,note.value)
+     const buttons=root.querySelectorAll('[data-client]')
+     buttons.forEach(b=>b.onclick=()=>{venue=venues[b.dataset.client][0];again()})
+     search.oninput=()=>{query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(query)))}
+     search.oninput()
+     get('.export').onclick=()=>{
+       const content=[example?'EXAMPLE · Fictional data':'Private venue review',name,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?cash(total)+'/week':'No estimate',...lines,'Advice',note.value].join('\n')
+       const a=document.createElement('a')
+       a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.download='venue-review.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+     }
+   }
+   if(get('.venue'))get('.venue').onchange=e=>{venue=e.target.value;again()}
+ }
+}

@@ -1,3 +1,4 @@
+import {suite} from './suite.js'
 import {profiles,directory,reviewHistory,reviewSchedule} from './workspace.js'
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
@@ -715,6 +716,7 @@ async function persist(next,remember=savedCopy!==null){
      savedCopy=data
    }finally{busy=false}
  }
+ if(!next.length||records.some(r=>!next.some(n=>n.id===r.id)))drawSuite=suite()
  records=next
 }
 function refreshDirectory(){
@@ -848,7 +850,7 @@ async function commitRestore(replace){
  pendingRestore=null
  reviewBox.close()
  if(backup(records)!==pending.before||savedCopy!==pending.saved||storageError)return note('History or storage changed. Reload and review the backup again.')
- try{await persist(next)}catch{return note('Restore failed. Check other tabs and available storage before retrying.')}
+ try{await persist(next);if(replace)drawSuite=suite()}catch{return note('Restore failed. Check other tabs and available storage before retrying.')}
  if($('priorPrices').value){$('priorPrices').value='';usePrior()}
  syncWatch()
  note(replace?'History replaced from backup.':pending.plan.additions.length+(pending.plan.additions.length===1?' record':' records')+' added. Existing history kept.')
@@ -2033,7 +2035,11 @@ if(globalThis.matchMedia){
 
 // Routes refer only to screens. Invoice data stays in the live tab.
 const landing={home:'home',how:'how',shelf:'shelf',resources:'resources',methods:'demoCost',privacy:'privacy'}
+let drawSuite=suite()
+$('suiteOpen').onclick=()=>$('suiteMenu').showModal()
+$('suiteMenu').onclick=e=>{if(e.target.closest('a'))$('suiteMenu').close()}
 const routes={
+ pro:'Margin Rescue Pro',teams:'Margin Rescue Teams',partners:'Margin Rescue Partners',
  how:'How it works',resources:'Resources',privacy:'Privacy',methods:'Calculation methods',purchases:'Purchases',purchaseHistory:'Purchase history',
  shift:'Business Overview',home:'Home',shelf:'Business Tools',purchase:'Enter one purchase',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan or paste',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Margins',actions:'Supplier actions',
@@ -2142,6 +2148,11 @@ function visit(next,restore=false){
     next='ledger'
    }
    historyView()
+ }
+ for(const id of ['pro','teams','partners']){
+   $(id).hidden=next!==id
+   if(next===id)drawSuite($(id),records)
+   else $(id).replaceChildren()
  }
  $('purchases').hidden=next!=='purchases'
  $('continueHistory').hidden=!records.some(r=>!r.sample)

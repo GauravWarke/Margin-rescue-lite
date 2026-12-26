@@ -1,0 +1,46 @@
+import os,threading
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from playwright.sync_api import sync_playwright
+os.chdir('public')
+server=ThreadingHTTPServer(('127.0.0.1',0),SimpleHTTPRequestHandler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+ url=f'http://127.0.0.1:{server.server_port}/'
+ for width in (320,390,768,1440):
+  p=browser.new_page(viewport={'width':width,'height':844})
+  p.set_default_timeout(3500)
+  p.on('pageerror',lambda e:print('error',e))
+  def fits():
+   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,p.url)
+  p.goto(url)
+  fits()
+  p.click('#suiteOpen')
+  p.click('#suiteMenu [href="#pro"]')
+  p.click('#pro .toggle')
+  p.fill('#pro .units','100')
+  assert 'A$0.38' in p.inner_text('#pro output')
+  fits()
+  p.click('#pro [href="#teams"]')
+  p.fill('#teams [data-taskrow="0"] input','Mia')
+  p.select_option('#teams [data-taskrow="0"] select',label='Reviewed')
+  fits()
+  p.click('#teams [href="#partners"]')
+  assert 'Reviewed' in p.inner_text('#partners article')
+  p.fill('#partners textarea','Review coffee pricing')
+  fits()
+  with p.expect_download() as info:p.click('.export')
+  assert 'Review coffee pricing' in info.value.path().read_text()
+  p.click('[data-client="1"]')
+  assert not p.input_value('#partners textarea')
+  p.click('#partners [href="#teams"]')
+  assert p.input_value('#teams .venue')=='richmond'
+  p.click('#teams .toggle')
+  assert not p.locator('[data-taskrow]').count()
+  p.goto(url+'products.html')
+  p.click('[href="./#partners"]')
+  p.wait_for_selector('#partners .toggle')
+  print(width,'passed')
+  p.close()
+ browser.close()
+server.shutdown()
