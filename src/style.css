@@ -1779,3 +1779,87 @@ body:is([data-screen=pro],[data-screen=teams],[data-screen=partners]) #askGuide{
 #pro .bars i span{position:absolute;top:100%;left:0;font:12px/22px system-ui;color:#ffcfaa}
 #pro .bars i[data-now=true]{outline:2px solid #fff4e5}
 @media(max-width:480px){#pro .bars i span{font-size:11px}#pro .bars{gap:3%}}
+
+/* Photography remains still. A moving light, paper and board transitions give each surface depth. */
+.suite .scene{isolation:isolate;overflow:hidden;position:relative;display:grid;align-items:center;min-height:clamp(440px,65vh,670px);border-radius:24px;background:#171311}
+.suite .set,.suite .set:after,.suite .set i{position:absolute;inset:0;pointer-events:none}
+.suite .set{z-index:-1}
+.suite .set:after{content:"";background:linear-gradient(110deg,transparent 30%,#ffda9d26 47%,transparent 62%);transform:translateX(100%)}
+.suite .filmCopy{padding:clamp(28px,5vw,80px);width:60%}
+.suite .filmCopy small{font:700 12px/1.4 system-ui;text-transform:uppercase;letter-spacing:.18em}
+.suite .filmCopy h2{font-size:clamp(40px,5vw,82px);line-height:1.02;letter-spacing:-.045em;margin:20px 0;max-width:14ch}
+.suite .filmCopy p{font-size:clamp(16px,1.36vw,21px);max-width:40ch;line-height:1.55}
+.suite .pathsFilm{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin:26px 0 14px}
+.suite .pathsFilm .toggle{padding:15px 22px;font-weight:700}
+.suite .pathsFilm a{font-weight:600;text-underline-offset:4px;font-size:15px}
+.suite .filmCopy span{font-size:13px}
+#pro .set{background:linear-gradient(90deg,#150f0d 3%,#201812fa 31%,#271710b3 48%,transparent 80%),url(roaster.webp) right center / auto 100% no-repeat}
+#pro .filmCopy h2{font-family:Roast,Georgia,serif}
+#pro .filmCopy small{color:#ffc290}
+#pro .filmCopy .toggle{color:#28190e;background:#ffbb84}
+#pro .bars i{transform-origin:bottom}
+#pro .total{background:linear-gradient(100deg,#151720f0,#2e211ad9 38%,#212a36 60%),url(roaster.webp) left 65%/62% auto no-repeat}
+#teams .scene{background:#0e2944;color:white;border-radius:14px}
+#teams .filmCopy{width:58%;padding:4vw}
+#teams .filmCopy .toggle{background:#bfe8ff;color:#102942}
+#teams .set{left:57%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:5px}
+#teams .set i{position:relative;background-image:url(menu.webp);background-size:300% 200%;background-position:0 100%;border-radius:8px}
+#teams .set i:first-child{grid-column:span 2;background-position:50% 0}
+#teams .set i:last-child{background-position:100% 100%}
+#teams .set:after{display:none}
+#teams .lanes article{position:relative}
+#partners .scene{background:radial-gradient(ellipse at 71% 60%,#f4eada,#e5d7c3);border-radius:4px;box-shadow:inset 0 0 35px #84593717}
+#partners .filmCopy{width:58%;padding:4vw}
+#partners .filmCopy h2{font-family:Georgia,serif;font-weight:400;font-style:italic}
+#partners .filmCopy .toggle{background:#493553;color:white;border-radius:4px}
+#partners .set{left:57%;perspective:1000px}
+#partners .set i{inset:17% 12% 15% 3%;background:#fffbf1;box-shadow:2px 15px 30px #45280033;transform:rotate(-5deg)}
+#partners .set i:nth-child(2){transform:rotate(5deg)}
+#partners .set i:last-child{transform:rotate(1deg);background:white url(comparison.webp) center / 300% 100% no-repeat;box-shadow:2px 6px 22px #422f172e}
+#partners .casebook article{transform-origin:left center}
+#partners .casebook article.proofing{box-shadow:0 14px 40px #36213824,5px 5px white,6px 6px #d8c9bb}
+@keyframes filmLight{from{transform:translateX(-95%)}to{transform:translateX(100%)}}
+@keyframes slideFrame{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
+@keyframes deskSettle{from{transform:translateY(-22px) rotateX(13deg) rotateZ(-6deg);opacity:.4}to{transform:rotate(1deg);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ .suite .set:after{animation:filmLight 2.4s ease-out both}
+ #teams .set i{animation:slideFrame .7s cubic-bezier(.2,.75,.2,1) both}
+ #teams .set i:nth-child(2){animation-delay:.1s}
+ #teams .set i:last-child{animation-delay:.18s}
+ #partners .set i:last-child{animation:deskSettle .76s cubic-bezier(.2,.8,.22,1) both}
+ .suite .pathsFilm button,#teams .lanes article,#pro .rank{transition:box-shadow .25s,translate .25s}
+ @media(hover:hover){.suite .pathsFilm button:hover,#pro .rank:hover,#teams .lanes article:hover{translate:0 -3px;box-shadow:0 8px 20px #16101e26}}
+}
+@media(max-width:980px){
+ .suite .scene{min-height:0;padding-top:clamp(162px,33vh,265px)}
+ .suite .scene .filmCopy,#teams .filmCopy,#partners .filmCopy{padding:24px;width:100%}
+ .suite .filmCopy h2{font-size:clamp(34px,6.5vw,48px);max-width:21ch;margin:10px 0}
+ .suite .filmCopy p{margin:10px 0;max-width:50ch}
+ .suite .pathsFilm{margin:15px 0}
+ #pro .set,#teams .set,#partners .set{inset:0 0 auto;height:clamp(162px,33vh,265px)}
+ #pro .set{background:linear-gradient(0deg,#171311,transparent 50%),url(roaster.webp) center 63%/cover}
+ #teams .set{grid-template-columns:repeat(3,1fr);grid-template-rows:1fr}
+ #teams .set i:first-child{grid-column:span 1}
+ #partners .set{width:min(230px,70%);margin:auto}
+ #partners .set i{inset:9% 8% 4%}
+}
+@media print{#partners .casebook article.proofing{box-shadow:none}}
+#pro .filmCopy,#teams .filmCopy,#teams .filmCopy :is(h2,p,small){color:#fffaf2}
+#teams .fine{grid-row:3}
+#teams[data-empty=yes] .work{grid-row:1/3}
+#teams[data-empty=yes] nav{align-self:start}
+#pro .filmCopy p{max-width:32ch}
+@media(min-width:981px){#pro .set{background-image:linear-gradient(90deg,#150f0d 3%,#201812fa 31%,#271710ce 51%,transparent 82%),url(roaster.webp)}}
+#teams .set i{overflow:hidden;container-type:size;background-image:none}
+#teams .set i:before{content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;width:max(100cqw,100cqh);aspect-ratio:1;background-image:url(menu.webp);background-size:300% 200%;background-position:inherit}
+@media(max-width:980px){
+ #teams .set{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr}
+ #teams .set i:first-child{grid-row:1/3}
+ #partners .set{width:min(33vh,70%)}
+}
+@media(max-width:600px){
+ .suite:not([hidden]){position:relative}
+ .suite nav .help{position:absolute;right:0;top:12px;font-size:12px;padding:5px}
+ .suite .identity,#partners .identity{font-size:16px;gap:6px;min-height:40px}
+ #partners .identity b{font-size:16px}
+}

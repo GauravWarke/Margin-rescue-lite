@@ -24,11 +24,30 @@ export function latestRows(records){
 export function estimate(row){
  return row.old===null||row.use==null?null:(row.price-row.old)*row.use
 }
+function play(node,frames,duration=340,delay=0){
+ if(!node||document.documentElement.classList.contains('still')||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ node.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.19,.76,.26,1)'})
+}
+
+function opening(page){
+ const copy={
+   pro:['Supplier costs','What changed per sale?','See which prices rose, then model the adjustment needed to cover them.','Explore the forecast'],
+   teams:['Venue operations','Keep every review moving.','Assign price checks, set deadlines and see what still needs attention at each location.','Try the review board'],
+   partners:['Advisory desk','From purchases to a clear brief.','Review the numbers for one venue, add your recommendations and prepare a private report.','Preview a venue brief']
+ }[page]
+ return `<section class="scene">
+   <div class="set" aria-hidden="true"><i></i><i></i><i></i></div>
+   <div class="filmCopy"><small>${copy[0]}</small><h2>${copy[1]}</h2><p>${copy[2]}</p>
+   <div class="pathsFilm"><button class="toggle">${copy[3]} →</button><a href="#purchase">Record a purchase</a></div>
+   <span>Examples use fictional venues.</span></div></section>`
+}
+
 export function suite(){
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
  const deadlines=new Map()
  const tasks=new Map(),notes=new Map(),volumes=new Map()
  return function show(root,records){
+   const entering=!root.firstElementChild
    const page=root.id,live=latestRows(records)
    const rows=example?sample:live
    const venues=[...new Map(rows.map(r=>[clean(r.venue),r.venue])).entries()]
@@ -45,23 +64,24 @@ export function suite(){
    const selector='<label>Venue <select class="venue">'+venues.map(([key,name])=>'<option value="'+escape(key)+'" '+(key===venue?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>'
    const brand={pro:'Pro',teams:'Teams',partners:'Partners'}[page]
    root.innerHTML=`<div class="identity"><a href="#home">Margin Rescue</a><b>${brand}</b></div><nav aria-label="Product workspace"><a href="#shelf">Lite</a>${['pro','teams','partners'].map(key=>'<a href="#'+key+'" '+(key===page?'aria-current="page"':'')+'>'+key+'</a>').join('')}<a href="#settings">Settings</a><button class="help">Ask Rescue</button></nav>
-   <div class="source"><strong>${example?'Example · Fictional venues':'Local · Saved purchases'}</strong><button class="toggle">${example?'Use my records':'Try example venues'}</button></div>
-   <div class="work"></div>
+   ${rows.length?`<div class="source"><strong>${example?'Example · Fictional venues':'Local · Saved purchases'}</strong><button class="toggle">${example?'Use my records':'Try example venues'}</button></div>`:''}
+   <div class="work">${rows.length?'':opening(page)}</div>
    <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. Weekly increases exclude decreases and missing quantities. Assignments and notes stay in this tab until reload.</p>`
    get('.help').onclick=()=>document.getElementById('askGuide').click()
-   get('.toggle').onclick=()=>{example=!example;query='';preview=false;filter='all';again()}
+   get('.toggle').onclick=()=>{
+     example=!example;query='';preview=false;filter='all';again()
+     get('.toggle').focus({preventScroll:true})
+     play(get('.work'),[{opacity:.35,transform:'translateY(10px)'},{opacity:1,transform:'none'}])
+   }
    const work=get('.work')
    if(page==='teams')get('nav').insertAdjacentHTML('afterbegin','<small>WORKSPACES</small>')
    if(page==='partners')get('nav').setAttribute('aria-label','Advisory navigation')
    if(!rows.length)root.dataset.empty='yes'
    else delete root.dataset.empty
    if(!rows.length){
-     const start='<a href="#purchase">Record a purchase →</a>'
-     if(page==='pro')work.innerHTML=`<article class="total"><small>PRO / COST ANALYSIS</small><h2>What changed per sale?</h2>Compare two orders and add weekly usage to see your largest price rises.</article><div class="split"><article><h3>01 · Add your first order</h3><p>Record a supplier, pack size and price in Lite.</p>${start}</article><article><h3>02 · Model a price change</h3><p>Try example venues above to see how many cents per sale would cover a rise.</p></article></div>`
-     if(page==='teams')work.innerHTML=`<header><h2>Venue review board</h2>${start}</header><div class="lanes">${names.map((name,i)=>'<section><h3>'+name+'</h3><p>'+['Save comparable orders to see price rises here.','Assign a reviewer and track their progress in this tab.','Completed reviews appear in the venue brief.'][i]+'</p></section>').join('')}</div>`
-     if(page==='partners')work.innerHTML=`<div class="casebook"><aside><h3>Venues</h3><p>No saved venues yet.</p>${start}</aside><article><small>PARTNERS / ADVISORY</small><h2>Prepare your first brief</h2><p>Select a venue from saved purchases, review its cost increases and add advice before downloading a private summary.</p><p>Try example venues above to explore the report without adding business records.</p></article></div>`
-     work.insertAdjacentHTML('beforeend','<button class="launch">Explore example '+({pro:'costs',teams:'tasks',partners:'briefs'}[page])+' →</button>')
-     get('.launch').onclick=()=>get('.toggle').click()
+     for(const [i,node] of [...root.querySelectorAll('.filmCopy>*')].entries()){
+       play(node,[{opacity:.1,transform:'translateY(14px)'},{opacity:1,transform:'none'}],410,i*42)
+     }
      return
    }
    if(page==='pro'){
@@ -75,12 +95,14 @@ export function suite(){
      <div class="forecast"><div class="range">${[1,4,13,52].map(n=>`<button data-term="${n}" aria-pressed="${n===weeks}">${n}w</button>`).join('')}</div>
      <div class="bars" aria-label="Projected cost at 1, 4, 13 and 52 weeks">${known.length?[1,4,13,52].map(n=>`<i data-now="${n===weeks}" style="height:${100*n/52}%" title="${cash(total*n)}"><span>${n}w</span></i>`).join(''):''}</div>
      <small>Compare periods at unchanged weekly usage</small></div>`
-     for(const b of root.querySelectorAll('[data-term]'))b.onclick=()=>{weeks=+b.dataset.term;again();get('[data-term="'+weeks+'"]').focus()}
+     for(const b of root.querySelectorAll('[data-term]'))b.onclick=()=>{weeks=+b.dataset.term;again();get('[data-term="'+weeks+'"]').focus({preventScroll:true})
+       play(get('.total h2'),[{opacity:.15,transform:'translateY(10px)'},{opacity:1,transform:'none'}])
+       play(get('.bars [data-now=true]'),[{filter:'brightness(1.8)'},{filter:'none'}],500)}
      for(const b of root.querySelectorAll('[data-pick]')){
        const amount=estimate(rises[b.dataset.pick])
        if(amount!==null&&total>0)b.style.setProperty('--fraction',100*amount/total+'%')
      }
-     root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{chosen=rises[b.dataset.pick].id;again();get('[aria-pressed=true]').focus()})
+     root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{chosen=rises[b.dataset.pick].id;again();get('.rank[aria-pressed=true]').focus({preventScroll:true});play(get('.split article:last-child'),[{opacity:.4,transform:'translateX(12px)'},{opacity:1,transform:'none'}])})
      if(active){
        const units=get('.units')
        units.oninput=()=>{
@@ -126,7 +148,17 @@ export function suite(){
        card.querySelector('[type=date]').onchange=e=>{deadlines.set(row.id,e.target.value);applyFilter()}
        name.onchange=()=>{if(filter!=='free')applyFilter()}
        name.oninput=()=>tasks.set(row.id,{owner:name.value,stage:status.selectedIndex})
-       status.onchange=()=>{name.oninput();again();get('[data-taskrow="'+card.dataset.taskrow+'"] select').focus()}
+       status.onchange=()=>{
+         const from=card.getBoundingClientRect()
+         name.oninput();again()
+         const next=get('[data-taskrow="'+card.dataset.taskrow+'"]')
+         if(next.hidden){get('.filter').focus();return}
+         const to=next.getBoundingClientRect()
+         const dx=from.left-to.left,dy=from.top-to.top
+         next.querySelector('select').focus({preventScroll:true})
+         if(to.bottom<0||to.top>innerHeight){next.scrollIntoView({block:'nearest',behavior:'instant'});return}
+         play(next,[{transform:`translate(${dx}px,${dy}px)`,zIndex:3},{transform:`translate(${dx*.52}px,${dy*.52-14}px) rotate(-1deg)`,offset:.4,zIndex:3},{transform:'none',zIndex:3}],430)
+       }
      })
      applyFilter()
    }else{
@@ -139,7 +171,8 @@ export function suite(){
      <label>Advice and agreed next steps<textarea rows="4" maxlength="2000" placeholder="Record the follow-up for this venue"></textarea></label></article></div>`
      const sheet=get('.casebook article')
      get('.export').insertAdjacentHTML('beforebegin',`<button class="proof">${preview?'Edit brief':'Preview brief'}</button>`)
-     get('.proof').onclick=()=>{preview=!preview;again();get('.proof').focus()}
+     get('.proof').onclick=()=>{preview=!preview;again();get('.proof').focus({preventScroll:true})
+       play(get('.casebook article'),[{transform:'perspective(1250px) rotateY(-12deg) translateY(6px)',opacity:.55},{transform:'none',opacity:1}],460)}
      sheet.classList.toggle('proofing',preview)
      if(preview){
        sheet.querySelector('label').hidden=true
@@ -152,7 +185,7 @@ export function suite(){
      note.value=notes.get(scope)||''
      note.oninput=()=>notes.set(scope,note.value)
      const buttons=root.querySelectorAll('[data-client]')
-     buttons.forEach(b=>b.onclick=()=>{venue=venues[b.dataset.client][0];preview=false;again()})
+     buttons.forEach(b=>b.onclick=()=>{venue=venues[b.dataset.client][0];preview=false;again();play(get('.casebook article'),[{transform:'translateY(14px) rotate(.7deg)',opacity:.4},{transform:'none',opacity:1}])})
      get('aside').insertAdjacentHTML('beforeend','<p class="miss" hidden>No venues match.</p>')
      search.oninput=()=>{query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(query)));get('.miss').hidden=[...buttons].some(b=>!b.hidden)}
      search.oninput()
@@ -161,6 +194,10 @@ export function suite(){
        const a=document.createElement('a')
        a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.download='venue-review.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
      }
+   }
+   if(entering){
+     const target={pro:'.bars i',teams:'.lanes>section',partners:'.casebook article'}[page]
+     root.querySelectorAll(target).forEach((node,i)=>play(node,[{opacity:.3,transform:page==='pro'?'scaleY(.12)':page==='partners'?'perspective(1000px) rotateY(-8deg)':'translateY(18px)'},{opacity:1,transform:'none'}],410,55*i))
    }
    if(get('.venue'))get('.venue').onchange=e=>{venue=e.target.value;again()}
  }

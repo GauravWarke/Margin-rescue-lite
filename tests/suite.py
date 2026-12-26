@@ -13,10 +13,13 @@ with sync_playwright() as pw:
   p.on('pageerror',lambda e:print('error',e))
   def fits():
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,p.url)
+  if width in (320,768):p.emulate_media(reduced_motion='reduce')
   p.goto(url)
   fits()
   p.click('#suiteOpen')
   p.click('#suiteMenu [href="#pro"]')
+  fits()
+  if width in (320,768):assert not p.locator('#pro .scene').evaluate('s=>s.getAnimations({subtree:true}).length')
   p.click('#pro .toggle')
   p.click('[data-term="4"]')
   assert 'A$187.91' in p.inner_text('#pro .total')
