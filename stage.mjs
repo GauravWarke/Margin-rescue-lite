@@ -27,7 +27,7 @@ if(commercial()){
 catalogue(commercial()||process.env.VERCEL_ENV!=='production')
 
 // Product typefaces are self-hosted with their redistribution licences.
-for(const family of ['space-grotesk','plus-jakarta-sans','source-serif-4']){
+for(const family of ['bodoni-moda', 'dm-sans', 'geist-mono', 'ibm-plex-mono', 'instrument-sans', 'manrope']){
  const base='node_modules/@fontsource/'+family
  cpSync(base+'/LICENSE','public/'+family+'-license.txt')
  for(const weight of [400,700]){
@@ -35,3 +35,5 @@ for(const family of ['space-grotesk','plus-jakarta-sans','source-serif-4']){
    cpSync(base+'/files/'+name,'public/'+name)
  }
 }
+
+for(const f of ['tour.css','tour.js'])cpSync('src/'+f,'public/'+f)

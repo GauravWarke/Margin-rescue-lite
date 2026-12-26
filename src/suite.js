@@ -53,7 +53,7 @@ export function suite(){
    const selector='<label>Venue <select class="venue">'+venues.map(([key,name])=>'<option value="'+escape(key)+'" '+(key===venue?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>'
    const brand={pro:'Pro',teams:'Teams',partners:'Partners'}[page]
    root.innerHTML=`<div class="identity"><a href="#home">Margin Rescue</a><b>${brand}</b></div><nav aria-label="Product workspace"><a href="#shelf">Lite</a>${['pro','teams','partners'].map(key=>'<a href="#'+key+'" '+(key===page?'aria-current="page"':'')+'>'+key+'</a>').join('')}<a href="#settings">Settings</a><button class="help">Ask Rescue</button></nav>
-   <div class="source"><strong>${example?'Example · Fictional venues':'Local · Saved purchases'}</strong><button class="toggle">${example?'Use my records':'Try example venues'}</button><a href="#purchase">Add purchase ↗</a></div>
+   <div class="source"><a href="${page}.html" target="_blank" rel="noopener">Product tour ↗</a><strong>${example?'Example · Fictional venues':'Local · Saved purchases'}</strong><button class="toggle">${example?'Use my records':'Try example venues'}</button><a href="#purchase">Add purchase ↗</a></div>
    <div class="work"></div>
    <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. Weekly increases exclude decreases and missing quantities. Assignments and notes stay in this tab until reload.</p>`
    get('.help').onclick=()=>document.getElementById('askGuide').click()
@@ -91,7 +91,7 @@ export function suite(){
        get('.horizon').textContent=(manual?'Manual scenario':'Estimated increase')+' / '+weeks+(weeks===1?' week':' weeks')
        get('.total h2').textContent=forecast>0?cash(forecast*weeks):'—'
        get('.basis').textContent=forecast>0?'Cumulative cost at unchanged weekly usage. '+(manual?'Manual scenario only.':'All estimated increases included.'):'Add a weekly cost or try example venues to plot a forecast.'
-       get('.plot').innerHTML=`<svg viewBox="0 0 600 145" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fadeCost" x2="0" y2="1"><stop stop-color="#57f2cd" stop-opacity=".32"/><stop offset="1" stop-color="#57f2cd" stop-opacity="0"/></linearGradient></defs>${forecast>0?'<path d="M5 139 L595 8 V140 H5Z" fill="url(#fadeCost)"/><path d="M5 139 L595 8" stroke="#57f2cd" stroke-width="3"/><circle cx="595" cy="8" r="5" fill="#57f2cd"/>':''}</svg><div><span>Today</span><span>Week ${weeks}</span></div>`
+       get('.plot').innerHTML=`<svg viewBox="0 0 600 145" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fadeCost" x2="0" y2="1"><stop stop-color="#efcc88" stop-opacity=".32"/><stop offset="1" stop-color="#efcc88" stop-opacity="0"/></linearGradient></defs>${forecast>0?'<path d="M5 139 L595 8 V140 H5Z" fill="url(#fadeCost)"/><path d="M5 139 L595 8" stroke="#efcc88" stroke-width="3"/><circle cx="595" cy="8" r="5" fill="#efcc88"/>':''}</svg><div><span>Today</span><span>Week ${weeks}</span></div>`
        get('output').textContent=!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(Math.ceil(value*100/units.valueAsNumber-1e-9)/100)+' per sale':'Enter a whole sales quantity.'
      }
      cost.oninput=()=>{model.cost=cost.value;update()}
@@ -122,6 +122,23 @@ export function suite(){
      get('.places').insertAdjacentHTML('beforebegin','<small>VENUES</small>')
      const done=rises.filter(r=>task(r).stage===2).length
      get('.lanes').insertAdjacentHTML('beforebegin',`<div class="queue"><label>Show <select class="filter"><option value="all">All tasks</option><option value="open">Open only</option><option value="free">Unassigned</option><option value="due">Overdue</option></select></label><span>${done} / ${rises.length} reviewed</span><progress value="${done}" max="${rises.length||1}"></progress></div>`)
+     let dragging
+     for(const [index,lane] of [...root.querySelectorAll('.lanes section')].entries()){
+       lane.ondragover=e=>{if(dragging){e.preventDefault();lane.classList.add('over')}}
+       lane.ondragleave=e=>{if(!lane.contains(e.relatedTarget))lane.classList.remove('over')}
+       lane.ondrop=e=>{
+         e.preventDefault()
+         lane.classList.remove('over')
+         if(!dragging)return
+         const select=dragging.querySelector('select')
+         if(index!==select.selectedIndex){select.selectedIndex=index;select.onchange()}
+       }
+       for(const card of lane.querySelectorAll('article')){
+         card.draggable=true
+         card.ondragstart=e=>{dragging=card;e.dataTransfer.setData('text/plain','review')}
+         card.ondragend=()=>{dragging=null;root.querySelectorAll('.over').forEach(l=>l.classList.remove('over'))}
+       }
+     }
      const applyFilter=()=>{
        const today=new Date().toLocaleDateString('sv-SE')
        for(const lane of root.querySelectorAll('.lanes section')){
@@ -175,6 +192,13 @@ export function suite(){
        get('.search').value=draftTitle
        get('.search').oninput=e=>{draftTitle=e.target.value;sheet.querySelector('h2').textContent=draftTitle||'Untitled brief'}
      }
+     if(!preview){
+       side.insertAdjacentHTML('beforeend','<label>Prepared by<input class="firm" maxlength="72" placeholder="Adviser or firm"></label>')
+       get('.firm').value=notes.get('firm:'+scope)||''
+       get('.firm').oninput=e=>{notes.set('firm:'+scope,e.target.value);get('.credit').textContent=e.target.value}
+     }
+     sheet.insertAdjacentHTML('afterbegin','<strong class="credit"></strong>')
+     get('.credit').textContent=notes.get('firm:'+scope)||''
      const editor=sheet.querySelector('label')
      if(!preview)side.append(editor)
      side.insertAdjacentHTML('afterbegin','<h3>Brief editor</h3>')
@@ -200,7 +224,7 @@ export function suite(){
      if(venue)search.oninput=()=>{query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(query)));get('.miss').hidden=[...buttons].some(b=>!b.hidden)}
      if(venue)search.oninput()
      get('.export').onclick=()=>{
-       const content=[example?'EXAMPLE · Fictional data':'Private venue review',sheet.querySelector('h2').textContent,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?cash(total)+'/week':'No estimate',...lines,'Advice',note.value].join('\n')
+       const content=[get('.credit').textContent,example?'EXAMPLE · Fictional data':'Private venue review',sheet.querySelector('h2').textContent,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?cash(total)+'/week':'No estimate',...lines,'Advice',note.value].join('\n')
        const a=document.createElement('a')
        a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.download='venue-review.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
      }

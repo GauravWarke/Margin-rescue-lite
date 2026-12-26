@@ -58,8 +58,25 @@ with sync_playwright() as pw:
   p.fill("#teams .newTask input","Check delivery")
   p.click("#teams .newTask button")
   assert "Check delivery" in p.inner_text("#teams .lanes")
+  if width==1440:
+   p.locator("#teams [data-taskrow]").drag_to(p.locator("#teams .lanes section").nth(1))
+   assert "Check delivery" in p.locator("#teams .lanes section").nth(1).inner_text()
+  for product in ("pro","teams","partners"):
+   p.goto(url+product+".html")
+   p.evaluate("document.fonts.ready")
+   fits()
+   if width==1440:p.screenshot(path="/tmp/"+product+".png")
+   if product=="pro":
+    p.fill("input","5")
+    assert p.inner_text("output")=="A$18.89"
+   if product=="teams":
+    p.locator("input").nth(1).check()
+    assert p.inner_text("output")=="2 / 3"
   p.goto(url+'products.html')
-  p.click('[href="./#partners"]')
+  p.click('[href="partners.html"]')
+  p.click("section button")
+  assert "Weekly impact" in p.inner_text("article")
+  p.click('.open[href="./#partners"]')
   p.wait_for_selector('#partners .toggle')
   print(width,'passed')
   p.close()

@@ -15,7 +15,7 @@ const entries=[
  ['Find a tool','Ask how to compare invoices or record waste.'],['Check the figures','Use the linked calculator to verify advice before you act.'],['Keep details private','Leave customer names, invoice references and sensitive figures out of chat.']]
 ]
 const link=(href,label)=>'<a href="'+href+'">'+label+'</a>'
-const cards=entries.map(([slug,name,status,audience,title])=>'<a class="tile" href="'+(status==='Preview'?'./#'+slug:slug+'.html')+'"><small>'+status+'</small><h2>'+name+' ↗</h2><p>'+title+'</p><span>'+audience+'</span></a>')
+const cards=entries.map(([slug,name,status,audience,title])=>'<a class="tile" href="'+(slug+'.html')+'"><small>'+status+'</small><h2>'+name+' ↗</h2><p>'+title+'</p><span>'+audience+'</span></a>')
 export function catalogue(accounts){
  copyFileSync('src/catalogue.css','public/catalogue.css')
  const nav='<header><a class="brand" href="products.html">Margin Rescue</a><nav aria-label="Products and support">'+link('products.html','Products')+link('products.html#industries','Industries')+link('products.html#pricing','Pricing')+link('./#resources','Resources')+(accounts?link('./?start=account#settings','Pilot sign-in'):'')+'</nav>'+link('./#purchases','Start free →')+'</header>'
@@ -31,7 +31,10 @@ export function catalogue(accounts){
  <section id="pricing"><h2>Pricing</h2><p>Lite and Coffee Compare are free. Rescue guidance is included in Lite. Pro, Teams and Partners have no published prices or public checkout.</p>${link('lite.html','Explore free tools →')}</section>`)
  for(const [slug,name,status,audience,title,description,href,action,other,secondary,...features] of entries){
   if(status==='Preview'){
-    writeFileSync('public/'+slug+'.html','<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./#'+slug+'"><title>'+name+'</title></head><body><a href="./#'+slug+'">Open '+name+'</a></body></html>')
+    writeFileSync('public/'+slug+'.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name} | Product tour</title><link rel="stylesheet" href="tour.css"></head>
+    <body class="${slug}"><header><a href="./#home">Margin Rescue <b>${name.split(' ').pop()}</b></a><a href="products.html">All products</a></header>
+    <main><div class="copy"><small>${audience} / Preview</small><h1>${{pro:'What does a smaller bag cost you?',teams:'Who’s on it?',partners:'The weekly brief.'}[slug]}</h1><p>${title}</p><a class="open" href="./#${slug}">Open ${name.split(' ').pop()} ↗</a></div><section aria-label="Interactive example"></section></main>
+    <footer>Example data · Changes here stay in this demo.<a href="./#${slug}">Use my records →</a></footer><script src="tour.js"></script></body></html>`)
     continue
   }
   page(slug,name,`<section class="lead"><small>${audience} · ${status}</small><h1>${name}</h1><h2>${title}</h2><p>${description}</p><div class="actions">${link(href,action)}${link(other,secondary)}</div></section>
