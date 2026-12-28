@@ -1,3 +1,4 @@
+import {commercial} from '../server/release.mjs'
 import {createHmac,timingSafeEqual} from 'node:crypto'
 import {db} from '../server/providers.mjs'
 export const config={api:{bodyParser:false}}
@@ -7,11 +8,11 @@ export function verify(raw,header,secret){
  const expected=createHmac('sha256',secret).update(t+'.').update(raw).digest()
  if(!parts.some(x=>/^v1=[a-f0-9]{64}$/.test(x)&&timingSafeEqual(expected,Buffer.from(x.slice(3),'hex'))))throw Error('Invalid')
  const event=JSON.parse(raw)
- if(event.livemode!==false||!/^evt_\w+$/.test(event.id)||typeof event.type!=='string')throw Error('Invalid')
+ if(event.livemode!==commercial()||!/^evt_\w+$/.test(event.id)||typeof event.type!=='string')throw Error('Invalid')
  return event
 }
 export default async function receive(req,res){
- if(process.env.VERCEL_ENV==="production")return res.status(404).end()
+ if(process.env.VERCEL_ENV==="production"&&!commercial())return res.status(404).end()
  if(req.method!=='POST')return res.status(405).end()
  let event
  try{

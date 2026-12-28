@@ -29,3 +29,39 @@ assert.equal(readTable(rows,roles)[0].ordered,'1')
 assert.throws(()=>readTable(rows,roles.map(x=>x==='pack_price'?'':x)))
 assert.equal(recognise('Invoice 55\nBeans 1 x 900 g $34.00\nTotal 34')[0].row,2)
 console.log('Purchase entry, baseline, totals and duplicate checks passed')
+
+import {xeroBill} from '../src/intake.js'
+const headings=['*ContactName','*InvoiceNumber','*InvoiceDate','*Description','*Quantity','*UnitAmount','*TaxType','Currency']
+const entry=['Roaster','B-1','15/12/2026','Beans','2.00','34.50','GST on Expenses','AUD']
+const mapped=xeroBill([headings,entry])
+assert.equal(mapped.items[0].date,'2026-12-15')
+assert.equal(mapped.items[0].size,'')
+assert.equal(mapped.items[0].ordered,'2')
+assert.equal(mapped.ref,'B-1')
+for(const [i,x] of [[0,'Other'],[1,'B-2'],[2,'31/02/2026'],[4,'-1'],[5,'3e2'],[6,'Other'],[7,'USD']]){
+ const changed=[...entry];changed[i]=x
+ assert.throws(()=>xeroBill([headings,entry,changed]))
+}
+
+import {receive,withEvent} from '../src/monitor.js'
+const order=purchase({...bill,total:'800'},[{...coffee,ordered:'20',price:'40'}],[])
+const receipt=(data,received)=>receive(data,order.id,0,{ordered:'20',received,actor:'Reviewer',evidence:'Note '+received})
+const pending=receipt([order],'18')
+const line=analyse(validate(JSON.parse(JSON.stringify(pending))))[0]
+assert.equal(line.receipt.held,8000)
+assert.equal(line.open,true)
+assert.equal(line.recovery,undefined)
+assert.equal(line.weekly,null)
+assert.throws(()=>receipt(pending,'18'))
+assert.throws(()=>receipt(pending,'-1'))
+assert.throws(()=>receipt(pending,'19.5'))
+assert.throws(()=>withEvent(pending,order.id,0,{type:'Claim opened',actor:'Reviewer',ref:'DOC',amount:8000,checked:true,due:'2027-01-01'}))
+const closed=analyse(receipt(receipt(pending,'19'),'20'))[0]
+assert.equal(closed.open,false)
+assert.equal(closed.receipt.held,0)
+assert.equal(closed.l.receipts.length,3)
+assert.equal(closed.claim,null)
+assert.equal(closed.recovery,undefined)
+assert.equal(closed.r.total,80000)
+assert.equal(closed.l.events.length,0)
+console.log('F07 split deliveries and zero recovery passed')

@@ -1,6 +1,8 @@
+import {suite} from './suite.js'
+import {profiles,directory,reviewHistory,reviewSchedule} from './workspace.js'
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
-import {reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
+import {receive,creditTimeline,reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
 import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
@@ -99,11 +101,18 @@ function run(a, b, sample, jump=true, manualTax=null) {
 }
 
 $('askStart').onclick=()=>$('askGuide').click();
+$('newGuide').onclick=()=>$('startGuide').showModal();
 $('openGuide').onclick=()=>{$('coach').close();$('startGuide').showModal()};
 $('startGuide').onclick=event=>{
   if(event.target.closest('a'))$('startGuide').close();
 };
-function allowSample(){return $('results').hidden||state.sample||confirm('Replace your open comparison with example invoices? Saved purchases will stay unchanged.')}
+function allowSample(){
+ if($('results').hidden||state.sample)return true
+ $('safeExample').querySelector('a').href='./?start=example#home'
+ $('safeExample').querySelector('a').textContent='Open example in a new tab ↗'
+ $('safeExample').showModal()
+ return false
+}
 $("btn-sample").addEventListener("click", () => allowSample()&&run(SAMPLE_OLD, SAMPLE_NEW, true));
 $("btn-compare").addEventListener("click", () => run(state.texts.a, state.texts.b, false));
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
@@ -592,7 +601,7 @@ function priceMath(row,usage,source,history=null){
  if(history){
    line('Since first baseline','('+price(unitB)+' ÷ '+price(history.initial)+' − 1) × 100 ≈ '+pctText(history.cumulative))
    if(history.agreement)line('Against agreed rate',price(unitB)+' − '+price(history.agreement.amount/100)+' ≈ '+rate(history.over))
-   if(history.recovery)line(history.recovery.type,amount(history.recovery.amount)+' · '+history.recovery.ref+' · Confirmed by the owner, separate from estimates.')
+   if(history.recovery)line(!history.claim&&history.recovery.type===kinds[0]?'Unverified credit':history.recovery.type,amount(history.recovery.amount)+' · '+history.recovery.ref+' · Confirmed by the owner, separate from estimates.')
  }
  box.append(el('small',{text:'AUD · Calculations use unrounded rates. Displayed amounts are rounded.'}))
  return box
@@ -654,6 +663,7 @@ function scenario(){
 for(const id of ['sales','cost','reverse'])$(id).oninput=scenario;
 const local=location.origin==='http://127.0.0.1:8765';
 const watchKey='margin-rescue.price-monitor.1'
+const billMaps=new Map()
 let records=[],savedCopy=null,watchTab='alerts'
 const note=t=>{
  $('notice').textContent=t
@@ -714,9 +724,34 @@ async function persist(next,remember=savedCopy!==null){
      savedCopy=data
    }finally{busy=false}
  }
+ if(!next.length||records.some(r=>!next.some(n=>n.id===r.id)))drawSuite=suite()
+ if(records.some(r=>!next.some(n=>n.id===r.id)))billMaps.clear()
  records=next
+ $('intake').dispatchEvent(new Event('historyUpdated'))
 }
+function refreshDirectory(){
+ for(const [place,source] of [['venue','vendor'],['billVenue','billVendor']]){
+   const location=$(place),supplier=$(source)
+   if(!location||!supplier)continue
+   const data=directory(records,location.value)
+   for(const [field,values] of [[location,data.venues],[supplier,data.suppliers]]){
+     const id=field.id+'Choices'
+     let list=$(id)
+     if(!list){
+       list=document.createElement('datalist')
+       list.id=id
+       document.body.append(list)
+       field.setAttribute('list',id)
+     }
+     list.replaceChildren(...values.map(value=>new Option(value,value)))
+   }
+ }
+}
+document.addEventListener('focusin',e=>{
+ if(['venue','vendor','billVenue','billVendor'].includes(e.target.id))refreshDirectory()
+})
 function syncWatch(select){
+ refreshDirectory()
  const groups=new Map(),real=new Map()
  for(const r of [...records].sort((x,y)=>y.date.localeCompare(x.date)||y.created.localeCompare(x.created))){
    const k=seriesId(r)
@@ -729,7 +764,7 @@ function syncWatch(select){
  const prior=$('priorPrices'),oldId=prior.value
  prior.replaceChildren(new Option('Upload two CSV files',''),...[...real.values()].map(r=>new Option(scopeLabel(r)+' · through '+r.date,r.id)))
  if([...real.values()].some(r=>r.id===oldId))prior.value=oldId
- else if(oldId)usePrior(true)
+ else if(oldId)usePrior()
  $('priorPanel').hidden=!real.size
  $('storage').textContent=savedCopy===null?'Private session · Reloading clears this monitor. Use Business settings to keep your history.':'Saved in this browser only · Export a backup before changing devices.'
  $('storageState').textContent=savedCopy===null?'Session only':'Saved on this device';
@@ -741,6 +776,11 @@ function usePrior(keep=false){
  const chosen=$('priorPrices').value
  let src,error
  try{src=reference(records,chosen)}catch(e){error=e.message;$('priorPrices').value=''}
+ if(state.prior&&!state.sample){
+   state.result=state.prior=null
+   state.decisions={};state.usage={};state.open.clear()
+   $('draft').value=''
+ }
  resetSlot('a',keep===true)
  $('file-a').value='';$('name-a').textContent='Choose a CSV file'
  $('file-a').closest('.drop').hidden=!!src
@@ -779,22 +819,59 @@ $('remember').onclick=async ()=>{
 }
 $('erase').onclick=async ()=>{
  if(!confirm('Delete all monitor history, agreements and recoveries for every venue in this browser?'))return
- try{await persist([],false);syncWatch();note('Monitor cleared. Reload to clear the active comparison.')}catch(e){note(e.message)}
+ try{await persist([],false);syncWatch();note('Monitor cleared. Saved comparisons cleared.')}catch(e){note(e.message)}
 }
 $('exportLog').onclick=()=>deskDownload('cost-monitor.json',backup(records))
 $('restoreLog').onclick=()=>$('watchFile').click()
+const reviewBox=$('backupReview')
+let pendingRestore=null
+$('cancelReview').onclick=()=>reviewBox.close()
+reviewBox.onclose=()=>{pendingRestore=null;$('restoreRows').replaceChildren()}
 $('watchFile').onchange=async e=>{
  const file=e.target.files[0];e.target.value=''
  if(!file)return
  try{
-   if(file.size>16000000)throw Error('Backup too large.')
-   const rows=unpack(await file.text())
-   if(records.length&&!confirm('Replace all monitor history with this backup? Export your current records first.'))return
-   await persist(rows)
-   if($('priorPrices').value){$('priorPrices').value='';usePrior()}
-   syncWatch();note('Backup restored. Check document references before relying on totals.')
- }catch(e){note(e.message.includes('another tab')?e.message:'Could not restore this backup. Check its format, duplicate references and available space.')}
+   if(file.size>16000000)throw Error()
+   openRestore(unpack(await file.text()))
+ }catch{pendingRestore=null;note('Could not open this backup. Check the format, file size and duplicate references.')}
 }
+function openRestore(rows,cloud=false){
+   if(!rows.length)return note('This backup is empty. Your history is unchanged.')
+   const plan=reviewHistory(records,rows)
+   pendingRestore={rows,plan,before:backup(records),saved:savedCopy}
+   $('restoreSummary').textContent=records.length+' current records · '+rows.length+' in backup · '+rows.filter(r=>r.sample).length+' examples'
+   $('restoreCounts').textContent=plan.additions.length+' new · '+plan.duplicates.length+' identical · '+plan.conflicts.length+(plan.conflicts.length===1?' conflict':' conflicts')
+   $('restoreWarning').textContent=plan.warning
+   $('restoreLocation').textContent=savedCopy===null?'Session only. Refreshing clears this history.':'Changes will be saved in this browser.'
+   $('restoreDetails').open=!!plan.conflicts.length
+   $('restoreRows').replaceChildren()
+   for(const [label,group] of [['Conflict',plan.conflicts],['New',plan.additions],['Identical',plan.duplicates]]){
+     for(const row of group){
+       const li=document.createElement('li')
+       li.textContent=[label,scopeLabel(row),row.ref,row.date].join(' · ')
+       $('restoreRows').append(li)
+     }
+   }
+   $('mergeHistory').disabled=!plan.merged
+   $('replaceHistory').hidden=cloud||!records.length
+   reviewBox.showModal()
+}
+async function commitRestore(replace){
+ const pending=pendingRestore
+ if(!pending)return
+ const next=replace?pending.rows:pending.plan.merged
+ if(!next)return
+ if(replace&&!confirm('Replace ALL '+records.length+' current records across every venue with '+next.length+' backup records? Export your current history first.'))return
+ pendingRestore=null
+ reviewBox.close()
+ if(backup(records)!==pending.before||savedCopy!==pending.saved||storageError)return note('History or storage changed. Reload and review the backup again.')
+ try{await persist(next);if(replace){drawSuite=suite();billMaps.clear()}}catch{return note('Restore failed. Check other tabs and available storage before retrying.')}
+ if($('priorPrices').value){$('priorPrices').value='';usePrior()}
+ syncWatch()
+ note(replace?'History replaced from backup.':pending.plan.additions.length+(pending.plan.additions.length===1?' record':' records')+' added. Existing history kept.')
+}
+$('mergeHistory').onclick=()=>commitRestore(false)
+$('replaceHistory').onclick=()=>commitRestore(true)
 $('watchScope').onchange=historyView
 $('applyDefaults').onclick=()=>{
  const limit=$('riseLimit'), venue=$('defaultVenue')
@@ -802,16 +879,58 @@ $('applyDefaults').onclick=()=>{
  limit.defaultValue=limit.value
  venue.defaultValue=venue.value.trim()
  if(!state.sample&&!state.prior&&!$('venue').value.trim())$('venue').value=venue.defaultValue
+ if($('billVenue')&&!$('intake').dataset.started&&!$('billVenue').value.trim()&&!$('billVendor').value.trim()&&!$('billRef').value&&!$('billTotal').value&&!$('billDate').value&&venue.defaultValue){
+   $('billVenue').value=venue.defaultValue
+   $('billVenue').dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ refreshDirectory()
  $('limitLink').textContent='Alerts from '+limit.value+'% · Settings and backups'
- $('defaultStatus').textContent='Applied for this tab. The venue fills blank fields on new comparisons. Existing records stay unchanged.'
+ $('defaultStatus').textContent='Applied for this tab. New purchases and comparisons use this venue. Choose a venue for supplier suggestions from saved purchases. Existing records stay unchanged.'
  historyView()
 }
+$('teams').addEventListener('receipt-review',e=>{
+ const record=records.find(r=>!r.sample&&r.id===e.detail.id)
+ if(!record)return
+ watchTab='trends'
+ syncWatch(seriesId(record))
+ const match=analyse(records.filter(r=>seriesId(r)===seriesId(record))).findIndex(f=>f.r===record&&f.l===record.lines[e.detail.index])
+ if(match<0)return
+ requestAnimationFrame(()=>{
+   if($('ledger').hidden)return
+   const list=$('history')
+   for(let i=30;i<=match;i+=30)list.querySelector(':scope > button')?.click()
+   const row=list.querySelectorAll('.watchRow')[match]
+   if(row){row.open=true;row.querySelector('summary').focus()}
+ })
+})
+$('pro').addEventListener('credit-review',e=>{
+ const record=records.find(r=>!r.sample&&r.id===e.detail.id)
+ if(!record)return
+ watchTab=e.detail.claim?'claims':'benefits'
+ syncWatch(seriesId(record))
+ historyView()
+})
 for(const b of $('watchTabs').children)b.onclick=()=>{watchTab=b.value;historyView()}
+function drawSchedule(){
+ const now=new Date()
+ const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+ const tasks=reviewSchedule(records,Number($('reviewDays').value),today)
+ $('schedule').hidden=!tasks.length
+ $('scheduleTitle').textContent='Supplier reviews · '+tasks.filter(t=>t.ready).length+' due'
+ $('reviewList').replaceChildren(...tasks.map(({row,due,ready})=>{
+   const button=el('button',{type:'button',text:(ready?'Due · ':'Next · ')+due+' · '+scopeLabel(row)})
+   button.onclick=()=>{$('watchScope').value=seriesId(row);watchTab='trends';historyView();$('history').scrollIntoView()}
+   return button
+ }))
+}
+$('reviewDays').onchange=drawSchedule
+$('schedule').ontoggle=()=>{if($('schedule').open)drawSchedule()}
 function historyView(){
+ drawSchedule()
  const selected=records.filter(r=>seriesId(r)===$('watchScope').value)
  const all=analyse(selected),issues=all.filter(f=>f.open),paid=all.filter(f=>f.recovery)
  const total=kind=>paid.reduce((t,f)=>t+(f.recovery.type===kind?f.recovery.amount:0),0)
- const credits=total(kinds[0]),corrected=total(kinds[1])
+ const credits=all.reduce((sum,f)=>sum+(f.claim?.posted||0),0),unlinked=total(kinds[0])-credits,corrected=total(kinds[1])
  const current=all.filter(f=>f.r===all[0]?.r&&f.weekly>0)
  const risk=current.reduce((n,f)=>n+f.weekly,0)
  const panel=$('watchTotals'),empty=!all.length
@@ -822,13 +941,13 @@ function historyView(){
    const title=el('b',{text:scopeLabel(all[0].r)})
    const metric=(label,value)=>el('div',{},el('small',{text:label}),el('strong',{text:value}))
    panel.append(title,el('div',{class:'watchMetrics'},metric('Latest weekly rises',current.length?money(risk):'—'),
-    metric('Open findings',issues.length),metric(all[0].r.sample?'Example recoveries':'Verified to date',amount(credits+corrected))),
-    bodyLine('Latest invoice '+all[0].r.ref+' · '+current.length+' rises with usage. '+(current.length?money(risk*52)+' over 52 weeks at constant usage. ':'')+'Estimates exclude decreases. Recoveries use owner-confirmed documents.'))
+    metric('Open findings',issues.length),metric(all[0].r.sample?'Example posted credits':'Posted credits',amount(credits))),
+    bodyLine('Latest invoice '+all[0].r.ref+' · '+current.length+' rises with usage. '+(current.length?money(risk*52)+' over 52 weeks at constant usage. ':'')+'Estimates exclude decreases. Only linked statement credits count as posted.'))
  }
  for(const b of $('watchTabs').children)b.setAttribute('aria-pressed',String(b.value===watchTab))
  const list=$('history');list.replaceChildren()
  $('watchHint').textContent=empty?'Start with one purchase or save a reviewed comparison.':watchTab==='benefits'?
-   'Credits '+amount(credits)+' · Price corrections '+amount(corrected)+' · Total '+amount(credits+corrected)+'. Estimates are excluded.':
+   'Credits '+amount(credits)+' · Price corrections '+amount(corrected)+' · Unverified credits '+amount(unlinked)+'. Estimates are excluded.':
    watchTab==='alerts'?'Agreed price exceptions first, then the largest estimated weekly increases.':'Each entry shows the previous invoice and earlier saved purchases. Open a product to set an agreed rate.'
  if(empty){list.append(el('a',{href:'#purchase',class:'btn ghost',text:'Enter one purchase'}));return}
  if(all[0]?.r.intake){
@@ -837,6 +956,8 @@ function historyView(){
    panel.append(bodyLine(bill.source+' · '+bill.date+' · '+amount(bill.subtotal)+' goods + '+amount(bill.freight)+' freight − '+amount(bill.discount)+' discount = '+amount(bill.total)),el('a',{class:'btn ghost',href:'#purchase',text:'Record next purchase →'}))
  }
  if(all.length&&all.every(f=>f.l.a===null)&&watchTab!=='benefits')$('watchHint').textContent='Waiting for next purchase. Use a newer bill from this supplier to compare.'
+ const held=all.filter(f=>f.receipt?.pending)
+ if(held.length&&['trends','alerts'].includes(watchTab))$('watchHint').textContent=held.length+' delivery checks open · '+amount(held.reduce((n,f)=>n+f.receipt.held,0))+' in missing packs at invoice prices before discounts. Separate from credits and weekly changes.'
  const cases=all.filter(f=>f.claim)
  if(watchTab==='claims'){
    if(cases.length)list.append(importCredits(cases[0].r))
@@ -853,14 +974,14 @@ function historyView(){
    for(const f of view.slice(shown,shown+30)){
      const {r,l,m,recovery}=f
      if(l.a===null){
-       list.append(el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · Starting price'}),
+       list.append(el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · Starting price'+(f.receipt?.pending?' · '+deliveryLabel(f.receipt):'')}),
           el('span',{text:r.date+' · '+r.ref+' · '+unitMoney(m.unitB)+'/'+m.displayUnit})),
           bodyLine(l.b.ordered+' pack(s) bought · '+l.b.count+' × '+l.b.size+' '+l.b.unit+' · '+money(l.b.price)+' per pack · Source row '+l.b.row),
-          bodyLine('First purchase. No earlier price to compare.'),correction(f)))
+          bodyLine('First purchase. No earlier price to compare.'),receiving(f),correction(f)))
        continue
      }
      const tag=f.tags.join(' · ')||'Price check'
-     const sub=f.claim?caseLabel(f.claim):recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
+     const sub=f.receipt?.pending?deliveryLabel(f.receipt):f.claim?caseLabel(f.claim):recovery?(recovery.type===kinds[0]?'Unverified credit':recovery.type)+' · '+amount(recovery.amount)+' · '+recovery.ref:
        tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
      const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+pctText(m.pct)}),
        el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)+' · Check the maths'})))
@@ -907,7 +1028,7 @@ function importCredits(scope){
  return box
 }
 function caseLabel(c){
- return c.rejected?'Claim rejected':c.balance?(overdue(c)?'Overdue · ':'')+amount(c.balance)+' outstanding · due '+c.due:'Settled · '+amount(c.posted)
+ return c.rejected?'Closed · '+c.closeReason:c.balance?(overdue(c)?'Overdue · ':'')+amount(c.balance)+' outstanding · due '+c.due:'Settled · '+amount(c.posted)
 }
 function caseForm(card,{claim:c,r,l}){
  const box=el('details',{class:'caseBox'},el('summary',{text:c?caseLabel(c):'Record a supplier credit promise'}))
@@ -915,20 +1036,20 @@ function caseForm(card,{claim:c,r,l}){
  if(c){
    box.open=true
    box.append(bodyLine('Agreed '+amount(c.amount)+' · Posted '+amount(c.posted)+' · '+c.ref))
-   for(const e of l.events.filter(x=>x.type.startsWith('Claim '))){
-     box.append(bodyLine([e.at,e.actor,e.type,e.ref,e.amount?amount(e.amount):e.reason].join(' · ')))
-   }
+   box.append(bodyLine('Due '+c.due+' · Outstanding '+amount(c.balance)))
+   for(const entry of creditTimeline(l.events))box.append(bodyLine(entry))
    if(c.balance){
      const draft=el('textarea',{readonly:'',rows:5,'aria-label':'Credit follow-up draft'})
      draft.value='Hello '+r.vendor+', please confirm the remaining '+amount(c.balance)+' for '+l.b.item+' on invoice '+r.ref+' (case '+c.ref+', due '+c.due+'). Could you send the statement reference and expected settlement date?'
      box.append(el('details',{},el('summary',{text:'Review supplier follow-up'}),draft))
    }
-   if(c.rejected)return
+   if(c.rejected&&!c.posted)return
  }
  const form=el('form',{}),action=el('select',{'aria-label':'Case action'})
  if(!c)action.add(new Option('Record promise','opened'))
  else{
    if(c.balance)action.add(new Option('Post statement credit','posted'))
+   if(c.balance)action.add(new Option('Close balance without credit','closed'))
    if(c.posted)action.add(new Option('Reverse posting','reversed'))
    else action.add(new Option('Record supplier rejection','rejected'))
  }
@@ -958,12 +1079,48 @@ function caseForm(card,{claim:c,r,l}){
      const data=Object.fromEntries(new FormData(form))
      for(const key of ['amount','available'])if(key in data)data[key]=cents(data[key])
      if(!records.includes(r))throw Error('History changed. Reopen the invoice.')
+     const prompt=action.value==='posted'?'Post '+amount(data.amount):action.value==='reversed'?'Reverse posting':action.value==='closed'?'Close '+amount(c.balance)+' without further credit':null
+     if(prompt&&!window.confirm(prompt+' · '+data.ref+' · '+r.ref+'?')){submit.disabled=false;return}
+     if(!records.includes(r))throw Error('History changed. Reopen the invoice.')
      await persist(withEvent(records,r.id,r.lines.indexOf(l),{...data,type:'Claim '+action.value,checked:true}))
      watchTab='claims';historyView();note('Credit case updated for '+l.b.item)
    }catch(e){msg.textContent=e.message;submit.disabled=false}
  }
 }
+function receiving(f){
+ const {r,l,receipt:d}=f
+ if(!r.intake||r.sample||f.claim||f.recovery)return null
+ const panel=el('details',{},el('summary',{text:d?.pending?'Delivery under review':d?'Delivery checked':'Check delivery'}))
+ panel.open=!!d?.pending
+ panel.append(bodyLine(l.b.ordered+' invoiced at '+money(l.b.price)+' per pack · '+r.ref))
+ for(const e of l.receipts||[])panel.append(bodyLine(e.at.slice(0,10)+' · '+e.actor+' · '+e.evidence+' · '+e.received+' received of '+e.ordered+' ordered'))
+ if(d&&!d.pending){panel.append(bodyLine('Delivery complete. No credit created.'));return panel}
+ if(d)panel.append(bodyLine(deliveryLabel(d)+' · Excluded from recoveries.'))
+ const inputs={}
+ for(const [name,label] of [['ordered','Packs ordered'],['received','Total packs received so far'],['actor','Checked by'],['evidence','Delivery note or evidence reference']]){
+   const input=inputs[name]=el('input',{maxlength:name==='actor'?60:100})
+   if(name==='ordered'){input.value=d?.ordered??l.b.ordered;input.readOnly=!!d}
+   if(['ordered','received'].includes(name))input.inputMode='numeric'
+   panel.append(el('label',{},label,input))
+ }
+ const msg=el('p',{role:'status'})
+ const button=el('button',{type:'button',text:d?'Record later delivery':'Record delivery check',onclick:async()=>{
+   button.disabled=true
+   try{
+     if(!records.includes(r))throw Error('Reopen the latest purchase.')
+     await persist(receive(records,r.id,r.lines.indexOf(l),Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))))
+     historyView();note('Delivery check saved. No money posted.')
+   }catch(e){msg.textContent=e.message;button.disabled=false}
+ }})
+ panel.append(button,msg)
+ return panel
+}
+function deliveryLabel(d){
+ return d.missing?d.missing+' missing · '+amount(d.held)+' under review':'Order and invoice differ · under review'
+}
 function expandFinding(card,f){
+ const receiptPanel=receiving(f)
+ if(receiptPanel)card.append(receiptPanel)
  card.append(correction(f))
  const {r,l,m,agreement}=f
  const rate=x=>unitMoney(x)+'/'+m.displayUnit
@@ -981,7 +1138,8 @@ function expandFinding(card,f){
    draft.value=(r.sample?'[Sample invoice]\n':'')+'Hello '+r.vendor+',\n\nCould you check invoice '+r.ref+' dated '+r.date+'?\nPrevious: '+desc(l.a)+'\nCurrent: '+desc(l.b)+'\nThe unit rate changed from '+rate(m.unitA)+' to '+rate(m.unitB)+' ('+pctText(m.pct)+'). '+(agreement?'Our rate under '+agreement.ref+' is '+rate(target)+'. ':'')+'Could you confirm the change and review a price of '+packTarget+' for the current pack?\n\nThank you.'
    card.append(el('button',{text:'Draft enquiry',onclick:()=>{draft.hidden=false;draft.focus()}}),draft)
  }
- if(l.events.length)card.append(el('ul',{},...l.events.map(e=>el('li',{text:e.at.slice(0,10)+' · '+e.type+(e.amount?' · '+amount(e.amount)+' · '+e.ref:'')}))))
+ if(l.events.length&&!f.claim)card.append(el('ul',{},...l.events.map(e=>el('li',{text:e.at.slice(0,10)+' · '+e.type+(e.amount?' · '+amount(e.amount)+' · '+e.ref:'')}))))
+ if(f.receipt?.pending)return
  if(f.claim||!f.recovery)caseForm(card,f)
  if(f.recovery||f.claim)return
  const select=el('select',{'aria-label':'Update finding'}),value=el('input',{inputmode:'decimal',placeholder:'AUD amount'}),doc=el('input',{maxlength:100,placeholder:'Document reference'})
@@ -1008,7 +1166,7 @@ function expandFinding(card,f){
    historyView();note('Saved '+event.type+' · '+l.b.item);$('notice').scrollIntoView({block:'center'})
   }catch(e){msg.textContent=e.message}
  }})
- card.append(bodyLine('Select Action taken to unlock a verified credit or correction. Record one recovery per finding and document.'),select,fields,apply,msg)
+ card.append(bodyLine('Use a supplier credit promise to link a statement. Standalone credits stay unverified. Select Action taken to record a standalone entry or price correction.'),select,fields,apply,msg)
 }
 syncWatch()
 if(local){
@@ -1597,7 +1755,7 @@ function setupReview(){
  };
  $('taskStart').onclick=()=>{
    if(completed)return;
-   if(!$('results').hidden&&!state.sample&&!confirm('Replace your invoice comparison with the timed example?'))return;
+   if(!allowSample()){ $('safeExample').querySelector('a').href='./#study'; $('safeExample').querySelector('a').textContent='Open challenge in a new tab ↗'; return }
    startedAt=performance.now();finishedAt=null;
    $('feedback').reset();$('feedback').hidden=$('taskLink').hidden=$('taskLine').hidden=false;
    $('taskStart').hidden=true; $('btn-sample').click();
@@ -1953,7 +2111,11 @@ if(globalThis.matchMedia){
 
 // Routes refer only to screens. Invoice data stays in the live tab.
 const landing={home:'home',how:'how',shelf:'shelf',resources:'resources',methods:'demoCost',privacy:'privacy'}
+let drawSuite=suite()
+$('suiteOpen').onclick=()=>$('suiteMenu').showModal()
+$('suiteMenu').onclick=e=>{if(e.target.closest('a'))$('suiteMenu').close()}
 const routes={
+ pro:'Margin Rescue Pro',teams:'Margin Rescue Teams',partners:'Margin Rescue Partners',
  how:'How it works',resources:'Resources',privacy:'Privacy',methods:'Calculation methods',purchases:'Purchases',purchaseHistory:'Purchase history',
  shift:'Business Overview',home:'Home',shelf:'Business Tools',purchase:'Enter one purchase',compare:'Upload CSVs',manual:'Manual entry',optional:'Scan or paste',
  reviewPane:'Review',insights:'Invoice Results',simulate:'Pricing & Margins',actions:'Supplier actions',
@@ -1988,6 +2150,8 @@ for(const [name,summary,[entry],path] of sections){
 }
 function sectionNav(next,data){
  $('viewResults').hidden=!data
+ $('viewResults').textContent=state.sample?'View sample results →':'View Invoice Results →'
+ $('resumeWork').textContent=state.sample&&data?'Resume example':'Resume work'
  const active=sections.findIndex(([, ,pages])=>pages.includes(next))
  const group=sections[active]?.[2]||[]
  const purchases=group.includes('compare')
@@ -2002,7 +2166,44 @@ function sectionNav(next,data){
  $('related').hidden=next==='purchases'||siblings.length<2||(data&&resultScreens.includes(next))
  $('related').replaceChildren(...siblings.map(id=>el('a',{href:'#'+id,text:id==='purchases'?'Add purchase':routes[id],...(current===id?{'aria-current':'page'}:{})})))
 }
-let screenName=''
+let screenName='',lastWork=''
+for(const id of ['resumeBox','safeExample']){
+ $(id).addEventListener('click',e=>{if(e.target.closest('a'))$(id).close()})
+}
+$('resumeWork').onclick=()=>{
+ const list=$('resumeLinks')
+ list.replaceChildren()
+ const seen=new Set()
+ function add(route,text){
+   if(seen.has(route))return
+   seen.add(route)
+   list.append(el('a',{href:'#'+route,text}))
+ }
+ if($('intake').dataset.started)add('purchase','Continue unsaved purchase')
+ if(!$('results').hidden)add('insights',state.sample?'Return to sample results':'Return to unsaved comparison')
+ if(records.some(r=>!r.sample))add('purchaseHistory','Review purchase history')
+ if(lastWork)add(lastWork,'Return to '+routes[lastWork])
+ if($('shift').querySelector('.vShell'))add('shift','Return to current shift')
+ const empty=!seen.size
+ if(empty)add('purchases','Start a purchase')
+ $('resumeStatus').textContent=(empty?'No open work or saved purchases found. ':'')+
+   (storageError||('Purchase history · '+(savedCopy===null?'this tab only':'saved on this device')))+
+   '. Reloading clears unsaved entries and drafts.'
+ $('resumeBox').showModal()
+}
+function endExample(){
+ if(!state.sample)return
+ $('results').hidden=true
+ clearQuote()
+ state.sample=false
+ state.result=null
+ state.usage={}
+ state.decisions={}
+ $('draft').value=''
+ lastWork=''
+}
+$('exitSample').onclick=()=>{endExample();visit('home')}
+$('realPurchase').onclick=endExample
 const validRoute=s=>s==='buyDesk'?'basketBox':Object.hasOwn(routes,s)?s:'home'
 function computeDemo(){
  const dose=$('demoGrams'),cups=$('demoCups'),out=$('demoCost')
@@ -2023,7 +2224,7 @@ function focusPage(node){
 const smallLanding=matchMedia('(max-width: 760px)')
 function placeHelp(){
  const help=$('askGuide')
- if(Object.hasOwn(landing,screenName)&&smallLanding.matches)$('askStart').after(help)
+ if(Object.hasOwn(landing,screenName))$('askStart').after(help)
  else if(['simulate','purchase','insights','ledger','shift'].includes(screenName))$('crumbs').append(help)
  else if(help.parentNode!==document.body)document.body.append(help)
 }
@@ -2031,6 +2232,7 @@ smallLanding.addEventListener('change',placeHelp)
 function visit(next,restore=false){
  next=validRoute(next);
  const leaving=screenName;
+ if(['shift','pro','teams','partners','manual','compare','optional','purchase','purchases','ledger','settings'].includes(next))lastWork=next
  const front=Object.hasOwn(landing,next)
  const wasFront=Object.hasOwn(landing,leaving)
  const backed=history.state?.marginPage===true
@@ -2050,7 +2252,7 @@ function visit(next,restore=false){
    if(next==='methods')destination.nextElementSibling.open=true
    if(next==='privacy')destination.open=true
    destination.scrollIntoView({block:next==='methods'?'center':'start',behavior:wasFront&&moving()&&!restore?'smooth':'instant'})
-   if(leaving)focusPage(destination)
+   if(leaving||restore)focusPage(destination)
    return
  }
  const fromHistory=next==='purchaseHistory'
@@ -2062,6 +2264,11 @@ function visit(next,restore=false){
     next='ledger'
    }
    historyView()
+ }
+ for(const id of ['pro','teams','partners']){
+   $(id).hidden=next!==id
+   if(next===id)drawSuite($(id),records)
+   else $(id).replaceChildren()
  }
  $('purchases').hidden=next!=='purchases'
  $('continueHistory').hidden=!records.some(r=>!r.sample)
@@ -2076,8 +2283,8 @@ function visit(next,restore=false){
    $(id).hidden=next!==id||missing;
    $(id).classList.toggle('revealed',next===id);
  }
- $('banner').textContent=next==='simulate'?'The example starts with A$5,000 sales and A$2,000 costs.':next==='reviewPane'?'Clear matches are pre-confirmed for this example.':'These figures use example invoices.'
- $('sampleNotice').hidden=!(state.sample&&data&&(result||buy||next==='quotes'));
+ $('banner').textContent=next==='simulate'?'The example starts with A$5,000 sales and A$2,000 costs.':next==='reviewPane'?'Clear matches are pre-confirmed for this example.':['purchases','ledger'].includes(next)?'An example comparison is open. Your purchase history is separate.':'These figures use example invoices.'
+ $('sampleNotice').hidden=!(state.sample&&data&&(result||buy||['quotes','purchases','ledger'].includes(next)));
  $('offset').hidden=next!=='simulate'||!data;
  $('offset').classList.toggle('revealed',!$('offset').hidden);
  if(!data)$('singleItem').open=true;
@@ -2118,7 +2325,7 @@ function visit(next,restore=false){
  if(data&&next==='actions'){drawPrices();setupOffer(rankedRises(state.result.rows,state.decisions,state.usage));}
  const panel=missing?$('emptyPage'):input?$('compare'):buy?$('buyDesk'):result?$('results'):$(next);
  scrollTo({top:0,behavior:'instant'});
- focusPage($('pageTitle'));
+ focusPage(['pro','teams','partners'].includes(next)?$(next).querySelector('.identity'):$('pageTitle'));
  if(moving()&&leaving!==next)panel.animate([{opacity:.78},{opacity:1}],{duration:140,easing});
 }
 if(globalThis.matchMedia){
@@ -2132,6 +2339,7 @@ if(globalThis.matchMedia){
    if(Object.hasOwn(routes,target)){event.preventDefault();visit(target)}
  });
  $('emptyDemo').onclick=()=>{
+   if(!allowSample())return;
    const dest=screenName;
    run(SAMPLE_OLD,SAMPLE_NEW,true,false);
    visit(dest);
@@ -2191,9 +2399,10 @@ function num(v,money=false,zero=false){
  check((money?/^\d{1,7}(\.\d{1,2})?$/:/^\d{1,7}$/).test(v)&&(zero||+v>0),money?'Enter a valid AUD amount, up to two decimal places.':'Use whole quantities up to seven digits. Use grams or mL for smaller amounts.');
  return money?Math.round(Number(v)*100):Number(v)
 }
-const kinds=['Café','Bakery','Grocery brand'];
+const kinds=profiles.map(p=>p.name);
 const samples=[['Coffee beans','g',10000,30000,2000,'Espresso',18,400],['Flour','g',20000,4000,3000,'Bread roll',80,120],['Granola','g',12000,9600,1500,'Retail pouch',300,850]];
-let started=false,kind=0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
+let started=false,kind=Number(new URLSearchParams(globalThis.location?.search).get("industry"))||0,tab=0,demo=false,stock=[],items=[],events=[],historyDay=[];
+if(!Number.isInteger(kind)||!profiles[kind])kind=0
 function example(){
  started=true;
  const [name,unit,q,c,min,title,use,p]=samples[kind];
@@ -2263,7 +2472,7 @@ function importPanel(){
  return `<details class="vCard" id="bulk"><summary>Import sales or stock</summary>
  ${demo?'<p><b>Practice mode.</b> Use sample rows only. Choose Start empty for real data.</p><button id="testImport" class="btn ghost">Fill sample sales</button>':''}
  <p>Use CSV or paste spreadsheet rows with headings. AUD excluding GST. Only import new transactions. Undo reverses the entire import.</p>
- <label>Record type<select id="mode"><option value="sales">POS sales</option><option value="delivery">Stock received</option><option value="opening">Opening stock</option></select></label>
+ <label>Record type<select id="mode"><option value="sales">POS sales</option><option value="net">POS net sales totals</option><option value="delivery">Stock received</option><option value="opening">Opening stock</option></select></label>
  <p id="layout"></p><input type="file" accept=".csv" aria-label="Import CSV" id="posFile"><textarea rows="4" id="pos" aria-label="Paste rows"></textarea>
  <button class="vAction" id="previewBatch">Preview rows</button><div id="rowsCheck" role="status"></div><button hidden class="btn primary" id="applyBatch">Confirm import</button></details>`
 }
@@ -2271,8 +2480,10 @@ function processRows(raw,mode){
  check(raw.length<=500000,'File too large.');
  const rows=parseCSV(sheet(raw)),cols=rows.shift()?.map(x=>x.trim().toLowerCase().replaceAll('_',' '));
  check(cols&&rows.length&&rows.length<=300,'Use 1–300 rows and a header.');
+ const net=mode==='net'
  const keys=layouts[mode],indexes=keys.map(key=>cols.findIndex(c=>aliases[key].includes(c)));
  check(indexes.every((i,j)=>i>=0&&cols.filter(c=>aliases[keys[j]].includes(c)).length===1),'Missing or ambiguous column. Use '+keys.join(', '));
+ if(net)mode='sales'
  const before=[stock,items,events],seen=new Set(),preview=[];
  try{
  [stock,items,events]=structuredClone(before);
@@ -2280,7 +2491,9 @@ function processRows(raw,mode){
  check(r.length===cols.length,'Check columns in row '+(i+2));
  const [name,count,amount,unit,min]=indexes.map(j=>r[j].trim()),key=name.toLowerCase();
  check(name&&name.length<=65&&!seen.has(key),'Use one row per product. Check row '+(i+2));seen.add(key);
- const n=num(count),c=num(amount,true);
+ const n=num(count),total=num(amount.replace(/^A?\$/,''),true)
+ if(net)check(total%n===0,'Net sales cannot be split into equal cents. Use separate price groups or manual sales.')
+ const c=net?total/n:total;
  const stamp=' · Import '+JSON.stringify([mode,key,n,c,unit||'']);
  check(!events.some(e=>e.text.endsWith(stamp)),'Row '+(i+2)+' looks like a repeat import. Use manual entry for a separate identical transaction.');
  const s=stock.find(x=>x.name.toLowerCase()===key);
@@ -2302,13 +2515,13 @@ function processRows(raw,mode){
  return {next:[stock,items,events],preview,labels:indexes.map((n,i)=>cols[n]+' → '+keys[i]).join(' · ')}
  }finally{[stock,items,events]=before}
 }
-const layouts={sales:['product','quantity','unit price'],delivery:['product','quantity','total cost','unit'],opening:['product','quantity','total cost','unit','minimum']};
-const aliases={product:['product','item','name','product name','item name'],quantity:['qty','quantity','units sold','sold'],'unit price':['unit price','price each','sale price'],'total cost':['total cost','line cost'],unit:['unit'],minimum:['minimum','reorder at','min']};
+const layouts={net:['product','quantity','net sales'],sales:['product','quantity','unit price'],delivery:['product','quantity','total cost','unit'],opening:['product','quantity','total cost','unit','minimum']};
+const aliases={'net sales':['net sales','net amount'],product:['product','item','name','product name','item name'],quantity:['qty','quantity','units sold','sold','items sold'],'unit price':['unit price','price each','sale price'],'total cost':['total cost','line cost'],unit:['unit'],minimum:['minimum','reorder at','min']};
 function wireImport(){
  if(!el('bulk'))return;
  const mode=el('mode'),pos=el('pos'),apply=el('applyBatch'),out=el('rowsCheck'),file=el('posFile');
  let pending,seq=0;
- function reset(){seq++;pending=null;apply.hidden=true;out.textContent='';el('layout').textContent=layouts[mode.value].join(', ')+(mode.value==='sales'?' · Match saved products. Use actual price per sale.':' · Use g, mL or each.')}
+ function reset(){seq++;pending=null;apply.hidden=true;out.textContent='';el('layout').textContent=layouts[mode.value].join(', ')+(mode.value==='net'?' · One row per recipe, excluding GST and refunds. Use the net total after discounts.':mode.value==='sales'?' · Match saved products. Use actual price per sale.':' · Use g, mL or each.')}
  mode.onchange=pos.oninput=reset;reset();
  if(el('testImport')&&items.length)el('testImport').onclick=()=>{mode.value='sales';reset();pos.value='product,quantity,unit price\n'+items[0].name+',1,'+(items[0].p/100).toFixed(2)};
  file.onchange=async()=>{reset();const id=seq,f=file.files[0];pos.value='';try{check(f&&f.size<=500000,'Choose a CSV up to 500 KB.');const v=await f.text();if(id===seq)pos.value=v}catch(e){out.textContent=e.message}};
@@ -2317,8 +2530,10 @@ function wireImport(){
 }
 
 function draw(note=''){
+ el('profileType').textContent=kinds[kind]
  if(!started&&tab===5){
-   root.innerHTML='<section class="wrap panel shiftChoice"><h2>How would you like to start?</h2><div class="paths"><button id="blankShift"><b>Start empty</b>Add your own stock, products and sales.</button><button id="exampleShift"><b>Try an example business</b>Explore a sample café with practice sales and waste.</button></div><p>Your saved purchases stay separate from this shift.</p></section><section class="wrap impactPanel" id="savedImpact"></section>'
+   root.innerHTML='<section class="wrap panel shiftChoice"><h2>How would you like to start?</h2><label>Business type <select id="initialType">'+kinds.map((name,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+name+'</option>').join('')+'</select></label><p>'+profiles[kind].tip+'</p><div class="paths"><button id="blankShift"><b>Start empty</b>Add your own stock, products and sales.</button><button id="exampleShift"><b>Try an example business</b>Explore a sample '+kinds[kind].toLowerCase()+' with practice sales and waste.</button></div><p>Your saved purchases stay separate from this shift.</p></section><section class="wrap impactPanel" id="savedImpact"></section>'
+   el('initialType').onchange=e=>{kind=Number(e.target.value);draw();el('initialType').focus({preventScroll:true})}
    overview(el('savedImpact'),records,nextStep,deskDownload)
    return
  }
@@ -2347,7 +2562,8 @@ function draw(note=''){
  }
  root.innerHTML='<div class="vShell"><aside><nav aria-label="Business">'+[5,0,1,4].map(i=>action(i,i===5?'Shift summary':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav></aside><div class="vBody"><div class="vTop"><span>'+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
  '<div class="vTools"><button type="button" class="feedbackOpen">Give feedback</button><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
- if(tab===5){const report=document.createElement("section"); report.className="impactPanel";report.id="savedImpact";root.querySelector(".vTitle").after(report);overview(report,records,nextStep,deskDownload)}
+ if(tab===5&&!demo){const report=document.createElement("section"); report.className="impactPanel";report.id="savedImpact";root.querySelector(".vTitle").after(report);overview(report,records,nextStep,deskDownload)}
+ if(tab===5&&!stock.length)el('dayNote').append(' '+profiles[kind].tip)
  wireImport();el('business').onchange=e=>{switchView(+e.target.value);draw()};
  el('restoreFile').onchange=async e=>{
  const file=e.target.files[0],entry=e.target;if(!file)return;
@@ -2459,7 +2675,7 @@ function updateChatMode(){
  status.textContent=geminiEnabled?'GEMINI':'LOCAL GUIDE';
  cloud.textContent=geminiEnabled?'Use local guide':'Use Gemini';
  cloudNote.textContent=geminiEnabled
-  ?'Sending a question shares up to four recent questions and this page’s name with Google. Leave out private details.'
+  ?'Google receives up to four recent questions and the page name. Omit private details.'
   :'Local guide only. Questions stay on this device.';
 }
 cloud.onclick=()=>{geminiEnabled=!geminiEnabled;questions=[];flight?.abort();updateChatMode()};
@@ -2470,7 +2686,7 @@ fetch('/api/ready',{cache:'no-store',credentials:'same-origin',signal:AbortSigna
    geminiEnabled=ready;
    cloud.hidden=!ready;
    updateChatMode();
-   if(!ready)cloudNote.textContent='Gemini is unavailable. Questions stay on this device.';
+   if(!ready)cloudNote.textContent='Questions stay on this device.';
  });
 async function cloudReply(question){
  const next=[...questions,question].slice(-4);
@@ -2550,7 +2766,7 @@ async function respond(t){
 }
 if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
 }
-for(const label of ['How do I compare invoices?','Show my shift summary','How much should I charge?','How do I log waste?']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
+for(const label of ['How do I compare invoices?','Show my shift summary','How much should I charge?','How do I log waste?']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{el('questionIdeas').open=false;ask.querySelector('input').focus();respond(label)};topics.append(b)}
 ask.onsubmit=e=>{e.preventDefault();if(ask.dataset.busy)return;const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};
 })();
 
@@ -2721,7 +2937,7 @@ function setupCupGuide(){
 }
 setupCupGuide()
 
-import {purchase,readTable,sheetRows,recognise} from './intake.js'
+import {xeroBill,purchase,readTable,sheetRows,recognise} from './intake.js'
 import {readDocument} from './documents.js'
 function setupPurchase(){
  const root=$('intake')
@@ -2730,7 +2946,7 @@ function setupPurchase(){
  <div class="billLayout">
  <div>
  <label class="billDrop">Read a bill on this device
- <span>CSV, Excel (.xlsx), PDF or photo · 8 MB max</span>
+ <span>CSV (including one Xero bill), Excel (.xlsx), PDF or photo · 8 MB max</span>
  <input id="billFile" type="file" accept=".csv,.xlsx,.pdf,.jpg,.jpeg,.png,.webp"></label>
  <p id="readStatus" role="status">Or enter a purchase below. For one bag of beans, use 1 unit per pack and 1 pack bought.</p>
  <div id="billPreview"></div>
@@ -2761,6 +2977,12 @@ function setupPurchase(){
  <button class="btn ghost" id="clearBill">Clear entry</button>
  </div></div>`
  const list=$('billItems'),check=$('billCheck'),preview=$('billPreview'),status=$('readStatus')
+ let pendingMap=null,recalledScope=null
+ const scope=()=>JSON.stringify([clean(get('billVenue')),clean(get('billVendor')),get('billTax')])
+ root.addEventListener('historyUpdated',()=>{
+   if(reviewed){invalidate();check.textContent='History changed. Review the purchase again.'}
+   pendingMap=null
+ })
  let reviewed=null,source='Manual',ticket=0,sourceTax='',sourceDate=''
  const get=id=>$(id).value.trim()
  function invalidate(){
@@ -2806,15 +3028,16 @@ function setupPurchase(){
  function fields(){
    const meta={source}
    for(const key of ['Venue','Vendor','Date','Ref','Tax','Freight','Discount','Total'])meta[key.toLowerCase()]=get('bill'+key)
+   if(recalledScope&&scope()!==recalledScope)throw Error('Venue, supplier or GST changed. Check and reload the columns.')
    if(sourceTax&&meta.tax!==sourceTax)throw Error('GST differs from the source. Check your file.')
    if(sourceDate&&meta.date!==sourceDate)throw Error('Check the purchase date against the file. Use YYYY-MM-DD.')
-   const items=[...list.children].map((row,i)=>({row:Number(row.dataset.row)||i+1,...Object.fromEntries([...row.querySelectorAll('input,select')].map(x=>[x.name,x.value.trim()]))}))
+   const items=[...list.children].map((row,i)=>({row:Number(row.dataset.row)||(pendingMap?pendingMap.items.length+2+i:i+1),...Object.fromEntries([...row.querySelectorAll('input,select')].map(x=>[x.name,x.value.trim()]))}))
    return purchase(meta,items,records)
  }
  function loadItems(items){
    if(!items.length||items.length>100)throw Error('Check the source and enter the items manually.')
    if(list.querySelector('input:not([type=hidden])')&&[...list.querySelectorAll('input,select')].some(x=>x.value)&&!confirm('Replace the current item rows with this file?'))return
-   invalidate()
+   root.dataset.started='yes';invalidate()
    list.replaceChildren()
    sourceTax=items[0].tax||'';sourceDate=items[0].date||''
    $('billTax').value=sourceTax
@@ -2822,6 +3045,7 @@ function setupPurchase(){
    items.forEach(add)
    status.textContent='Review '+items.length+' suggested row(s). Fill missing fields and check for omitted items.'
    $('reviewBill').disabled=false
+   return true
  }
  function map(rows,roles){
    const choices=['item','sku','grade','pack_size','unit','pack_count','packs_ordered','pack_price','gst_basis','invoice_date']
@@ -2834,15 +3058,36 @@ function setupPurchase(){
      grid.append(el('label',{},h+' · '+rows[1][i],sel))
      return sel
    })
-   preview.append(bodyLine('Match columns using the first row. Use full pack prices. Convert line totals to pack prices before import.'),grid,
+   const header=JSON.stringify(rows[0])
+   let selectedScope=null
+   const recall=el('button',{class:'btn ghost',text:'Use saved columns for this supplier',onclick:()=>{
+     const key=scope(),saved=billMaps.get(key)
+     if(saved?.header!==header)return status.textContent='No matching columns for this venue, supplier and GST basis in this tab.'
+     selects.forEach((sel,i)=>sel.value=saved.roles[i])
+     grid.oninput()
+     selectedScope=key
+     status.textContent='Check these columns and load the rows again.'
+   }})
+   preview.append(recall,bodyLine('Match columns using the first row. Use full pack prices. Convert line totals to pack prices before import.'),grid,
    el('button',{class:'btn ghost',text:'Load item rows',onclick:()=>{
-     try{loadItems(readTable(rows,selects.map(s=>s.value)))}catch(e){status.textContent=e.message}
+     try{
+       const roles=selects.map(s=>s.value)
+       const items=readTable(rows,roles)
+       if(selectedScope&&scope()!==selectedScope)throw Error('Check the saved columns again for this venue, supplier and GST.')
+       const tax=get('billTax')
+       if(loadItems(items)){
+         if(!sourceTax)$('billTax').value=tax
+         pendingMap={header,roles,items}
+         recalledScope=selectedScope
+       }
+     }catch(e){status.textContent=e.message}
    }}))
-   grid.oninput=()=>{$('reviewBill').disabled=true}
+   grid.oninput=()=>{invalidate();selectedScope=pendingMap=null;$('reviewBill').disabled=true}
  }
  function reset(){
-   ticket++
+   ticket++;pendingMap=recalledScope=null
    invalidate();preview.replaceChildren();list.replaceChildren();list.inert=false
+   delete root.dataset.started
    source='Manual';sourceDate=sourceTax=''
    for(const input of root.querySelectorAll('input,select'))if(input.type!=='checkbox')input.value=input.defaultValue||''
    $('billVenue').value=$('defaultVenue').defaultValue||''
@@ -2850,6 +3095,17 @@ function setupPurchase(){
    add()
    status.textContent='Or enter a purchase below. For one bag of beans, use 1 unit per pack and 1 pack bought.'
  }
+ root.addEventListener('connectedBill',event=>{
+   const bill=event.detail
+   if(!confirm('Replace the current purchase entry with '+bill.ref+' for review?'))return
+   reset()
+   source='Xero'
+   loadItems(bill.items)
+   $('billVendor').value=bill.vendor
+   $('billRef').value=bill.ref
+   status.textContent='Xero · '+bill.tax+' · '+bill.basis+' · invoice total '+money(bill.total)+'. Enter pack details and the matching total on the selected GST basis.'
+   visit('purchase')
+ })
  $('billFile').onchange=async e=>{
    const file=e.target.files[0]
    if(!file)return
@@ -2865,6 +3121,14 @@ function setupPurchase(){
      if(ticket!==request)return
      if(data.table!==undefined){
        const {rows,roles}=sheetRows(data.table)
+       const xero=xeroBill(rows)
+       if(xero){
+         loadItems(xero.items)
+         $('billVendor').value=xero.vendor
+         $('billRef').value=xero.ref
+         status.textContent='Xero · '+xero.tax+'. Confirm AUD, GST basis, pack sizes and total against the bill.'
+         return
+       }
        status.textContent=rows.length-1+' rows found. Check the columns below.'
        map(rows,roles)
      }else{
@@ -2880,7 +3144,7 @@ function setupPurchase(){
      status.textContent='Could not read this bill. '+err.message+' Clear entry to type it manually.'
    }finally{if(ticket===request)list.inert=false}
  }
- root.addEventListener('input',e=>{if(!['billVerified','billFile'].includes(e.target.id))invalidate()})
+ root.addEventListener('input',e=>{root.dataset.started='yes';if(!['rememberColumns','billVerified','billFile'].includes(e.target.id))invalidate()})
  $('addBillItem').onclick=()=>{invalidate();add()?.querySelector('input').focus()}
  $('clearBill').onclick=()=>{reset();$('billVenue').focus()}
  $('billVerified').onchange=()=>{$('postBill').disabled=!reviewed||!$('billVerified').checked}
@@ -2889,7 +3153,15 @@ function setupPurchase(){
    try{
      reviewed=fields()
      check.append(el('strong',{text:amount(reviewed.total)+' · Total matches'}))
+     const r=reviewed
+     check.append(bodyLine([r.venue,r.vendor,r.ref,r.date,r.source,'AUD',{ex:'Excluding GST',inc:'Including GST',free:'GST-free'}[r.tax]].join(' · ')),
+       bodyLine('Goods '+amount(r.subtotal)+' + freight '+amount(r.freight)+' − discount '+amount(r.discount)))
+     if(pendingMap)check.append(el('label',{class:'checkline'},el('input',{type:'checkbox',id:'rememberColumns'}),'Reuse these columns in this tab for this venue, supplier and GST basis.'))
      for(const l of reviewed.lines){
+       const b=l.b
+       const original=pendingMap?.items.find(x=>x.row===b.row)
+       if(original)check.append(el('details',{},el('summary',{text:'Original row '+b.row}),bodyLine([original.item,original.grade,original.sku,(original.ordered||'?')+' packs',(original.count||'?')+' × '+original.size+' '+original.unit,'A$'+original.price].filter(Boolean).join(' · '))))
+       check.append(bodyLine('Row '+b.row+' · '+(b.sku?b.sku+' · ':'')+b.ordered+' × '+money(b.price)+' = '+amount(Math.round(b.price*100)*b.ordered)))
        const m=compareMatch({a:l.a||l.b,b:l.b})
        check.append(bodyLine(l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+(l.a?l.a.count+' × '+l.a.size+' '+l.a.unit+' → ':'')+l.b.count+' × '+l.b.size+' '+l.b.unit+' · '+(l.a?l.priorDate+' · '+unitMoney(m.unitA)+' → '+unitMoney(m.unitB)+'/'+m.displayUnit+' · '+pctText(m.pct):unitMoney(m.unitB)+'/'+m.displayUnit+' · Waiting for next purchase')))
      }
@@ -2902,15 +3174,18 @@ function setupPurchase(){
    if(!reviewed||!$('billVerified').checked)return
    try{
      const record=fields()
+     const mapping=$('rememberColumns')?.checked?pendingMap:null,key=scope()
      await persist([...records,record])
+     if(mapping)billMaps.set(key,mapping)
      if(state.sample){$('results').hidden=true;clearQuote()}
      watchTab='trends';syncWatch(seriesId(record))
-     reset();visit('ledger');note('Purchase recorded · '+record.ref)
+     reset();visit('ledger');note('Purchase recorded · '+record.ref+' · Open a line to check delivery.')
    }catch(e){invalidate();check.textContent=e.message}
  }
  reset()
 }
 setupPurchase()
+refreshDirectory()
 
 function correction(f){
  const {r,l,m}=f
@@ -2963,7 +3238,16 @@ function ownerTools(){
   return data
  }
  async function refresh(){
-  files=(await call('list')).files
+  const listing=await call('list')
+  files=listing.files
+  const connections=listing.connections||[]
+  $('linkedSources').hidden=!connections.length
+  $('linkedProvider').replaceChildren(...connections.map(name=>new Option(name==='xero'?'Xero supplier bill':'Square completed order',name)))
+  $('documentId').oninput=$('linkedProvider').onchange=()=>$('linkedReview').replaceChildren()
+  $('linkedReview').replaceChildren()
+  $('accountId').textContent='Your account ID · '+listing.account
+  $('viewerList').replaceChildren()
+  venue.onchange=()=>$('viewerList').replaceChildren()
   const names=new Set([...files.map(f=>f.venue),...records.filter(r=>!r.sample).map(r=>clean(r.venue))])
   venue.replaceChildren(...Array.from(names,n=>new Option(n+(files.some(f=>f.venue===n)?' · saved':''),n)))
   if(!names.size)venue.add(new Option('Record a purchase first',''))
@@ -2978,6 +3262,10 @@ function ownerTools(){
   busy=true;msg.textContent='Working…'
   try{
    if(task==='logout'){
+    for(const id of ['accountId','viewerList','sharedVenues'])$(id).replaceChildren()
+    $('linkedReview').replaceChildren()
+    $('documentId').value=''
+    $('viewerId').value=''
     token='';files=[];venue.replaceChildren();tools.hidden=true;login.hidden=false;login.reset();msg.textContent='Signed out of this tab.';return
    }
    if(task==='login'){
@@ -2989,15 +3277,79 @@ function ownerTools(){
     const dest=new URL((await call(task)).url)
     if(!['https://checkout.stripe.com','https://billing.stripe.com'].includes(dest.origin))throw Error('Invalid billing destination.')
     location.assign(dest.href);return
+   }else if(task==='connection'){
+    const provider=$('linkedProvider').value,documentId=$('documentId').value.trim(),box=$('linkedReview')
+    box.replaceChildren()
+    const data=await call(task,{provider,documentId})
+    if(provider!==$('linkedProvider').value||documentId!==$('documentId').value.trim())throw Error('Selection changed. Fetch again.')
+    if(provider==='xero'){
+      box.append(bodyLine(data.vendor+' · '+data.ref+' · '+data.items.length+' lines · '+money(data.total)),
+        el('button',{text:'Review purchase',onclick:()=>$('intake').dispatchEvent(new CustomEvent('connectedBill',{detail:data}))}))
+    }else{
+      const text=el('textarea')
+      text.readOnly=true
+      text.rows=5
+      text.setAttribute('aria-label','Square sales for import')
+      text.value=['product\tquantity\tunit price',...data.lines.map(l=>[l.name,l.qty,(l.price/100).toFixed(2)].join('\t'))].join('\n')
+      box.append(bodyLine('Copy these AUD rows excluding GST. In Business Overview, use Import sales or stock → POS sales. Match product names to saved recipes and preview once.'),text,el('a',{href:'#shift',text:'Business Overview →'}))
+    }
+    msg.textContent='Ready for review. Nothing recorded.'
+    return
+   }else if(task==='shared'){
+    const box=$('sharedVenues')
+    box.replaceChildren()
+    const {grants}=await call('shared')
+    if(!grants.length)box.textContent='No shared venues.'
+    for(const grant of grants){
+      const output=bodyLine('')
+      const button=el('button',{text:grant.venue+' · '+grant.owner_id})
+      button.onclick=async()=>{
+        output.textContent='Checking access…'
+        try{
+          const info=await call('summary',{venue:grant.venue,owner:grant.owner_id})
+          output.textContent=info.purchases+' records · '+info.suppliers+' suppliers · '+info.open+' open issues · Last purchase '+info.latest
+        }catch{output.textContent='Summary unavailable. Refresh access.'}
+      }
+      box.append(button,output)
+    }
+    msg.textContent='Shared venues checked.'
+    return
    }else if(task!=='refresh'){
     const name=venue.value,file=files.find(f=>f.venue===name)
     if(!name||(!file&&task!=='save'))throw Error('Choose an available venue or refresh.')
     const rows=records.filter(r=>!r.sample&&clean(r.venue)===name)
+    if(['members','share','revoke'].includes(task)){
+     const viewer=$('viewerId').value.trim()
+     $('viewerList').replaceChildren()
+     if(task!=='members'){
+       if(!confirm((task==='share'?'Share summary for ':'Revoke summary access for ')+name+' · '+viewer+'?')){msg.textContent='Cancelled.';return}
+       await call(task,{venue:name,viewer})
+     }
+     const {members}=await call('members',{venue:name})
+     if(venue.value===name){
+       $('viewerList').textContent=members.length?'Viewers · '+members.map(v=>v.viewer_id).join(', '):'No viewers.'
+     }
+     msg.textContent='Access checked.'
+     return
+    }
+    if(task==='pull'){
+      const copy=validate((await call('read',{venue:name})).rows)
+      if(!copy.every(r=>!r.sample&&clean(r.venue)===name))throw Error('Unexpected venue.')
+      openRestore(copy,true)
+      msg.textContent='Cloud history reviewed locally. Saving back requires a separate confirmation.'
+      return
+    }
     if(task==='read'){
      const copy=await call(task,{venue:name})
      deskDownload('venue-backup.json',backup(validate(copy.rows)))
     }else{
      if(task==='save'&&!rows.length)throw Error('No local purchases for this venue.')
+     if(task==='save'&&file){
+       const cloud=validate((await call('read',{venue:name})).rows)
+       const review=reviewHistory(rows,cloud)
+       if(review.additions.length)throw Error('Cloud purchases are missing here. Review cloud changes before saving.')
+       if(review.conflicts.length&&!confirm(review.conflicts.length+' records differ. Overwrite those cloud records with local changes?')){msg.textContent='Cancelled.';return}
+     }
      if(!confirm(task==='save'?'Upload '+rows.length+' records for '+name+' and replace its cloud copy?':'Delete the cloud backup for '+name+'?')){msg.textContent='Cancelled.';return}
      await call(task,{venue:name,updated:file?.updated,...(task==='save'?{rows}:{})})
     }
@@ -3009,3 +3361,16 @@ function ownerTools(){
  tools.querySelectorAll('button[data-task]').forEach(b=>b.onclick=()=>run(b.dataset.task))
 }
 ownerTools()
+
+// One-time catalogue entry points. Preserve existing hash routes on refresh.
+{
+ const url=new URL(location.href)
+ const start=url.searchParams.get('start')
+ if(['example','rescue','account'].includes(start)){
+   url.searchParams.delete('start')
+   history.replaceState(history.state,'',url.href)
+   if(start==='example')$('btn-sample').click()
+   if(start==='rescue')$('askStart').click()
+   if(start==='account'&&$('owner')){$('owner').open=true;$('ownerEmail').focus()}
+ }
+}

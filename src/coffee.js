@@ -285,24 +285,24 @@ function feature(index) {
   if (previous === String(index)) return;
   stopSwitch();
   const move=previous!==undefined && !still.matches && stage.offsetWidth>0;
-  const drop=matchMedia('(max-width:820px)').matches?'translateY(14%)':'translateY(110%)';
+  const drop=matchMedia('(max-width:820px)').matches?'translateY(14%)':'translateY(19%)';
   if(move){
     const old = cup.cloneNode(false);
     old.classList.add('departing');
     old.style.setProperty('--cup',getComputedStyle(page).getPropertyValue('--cup'));
     cup.before(old);
-    const exit=play(old,[{transform:'none'},{transform:drop,opacity:0}],270);
+    const exit=play(old,[{transform:'none'},{transform:drop,opacity:0}],170);
     exit.onfinish=()=>{old.remove();animations.delete(exit)};
   }
   page.dataset.flavour = index;
   byId('featured').textContent = byId('watermark').textContent = flavours[index];
   if(!move)return;
-  play(cup,[{transform:drop,opacity:0},{transform:'translateY(-2%)',opacity:1,offset:.83},{transform:'none'}],540,145);
-  play(byId('watermark'),[{translate:'16% 0',opacity:0},{translate:'0 0',opacity:1}],670);
-  play(byId('featured'),[{opacity:0,translate:'-26px 0'},{opacity:1,translate:'0 0'}],440,120);
+  play(cup,[{transform:drop,opacity:0},{transform:'translateY(-2%)',opacity:1,offset:.83},{transform:'none'}],340,40);
+  play(byId('watermark'),[{translate:'16% 0',opacity:0},{translate:'0 0',opacity:1}],320);
+  play(byId('featured'),[{opacity:0,translate:'-26px 0'},{opacity:1,translate:'0 0'}],270,35);
   particles.forEach((node,i)=>play(node,[
     {transform:'translateY(80px) rotate(-60deg)',opacity:0},
-    {transform:'none',opacity:1}],600,40*i));
+    {transform:'none',opacity:1}],320,14*i));
 }
 let swipeStart;
 stage.addEventListener('touchstart',e=>{
@@ -338,3 +338,17 @@ byId('chooseCup').onclick=()=>{
   byId('coffeeTitle').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 };
 feature(0);
+
+// Optional catalogue example. Never copy a business record or persist the example.
+if(new URLSearchParams(location.search).get('start')==='example'){
+  const url=new URL(location.href)
+  url.searchParams.delete('start')
+  history.replaceState(history.state,'',url.href)
+  const notice=el('p',{text:'Sample prices · Personal example. '})
+  const exit=el('button',{type:'button',class:'btn ghost',text:'Exit example'})
+  notice.append(exit)
+  byId('coffeeNav').after(notice)
+  exit.onclick=()=>{coffeeForm.reset();location.reload()}
+  for(const [key,val] of Object.entries({drink:'Iced latte',size:'Regular',priceA:'5.00',priceB:'5.50'}))coffeeForm.elements[key].value=val
+  coffeeForm.requestSubmit()
+}

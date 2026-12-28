@@ -1,10 +1,13 @@
+import {available,readConnection} from '../server/connections.mjs'
+import {commercial} from '../server/release.mjs'
 import {request,db,stripe,plan} from '../server/providers.mjs'
-import {validate,clean} from '../src/monitor.js'
+import {validate,clean,analyse} from '../src/monitor.js'
 const env=process.env
 export default async function account(req,res){
- if(process.env.VERCEL_ENV==="production")return res.status(404).end()
+ if(process.env.VERCEL_ENV==="production"&&!commercial())return res.status(404).end()
  res.setHeader('Cache-Control','private, no-store')
  const fail=(code,message)=>res.status(code).json({error:message})
+ if(commercial()&&req.headers.origin!==env.APP_ORIGIN)return fail(403,'Invalid domain.')
  if(req.method!=='POST'||!req.headers.host||req.headers.origin!=='https://'+req.headers.host||req.headers['content-type']!=='application/json')return fail(403,'Invalid request.')
  const {action,email,password,venue,rows,updated}=req.body||{}
  if(!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY||!env.SUPABASE_SERVICE_ROLE_KEY)return fail(503,'Cloud accounts are not configured. Local tools remain available.')
@@ -21,17 +24,53 @@ export default async function account(req,res){
   if(!user.email_confirmed_at||!user.id)return fail(403,'Verified account required.')
   const owner_id=user.id,scope='owner_id=eq.'+encodeURIComponent(owner_id)
   const files='mr_backup?'+scope
-  if(action==='list')return res.json({files:await db(files+'&select=venue,updated')})
+  if(action==='connection'){
+   if(!available(owner_id).includes(req.body.provider))return fail(403,'Connection unavailable for this account.')
+   return res.json(await readConnection(owner_id,req.body.provider,req.body.documentId))
+  }
+  if(action==='list')return res.json({connections:available(owner_id),account:owner_id,files:await db(files+'&select=venue,updated')})
+  if(['share','revoke','members','shared'].includes(action)){
+   const {viewer}=req.body
+   if(action==='shared'){
+    const grants=await db('mr_viewers?viewer_id=eq.'+encodeURIComponent(owner_id)+'&select=owner_id,venue,mr_backup!inner(updated)')
+    return res.json({grants})
+   }
+   if(typeof venue!=='string'||!venue.trim()||venue.length>60)return fail(400,'Choose a saved venue.')
+   const grants='mr_viewers?'+scope+'&venue=eq.'+encodeURIComponent(clean(venue))
+   if(action==='members')return res.json({members:await db(grants+'&select=viewer_id')})
+   if(typeof viewer!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(viewer)||viewer.toLowerCase()===owner_id)return fail(400,'Enter a different verified account ID.')
+   if(action==='share')await db('mr_viewers',{owner_id,venue:clean(venue),viewer_id:viewer})
+   else await db(grants+'&viewer_id=eq.'+encodeURIComponent(viewer),undefined,'DELETE')
+   return res.json({ok:true})
+  }
+  if(action==='summary'){
+   const {owner}=req.body
+   if(typeof owner!=='string'||!/^[a-f0-9-]{36}$/i.test(owner)||typeof venue!=='string'||venue.length>60)return fail(400,'Choose a shared venue.')
+   const link='mr_viewers?viewer_id=eq.'+encodeURIComponent(owner_id)+'&owner_id=eq.'+encodeURIComponent(owner)+'&venue=eq.'+encodeURIComponent(clean(venue))
+   const file=(await db(link+'&select=mr_backup!inner(payload,updated)'))[0]?.mr_backup
+   if(!file)return fail(403,'Access unavailable.')
+   const data=validate(file.payload)
+   if(!data.every(r=>!r.sample&&clean(r.venue)===clean(venue)))return fail(400,'Invalid venue.')
+   return res.json({purchases:data.length,suppliers:new Set(data.map(r=>clean(r.vendor))).size,latest:data.map(r=>r.date).sort().at(-1),open:analyse(data).filter(f=>f.open).length})
+  }
   if(['read','remove','save'].includes(action)){
    if(typeof venue!=='string'||!venue.trim()||venue.length>60)return fail(400,'Select a venue.')
    const target=files+'&venue=eq.'+encodeURIComponent(clean(venue))
    if(action==='read')return res.json({rows:(await db(target+'&select=payload'))[0]?.payload})
    if(action==='remove'){
-    await db(target,undefined,'DELETE')
+    if(!updated)return fail(409,'Refresh before deleting.')
+    const key=env.SUPABASE_SERVICE_ROLE_KEY
+    const deleted=await request(env.SUPABASE_URL+'/rest/v1/'+target+'&updated=eq.'+encodeURIComponent(updated)+'&select=venue',{method:'DELETE',headers:{apikey:key,Authorization:'Bearer '+key,Prefer:'return=representation'}})
+    if(deleted.length!==1)return fail(409,'Backup changed. Refresh first.')
     return res.json({ok:true})
    }
   }
   let customer=(await db('mr_owner?'+scope+'&select=customer'))[0]?.customer
+  if(['checkout','portal'].includes(action)&&env.APP_ORIGIN!==req.headers.origin)return fail(403,'Billing is unavailable on this domain.')
+  if(action==='checkout'&&commercial()){
+   const price=await stripe('prices/'+encodeURIComponent(env.STRIPE_PRICE_ID))
+   if(!price.active||price.currency!=='aud'||!price.recurring||!price.livemode)return fail(503,'Subscription unavailable.')
+  }
   if(action==='checkout'&&!customer){
    customer=(await stripe('customers',{email:user.email},'owner-'+owner_id)).id
    await db('mr_owner',{owner_id,customer})

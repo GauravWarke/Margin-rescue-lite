@@ -47,12 +47,22 @@ export function mapHeaders(headerRow) {
   return map;
 }
 
+export function checkSource(rows){
+ rows[0].forEach((name,i)=>{
+   const key=name.toLowerCase().replace(/[^a-z]/g,'')
+   if((key.includes('currency')||key==='ccy')&&rows.slice(1).some(r=>r[i]?.trim().toUpperCase()!=='AUD'))
+     throw Error('Only AUD is supported. Check the currency on every row.')
+   if(key.includes('discount')&&rows.slice(1).some(r=>r[i]?.trim()&&!/^0(?:[.]0+)?%?$/.test(r[i].trim())))
+     throw Error('Check discounts first. Use net pack prices without a separate line discount column.')
+ })
+}
 export function parseInvoice(text, label = "Invoice", single=false, tax=null) {
   const rows = parseCSV(text);
   const errors = [];
   if (rows.length < 2) return { label, lines: [], errors: ["File needs a header row and at least one item row."] };
   if(rows.length>301 || rows[0].some(h=>/gst|tax/i.test(h)&&h.trim().toLowerCase()!=="gst_basis") || Object.values(HEADER_ALIASES).some(names=>rows[0].filter(h=>names.includes(h.trim().toLowerCase().replace(/[\s-]+/g,"_").replace(/[^a-z0-9_]/g,""))).length>1))
     return {label,lines:[],errors:["Use the template with one column per field and up to 300 items. Verify GST separately."]};
+  try{checkSource(rows)}catch(e){return {label,lines:[],errors:[e.message]}}
   const map = mapHeaders(rows[0]);
   const missing = ["item", "pack_size", "unit", "price"].filter((k) => map[k] === undefined);
   if (missing.length) {
@@ -416,6 +426,7 @@ export function suggestRoles(header){
 export function translateCSV(rows,roles){
  const header=rows[0],active=roles.filter(Boolean);
  if(!header||rows.length<2||rows.length>301||roles.length!==header.length||rows.some(r=>r.length!==header.length))throw Error('Check column counts and use 1 to 300 rows.');
+ checkSource(rows)
  if(new Set(active).size!==active.length||active.some(r=>!csvRoles.includes(r)))throw Error('Use each role only once.');
  if(header.some((h,i)=>/gst|tax/i.test(h)&&roles[i]!=='gst_basis'))throw Error('Map the GST field to GST basis. Use inc, ex or free on every row.');
  if(!['item','unit','pack_size'].every(k=>active.includes(k))||active.filter(k=>['unit_price','pack_price','line_total'].includes(k)).length!==1)throw Error('Select product, size, measure and exactly one price basis.');

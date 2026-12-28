@@ -38,7 +38,7 @@ function creditCase(events,date){
    claim={...e,posted:0,active:new Map(),used:new Set(),rejected:false}
    continue
   }
-  check(claim&&!claim.rejected)
+  check(claim&&(!claim.rejected||e.type==='Claim reversed'))
   const id=ref(e.ref)
   if(e.type==='Claim posted'){
    check(!claim.used.has(id),'Statement line already recorded.')
@@ -48,16 +48,43 @@ function creditCase(events,date){
    check(validText(e.reason,160)&&e.amount===undefined,'Enter a reason.')
    if(e.type==='Claim reversed'){
     check(claim.active.has(id),'Select an active statement line.')
+    claim.rejected=false;delete claim.closeReason
     claim.posted-=claim.active.get(id).amount
     claim.active.delete(id)
    }else{
-    check(e.type==='Claim rejected'&&!claim.posted,'Reverse posted amounts before rejecting.')
+    check(e.type==='Claim closed'||(e.type==='Claim rejected'&&!claim.posted),'Reverse posted amounts before rejecting.')
+    claim.closeReason=e.reason
     claim.rejected=true
    }
   }
  }
  if(claim)claim.balance=claim.rejected?0:claim.amount-claim.posted
  return claim
+}
+export const documentKey=r=>key(r.sample,clean(r.venue),clean(r.vendor),ref(r.ref))
+// Receipt evidence is independent of the claim ledger. Counts are cumulative.
+export function delivery(line){
+ const log=line.receipts
+ if(log===undefined)return null
+ check(Array.isArray(log)&&log.length>0&&log.length<=100,'Check the delivery history.')
+ let previous
+ for(const entry of log){
+   const {ordered,received,actor,evidence,at}=entry
+   check(Number.isSafeInteger(ordered)&&ordered>0&&ordered<=999999&&Number.isSafeInteger(received)&&received>=0&&received<=999999,'Enter whole packs ordered and received, including earlier deliveries.')
+   check(validText(actor,60)&&validText(evidence,100)&&typeof at==='string'&&Number.isFinite(Date.parse(at)),'Enter the reviewer and delivery reference.')
+   check(!previous||(previous.ordered===ordered&&previous.received<received&&Date.parse(previous.at)<=Date.parse(at)),'Enter the new total received after this delivery.')
+   previous=entry
+ }
+ const billed=line.b.ordered
+ const missing=Math.max(0,billed-previous.received)
+ return {...previous,billed,missing,held:missing*Math.round(line.b.price*100),pending:previous.received!==billed||previous.ordered!==billed}
+}
+export function receive(records,id,index,fields){
+ const next=structuredClone(records),r=next.find(x=>x.id===id),line=r?.lines[index]
+ check(r?.intake&&line&&!r.sample&&(!line.receipts||delivery(line).pending),'Choose an unchecked or pending purchase.')
+ check(/^[1-9]\d{0,5}$/.test(fields.ordered)&&/^(0|[1-9]\d{0,5})$/.test(fields.received),'Enter whole pack counts, including zero if nothing arrived.')
+ ;(line.receipts??=[]).push({ordered:Number(fields.ordered),received:Number(fields.received),actor:fields.actor.trim(),evidence:fields.evidence.trim(),at:new Date().toISOString()})
+ return validate(next)
 }
 export function validate(records){
  check(Array.isArray(records)&&records.length<=500)
@@ -73,7 +100,7 @@ export function validate(records){
     check(r.total>0&&r.discount<=r.subtotal&&r.total===r.subtotal+r.freight-r.discount&&r.lines.reduce((n,l)=>n+Math.round(l.b.price*100)*l.b.ordered,0)===r.subtotal,'Check saved invoice totals.')
   }
   ids.add(r.id)
-  const doc=key(r.sample,clean(r.venue),clean(r.vendor),ref(r.ref))
+  const doc=documentKey(r)
   check(!docs.has(doc),'Already saved this invoice reference for this venue and supplier.')
   docs.add(doc)
   const products=new Set()
@@ -109,7 +136,7 @@ export function validate(records){
       const doc=key(r.sample,clean(r.vendor),ref(e.ref))
       check(!statements.has(doc)&&!benefits.has(doc),'This supplier reference has already been recorded.')
       benefits.add(doc)
-    }else if(['Claim reversed','Claim rejected'].includes(e.type)){
+    }else if(['Claim reversed','Claim rejected','Claim closed'].includes(e.type)){
       // Validated by replay below.
     }else if(e.type==='Agreement'){
       check(Number.isSafeInteger(e.amount)&&e.amount>0&&validText(e.ref))
@@ -120,13 +147,26 @@ export function validate(records){
       benefits.add(id);verified=true
     }else {check(stages.includes(e.type));status=e.type}
    }
+   const receipt=delivery(l)
    const claim=creditCase(l.events,r.date)
+   check(!receipt||r.intake&&!r.sample,'Delivery checks require a saved purchase.')
+   check(!receipt?.pending||!claim&&!l.events.some(e=>kinds.includes(e.type)),'Resolve the delivery before recording a credit or recovery.')
    if(claim)for(const posting of claim.active.values()){
      const line=statements.get(key(r.sample,clean(r.vendor),ref(posting.ref)))
      line.used+=posting.amount
      check(line.used<=line.amount,'Combined allocations exceed the statement line.')
    }
   }
+ }
+ const byDocument=new Map(records.map(r=>[documentKey(r),r]))
+ for(const r of records)if(r.intake)for(const l of r.lines){
+   if(!l.a)continue
+   check(validText(l.priorRef,80),'Missing previous invoice reference.')
+   const prior=byDocument.get(documentKey({...r,ref:l.priorRef}))
+   check(prior&&prior.tax===r.tax&&prior.date===l.priorDate&&prior.lines.some(({b})=>
+     ['item','sku','size','unit','count','price','ordered','row'].every(k=>b[k]===l.a[k])&&
+     (b.grade||'')===(l.a.grade||'')&&clean(b.item)===clean(l.b.item)&&b.sku===l.b.sku&&clean(b.grade||'')===clean(l.b.grade||'')),
+     'Previous invoice evidence is missing or differs. Check the original backup.')
  }
  return records
 }
@@ -170,8 +210,10 @@ export function analyse(records){
    const status=l.events.filter(e=>e.type!=='Agreement').at(-1)?.type||'Detected'
    const claim=creditCase(l.events,r.date)
    const recovery=claim?.posted?{type:kinds[0],amount:claim.posted,ref:claim.ref}:l.events.find(e=>kinds.includes(e.type))
-   const entry={track:prior[0]?.track??findings.length,r,l,m,date:r.date,initial,previous,change,cumulative,consecutive,agreement,over,points,
-     tags:severity,status,recovery,claim,open:claim?claim.balance>0:!!severity.length&&!closed.includes(status)&&!recovery,
+   const receipt=delivery(l)
+   if(receipt?.pending)severity.push('Delivery under review')
+   const entry={receipt,track:prior[0]?.track??findings.length,r,l,m,date:r.date,initial,previous,change,cumulative,consecutive,agreement,over,points,
+     tags:severity,status,recovery,claim,open:receipt?.pending?true:claim?claim.balance>0:!!severity.length&&!closed.includes(status)&&!recovery,
      weekly:l.usage===null?null:(m.unitB-m.unitA)*l.usage}
    prior.push(entry)
    for(const s of [l.b,l.a??l.b])tracks.set(name(s),prior)
@@ -220,7 +262,7 @@ export function revise(records,r,l,fields){
   check(/^[1-9]\d{0,5}$/.test(fields.ordered),'Enter whole packs bought.')
   const price=cents(fields.price), ordered=Number(fields.ordered)
   if(price!==Math.round(l.b.price*100)||ordered!==l.b.ordered){
-   check(!l.events.length&&!records.some(x=>group(x)===group(r)&&x.date>r.date),'This purchase has later history or linked actions. Only weekly use can change.')
+   check(!l.receipts&&!l.events.length&&!records.some(x=>group(x)===group(r)&&x.date>r.date),'This purchase has later history or linked actions. Only weekly use can change.')
    bill.subtotal+=price*ordered-Math.round(l.b.price*100)*l.b.ordered
    bill.total=cents(fields.total)
    Object.assign(line.b,{price:price/100,ordered})
@@ -248,4 +290,19 @@ export function reconcile(rows,scope,text,actor){
    preview.push(doc+' → '+claim+' · '+f.l.b.item+' · A$'+(amount/100).toFixed(2)+' of A$'+(available/100).toFixed(2))
  }
  return {next:validate(next),preview}
+}
+
+// Keep each supplier and GST basis visible. Never net prices against credits.
+export function creditHistory(records,venue){
+ return analyse(records.filter(r=>!r.sample&&clean(r.venue)===clean(venue)))
+   .filter(f=>f.claim||f.recovery)
+   .sort((a,b)=>Number(!!b.claim?.balance)-Number(!!a.claim?.balance))
+}
+export function creditTimeline(events){
+ const amounts=new Map()
+ return events.filter(e=>e.type.startsWith('Claim ')).map(e=>{
+   if(e.type==='Claim posted')amounts.set(ref(e.ref),e.amount)
+   const value=e.type==='Claim reversed'?amounts.get(ref(e.ref)):e.amount
+   return [e.at.slice(0,10),e.type,e.ref,value?'A$'+(value/100).toFixed(2):'',e.reason,e.actor].filter(Boolean).join(' · ')
+ })
 }
