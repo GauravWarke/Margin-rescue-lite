@@ -46,3 +46,11 @@ if(process.env.VERCEL_ENV==='preview'||process.env.PRO_STUDIO==='1'){
 const notices = ['src/dm-sans-license.txt','src/fraunces-license.txt','src/ocr/LICENSE',
  ...readdirSync('public').filter(name=>name.endsWith('-license.txt')).map(name=>'public/'+name)]
 writeFileSync('public/licences.txt', [...new Set(notices.map(path=>readFileSync(path,'utf8')))].join('\n\n'))
+
+// Add the same optional guidance to generated tours and standalone pages.
+for(const file of ['walk.js','walk.css','models.js'])cpSync('src/'+file,'public/'+file)
+for(const name of ['index','coffee','products','lite','pro','teams','partners','coffee-compare','rescue']){
+ const path='public/'+name+'.html'
+ const html=readFileSync(path,'utf8')
+ writeFileSync(path,html.replace('</head>','<link rel="stylesheet" href="walk.css"><script type="module" src="walk.js"></script></head>'))
+}
