@@ -19,7 +19,7 @@ export function latestRows(records){
    seen.add(f.track)
    const {r,l,m}=f
    rows.push({venue:r.venue,vendor:r.vendor,item:l.b.item,unit:m.displayUnit,date:r.date,ref:r.ref,
-     old:l.a===null?null:m.unitA,price:m.unitB,use:l.usage,id:JSON.stringify([r.id,r.lines.indexOf(l),r.date,m.unitB])})
+     posted:f.claim?.posted||0,old:l.a===null?null:m.unitA,price:m.unitB,use:l.usage,id:JSON.stringify([r.id,r.lines.indexOf(l),r.date,m.unitB])})
  }
  return rows
 }
@@ -137,12 +137,18 @@ export function suite(){
      }
      root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{model.cost=null;chosen=rises[b.dataset.pick].id;again();get('.units').focus()})
    }else if(page==='teams'){
+     const checks=example?[]:analyse(records.filter(r=>!r.sample&&clean(r.venue)===venue)).filter(f=>f.receipt?.pending)
      const all=rows.filter(r=>r.old!==null&&r.price>r.old)
      rises.push(...manualTasks.filter(r=>r.scope===scope))
      work.innerHTML=`<header><div><small>Teams / Shift control</small><h2>Venue handover</h2></div>${selector}</header>
      <div class="places">${venues.map(([key,name],i)=>`<button data-place="${i}" aria-pressed="${key===venue}">${escape(name)} · ${all.filter(r=>clean(r.venue)===key&&task(r).stage!==2).length+manualTasks.filter(r=>r.scope===(example?'demo:':'local:')+key&&task(r).stage!==2).length} open</button>`).join('')}</div>
      <form class="newTask"><input required aria-label="New review" maxlength="90" placeholder="What needs checking?"><button>+ Add review</button></form>
      <div class="lanes">${names.map((name,n)=>`<section><h3>${name} · ${rises.filter(r=>task(r).stage===n).length}</h3>${rises.map((r,i)=>task(r).stage!==n?'':`<article data-taskrow="${i}"><b>${escape(r.item)}</b><p>${r.scope?"Manual review":escape(r.vendor)+" · "+pct((r.price/r.old-1)*100)}</p><label>Reviewer<input maxlength="60" value="${escape(task(r).owner)}" placeholder="Name"></label><label>Status<select>${names.map((s,j)=>'<option '+(j===n?'selected':'')+'>'+s+'</option>').join('')}</select></label></article>`).join('')||''}</section>`).join('')}</div>`
+     if(checks.length)get('.newTask').insertAdjacentHTML('beforebegin','<details><summary>Delivery checks · '+checks.length+'</summary>'+checks.map(({l,r,receipt},i)=>'<p>'+escape(l.b.item)+' · '+escape(r.ref)+' · '+(receipt.missing?cash(receipt.held/100)+' under review':'Quantity mismatch')+' <a href="#ledger" data-receipt="'+i+'">Check delivery</a></p>').join('')+'</details>')
+     root.querySelectorAll('[data-receipt]').forEach(link=>link.onclick=()=>{
+       const f=checks[Number(link.dataset.receipt)]
+       root.dispatchEvent(new CustomEvent('receipt-review',{detail:{id:f.r.id,index:f.r.lines.indexOf(f.l)}}))
+     })
      get('.newTask').onsubmit=e=>{
        e.preventDefault()
        const item=get('.newTask input').value.trim()
@@ -211,6 +217,7 @@ export function suite(){
      root.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{venue=venues[b.dataset.place][0];again()})
      root.querySelectorAll('[data-taskrow]').forEach(card=>{
        const row=rises[card.dataset.taskrow],name=card.querySelector('input'),status=card.querySelector('select')
+       if(row.posted)card.insertAdjacentHTML('beforeend','<p>Posted credit '+cash(row.posted/100)+'</p>')
        card.insertAdjacentHTML('beforeend',`<label>Due date<input type="date" value="${deadlines.get(row.id)||''}"></label>`)
        card.querySelector('[type=date]').onchange=e=>{deadlines.set(row.id,e.target.value);applyFilter()}
        name.onchange=()=>{if(filter!=='free')applyFilter()}
@@ -230,7 +237,7 @@ export function suite(){
      applyFilter()
    }else{
      const name=venue?venues.find(([key])=>key===venue)[1]:draftTitle||'Weekly review'
-     const lines=rises.map(r=>[r.item,r.vendor,r.date,r.ref,estimate(r)===null?'Usage missing':cash(estimate(r))+'/week',names[task(r).stage]].join(' · '))
+     const lines=rises.map(r=>[r.item,r.vendor,r.date,r.ref,estimate(r)===null?'Usage missing':cash(estimate(r))+'/week',names[task(r).stage],task(r).owner,deadlines.get(r.id),r.posted?'Posted credit '+cash(r.posted/100):''].filter(Boolean).join(' · '))
      work.innerHTML=`<header><div><small>Partners / Advisory</small><h2>The weekly brief.</h2></div><button class="export">Download brief ↓</button></header>
      <div class="casebook"><aside><label>Find a venue<input class="search" type="search" value="${escape(query)}"></label>${venues.map(([key,n],i)=>`<button data-client="${i}" aria-pressed="${key===venue}">${escape(n)}</button>`).join('')}<p>Local venues only. Client accounts are not connected.</p></aside>
      <article><small>${example?'EXAMPLE · ':''}CONFIDENTIAL · AUD</small><h2>${escape(name)}</h2><p>${rises.length?rises.length+' increases · '+known.length+' estimated · '+(known.length?cash(total)+'/week':'Usage needed'):''}</p>

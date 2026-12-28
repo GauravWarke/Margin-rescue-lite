@@ -93,3 +93,18 @@ const live={...process.env,VERCEL_ENV:'production',MR_COMMERCIAL:'enabled',STRIP
 assert.equal(commercial(live),true)
 for(const key of ['MR_COMMERCIAL','APP_ORIGIN','SUPABASE_URL','STRIPE_WEBHOOK_SECRET','STRIPE_SECRET_KEY','STRIPE_PRICE_ID','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY'])assert.equal(commercial({...live,[key]:''}),false)
 assert.equal(commercial({...live,VERCEL_ENV:'preview'}),false)
+
+// Summary-only viewer grants never authorise financial edits or another venue.
+assert.equal((await call(owner,'share',{viewer})).code,200)
+assert.equal((await call(viewer,'summary',{owner,venue:'West',role:'owner'})).value.purchases,1)
+assert.equal((await call(viewer,'read',{owner,owner_id:owner})).value.rows,undefined)
+assert.equal((await call(viewer,'summary',{owner:viewer})).code,403)
+assert.equal((await call(viewer,'summary',{owner,venue:'East'})).code,403)
+await call(viewer,'revoke',{owner_id:owner,viewer:owner})
+assert.equal((await call(viewer,'summary',{owner})).code,200)
+const signedOut=response()
+await account({method:'POST',headers:{origin,host:'test.invalid','content-type':'application/json'},body:{action:'summary',owner,venue:'West'}},signedOut)
+assert.equal(signedOut.code,401)
+await call(owner,'revoke',{viewer})
+assert.equal((await call(viewer,'summary',{owner})).code,403)
+console.log('Mock summary boundaries, owner spoofing and revocation passed')

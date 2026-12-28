@@ -42,3 +42,26 @@ for(const [i,x] of [[0,'Other'],[1,'B-2'],[2,'31/02/2026'],[4,'-1'],[5,'3e2'],[6
  const changed=[...entry];changed[i]=x
  assert.throws(()=>xeroBill([headings,entry,changed]))
 }
+
+import {receive,withEvent} from '../src/monitor.js'
+const order=purchase({...bill,total:'800'},[{...coffee,ordered:'20',price:'40'}],[])
+const receipt=(data,received)=>receive(data,order.id,0,{ordered:'20',received,actor:'Reviewer',evidence:'Note '+received})
+const pending=receipt([order],'18')
+const line=analyse(validate(JSON.parse(JSON.stringify(pending))))[0]
+assert.equal(line.receipt.held,8000)
+assert.equal(line.open,true)
+assert.equal(line.recovery,undefined)
+assert.equal(line.weekly,null)
+assert.throws(()=>receipt(pending,'18'))
+assert.throws(()=>receipt(pending,'-1'))
+assert.throws(()=>receipt(pending,'19.5'))
+assert.throws(()=>withEvent(pending,order.id,0,{type:'Claim opened',actor:'Reviewer',ref:'DOC',amount:8000,checked:true,due:'2027-01-01'}))
+const closed=analyse(receipt(receipt(pending,'19'),'20'))[0]
+assert.equal(closed.open,false)
+assert.equal(closed.receipt.held,0)
+assert.equal(closed.l.receipts.length,3)
+assert.equal(closed.claim,null)
+assert.equal(closed.recovery,undefined)
+assert.equal(closed.r.total,80000)
+assert.equal(closed.l.events.length,0)
+console.log('F07 split deliveries and zero recovery passed')

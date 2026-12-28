@@ -62,6 +62,30 @@ function creditCase(events,date){
  return claim
 }
 export const documentKey=r=>key(r.sample,clean(r.venue),clean(r.vendor),ref(r.ref))
+// Receipt evidence is independent of the claim ledger. Counts are cumulative.
+export function delivery(line){
+ const log=line.receipts
+ if(log===undefined)return null
+ check(Array.isArray(log)&&log.length>0&&log.length<=100,'Check the delivery history.')
+ let previous
+ for(const entry of log){
+   const {ordered,received,actor,evidence,at}=entry
+   check(Number.isSafeInteger(ordered)&&ordered>0&&ordered<=999999&&Number.isSafeInteger(received)&&received>=0&&received<=999999,'Enter whole packs ordered and received, including earlier deliveries.')
+   check(validText(actor,60)&&validText(evidence,100)&&typeof at==='string'&&Number.isFinite(Date.parse(at)),'Enter the reviewer and delivery reference.')
+   check(!previous||(previous.ordered===ordered&&previous.received<received&&Date.parse(previous.at)<=Date.parse(at)),'Enter the new total received after this delivery.')
+   previous=entry
+ }
+ const billed=line.b.ordered
+ const missing=Math.max(0,billed-previous.received)
+ return {...previous,billed,missing,held:missing*Math.round(line.b.price*100),pending:previous.received!==billed||previous.ordered!==billed}
+}
+export function receive(records,id,index,fields){
+ const next=structuredClone(records),r=next.find(x=>x.id===id),line=r?.lines[index]
+ check(r?.intake&&line&&!r.sample&&(!line.receipts||delivery(line).pending),'Choose an unchecked or pending purchase.')
+ check(/^[1-9]\d{0,5}$/.test(fields.ordered)&&/^(0|[1-9]\d{0,5})$/.test(fields.received),'Enter whole pack counts, including zero if nothing arrived.')
+ ;(line.receipts??=[]).push({ordered:Number(fields.ordered),received:Number(fields.received),actor:fields.actor.trim(),evidence:fields.evidence.trim(),at:new Date().toISOString()})
+ return validate(next)
+}
 export function validate(records){
  check(Array.isArray(records)&&records.length<=500)
  const ids=new Set(),docs=new Set(),benefits=new Set(),statements=new Map()
@@ -123,7 +147,10 @@ export function validate(records){
       benefits.add(id);verified=true
     }else {check(stages.includes(e.type));status=e.type}
    }
+   const receipt=delivery(l)
    const claim=creditCase(l.events,r.date)
+   check(!receipt||r.intake&&!r.sample,'Delivery checks require a saved purchase.')
+   check(!receipt?.pending||!claim&&!l.events.some(e=>kinds.includes(e.type)),'Resolve the delivery before recording a credit or recovery.')
    if(claim)for(const posting of claim.active.values()){
      const line=statements.get(key(r.sample,clean(r.vendor),ref(posting.ref)))
      line.used+=posting.amount
@@ -183,8 +210,10 @@ export function analyse(records){
    const status=l.events.filter(e=>e.type!=='Agreement').at(-1)?.type||'Detected'
    const claim=creditCase(l.events,r.date)
    const recovery=claim?.posted?{type:kinds[0],amount:claim.posted,ref:claim.ref}:l.events.find(e=>kinds.includes(e.type))
-   const entry={track:prior[0]?.track??findings.length,r,l,m,date:r.date,initial,previous,change,cumulative,consecutive,agreement,over,points,
-     tags:severity,status,recovery,claim,open:claim?claim.balance>0:!!severity.length&&!closed.includes(status)&&!recovery,
+   const receipt=delivery(l)
+   if(receipt?.pending)severity.push('Delivery under review')
+   const entry={receipt,track:prior[0]?.track??findings.length,r,l,m,date:r.date,initial,previous,change,cumulative,consecutive,agreement,over,points,
+     tags:severity,status,recovery,claim,open:receipt?.pending?true:claim?claim.balance>0:!!severity.length&&!closed.includes(status)&&!recovery,
      weekly:l.usage===null?null:(m.unitB-m.unitA)*l.usage}
    prior.push(entry)
    for(const s of [l.b,l.a??l.b])tracks.set(name(s),prior)
@@ -233,7 +262,7 @@ export function revise(records,r,l,fields){
   check(/^[1-9]\d{0,5}$/.test(fields.ordered),'Enter whole packs bought.')
   const price=cents(fields.price), ordered=Number(fields.ordered)
   if(price!==Math.round(l.b.price*100)||ordered!==l.b.ordered){
-   check(!l.events.length&&!records.some(x=>group(x)===group(r)&&x.date>r.date),'This purchase has later history or linked actions. Only weekly use can change.')
+   check(!l.receipts&&!l.events.length&&!records.some(x=>group(x)===group(r)&&x.date>r.date),'This purchase has later history or linked actions. Only weekly use can change.')
    bill.subtotal+=price*ordered-Math.round(l.b.price*100)*l.b.ordered
    bill.total=cents(fields.total)
    Object.assign(line.b,{price:price/100,ordered})

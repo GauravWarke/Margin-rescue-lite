@@ -2,7 +2,7 @@ import {suite} from './suite.js'
 import {profiles,directory,reviewHistory,reviewSchedule} from './workspace.js'
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
-import {creditTimeline,reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
+import {receive,creditTimeline,reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
 import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
@@ -888,6 +888,21 @@ $('applyDefaults').onclick=()=>{
  $('defaultStatus').textContent='Applied for this tab. New purchases and comparisons use this venue. Choose a venue for supplier suggestions from saved purchases. Existing records stay unchanged.'
  historyView()
 }
+$('teams').addEventListener('receipt-review',e=>{
+ const record=records.find(r=>!r.sample&&r.id===e.detail.id)
+ if(!record)return
+ watchTab='trends'
+ syncWatch(seriesId(record))
+ const match=analyse(records.filter(r=>seriesId(r)===seriesId(record))).findIndex(f=>f.r===record&&f.l===record.lines[e.detail.index])
+ if(match<0)return
+ requestAnimationFrame(()=>{
+   if($('ledger').hidden)return
+   const list=$('history')
+   for(let i=30;i<=match;i+=30)list.querySelector(':scope > button')?.click()
+   const row=list.querySelectorAll('.watchRow')[match]
+   if(row){row.open=true;row.querySelector('summary').focus()}
+ })
+})
 $('pro').addEventListener('credit-review',e=>{
  const record=records.find(r=>!r.sample&&r.id===e.detail.id)
  if(!record)return
@@ -941,6 +956,8 @@ function historyView(){
    panel.append(bodyLine(bill.source+' · '+bill.date+' · '+amount(bill.subtotal)+' goods + '+amount(bill.freight)+' freight − '+amount(bill.discount)+' discount = '+amount(bill.total)),el('a',{class:'btn ghost',href:'#purchase',text:'Record next purchase →'}))
  }
  if(all.length&&all.every(f=>f.l.a===null)&&watchTab!=='benefits')$('watchHint').textContent='Waiting for next purchase. Use a newer bill from this supplier to compare.'
+ const held=all.filter(f=>f.receipt?.pending)
+ if(held.length&&['trends','alerts'].includes(watchTab))$('watchHint').textContent=held.length+' delivery checks open · '+amount(held.reduce((n,f)=>n+f.receipt.held,0))+' in missing packs at invoice prices before discounts. Separate from credits and weekly changes.'
  const cases=all.filter(f=>f.claim)
  if(watchTab==='claims'){
    if(cases.length)list.append(importCredits(cases[0].r))
@@ -957,14 +974,14 @@ function historyView(){
    for(const f of view.slice(shown,shown+30)){
      const {r,l,m,recovery}=f
      if(l.a===null){
-       list.append(el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · Starting price'}),
+       list.append(el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · Starting price'+(f.receipt?.pending?' · '+deliveryLabel(f.receipt):'')}),
           el('span',{text:r.date+' · '+r.ref+' · '+unitMoney(m.unitB)+'/'+m.displayUnit})),
           bodyLine(l.b.ordered+' pack(s) bought · '+l.b.count+' × '+l.b.size+' '+l.b.unit+' · '+money(l.b.price)+' per pack · Source row '+l.b.row),
-          bodyLine('First purchase. No earlier price to compare.'),correction(f)))
+          bodyLine('First purchase. No earlier price to compare.'),receiving(f),correction(f)))
        continue
      }
      const tag=f.tags.join(' · ')||'Price check'
-     const sub=f.claim?caseLabel(f.claim):recovery?(recovery.type===kinds[0]?'Unverified credit':recovery.type)+' · '+amount(recovery.amount)+' · '+recovery.ref:
+     const sub=f.receipt?.pending?deliveryLabel(f.receipt):f.claim?caseLabel(f.claim):recovery?(recovery.type===kinds[0]?'Unverified credit':recovery.type)+' · '+amount(recovery.amount)+' · '+recovery.ref:
        tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
      const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+pctText(m.pct)}),
        el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)+' · Check the maths'})))
@@ -1070,7 +1087,40 @@ function caseForm(card,{claim:c,r,l}){
    }catch(e){msg.textContent=e.message;submit.disabled=false}
  }
 }
+function receiving(f){
+ const {r,l,receipt:d}=f
+ if(!r.intake||r.sample||f.claim||f.recovery)return null
+ const panel=el('details',{},el('summary',{text:d?.pending?'Delivery under review':d?'Delivery checked':'Check delivery'}))
+ panel.open=!!d?.pending
+ panel.append(bodyLine(l.b.ordered+' invoiced at '+money(l.b.price)+' per pack · '+r.ref))
+ for(const e of l.receipts||[])panel.append(bodyLine(e.at.slice(0,10)+' · '+e.actor+' · '+e.evidence+' · '+e.received+' received of '+e.ordered+' ordered'))
+ if(d&&!d.pending){panel.append(bodyLine('Delivery complete. No credit created.'));return panel}
+ if(d)panel.append(bodyLine(deliveryLabel(d)+' · Excluded from recoveries.'))
+ const inputs={}
+ for(const [name,label] of [['ordered','Packs ordered'],['received','Total packs received so far'],['actor','Checked by'],['evidence','Delivery note or evidence reference']]){
+   const input=inputs[name]=el('input',{maxlength:name==='actor'?60:100})
+   if(name==='ordered'){input.value=d?.ordered??l.b.ordered;input.readOnly=!!d}
+   if(['ordered','received'].includes(name))input.inputMode='numeric'
+   panel.append(el('label',{},label,input))
+ }
+ const msg=el('p',{role:'status'})
+ const button=el('button',{type:'button',text:d?'Record later delivery':'Record delivery check',onclick:async()=>{
+   button.disabled=true
+   try{
+     if(!records.includes(r))throw Error('Reopen the latest purchase.')
+     await persist(receive(records,r.id,r.lines.indexOf(l),Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))))
+     historyView();note('Delivery check saved. No money posted.')
+   }catch(e){msg.textContent=e.message;button.disabled=false}
+ }})
+ panel.append(button,msg)
+ return panel
+}
+function deliveryLabel(d){
+ return d.missing?d.missing+' missing · '+amount(d.held)+' under review':'Order and invoice differ · under review'
+}
 function expandFinding(card,f){
+ const receiptPanel=receiving(f)
+ if(receiptPanel)card.append(receiptPanel)
  card.append(correction(f))
  const {r,l,m,agreement}=f
  const rate=x=>unitMoney(x)+'/'+m.displayUnit
@@ -1089,6 +1139,7 @@ function expandFinding(card,f){
    card.append(el('button',{text:'Draft enquiry',onclick:()=>{draft.hidden=false;draft.focus()}}),draft)
  }
  if(l.events.length&&!f.claim)card.append(el('ul',{},...l.events.map(e=>el('li',{text:e.at.slice(0,10)+' · '+e.type+(e.amount?' · '+amount(e.amount)+' · '+e.ref:'')}))))
+ if(f.receipt?.pending)return
  if(f.claim||!f.recovery)caseForm(card,f)
  if(f.recovery||f.claim)return
  const select=el('select',{'aria-label':'Update finding'}),value=el('input',{inputmode:'decimal',placeholder:'AUD amount'}),doc=el('input',{maxlength:100,placeholder:'Document reference'})
@@ -3128,7 +3179,7 @@ function setupPurchase(){
      if(mapping)billMaps.set(key,mapping)
      if(state.sample){$('results').hidden=true;clearQuote()}
      watchTab='trends';syncWatch(seriesId(record))
-     reset();visit('ledger');note('Purchase recorded · '+record.ref)
+     reset();visit('ledger');note('Purchase recorded · '+record.ref+' · Open a line to check delivery.')
    }catch(e){invalidate();check.textContent=e.message}
  }
  reset()
