@@ -101,6 +101,7 @@ function run(a, b, sample, jump=true, manualTax=null) {
 }
 
 $('askStart').onclick=()=>$('askGuide').click();
+$('newGuide').onclick=()=>$('startGuide').showModal();
 $('openGuide').onclick=()=>{$('coach').close();$('startGuide').showModal()};
 $('startGuide').onclick=event=>{
   if(event.target.closest('a'))$('startGuide').close();
@@ -2089,7 +2090,7 @@ for(const [name,summary,[entry],path] of sections){
 function sectionNav(next,data){
  $('viewResults').hidden=!data
  $('viewResults').textContent=state.sample?'View sample results →':'View Invoice Results →'
- $('resumeWork').textContent=state.sample&&data?'Resume work · Sample open':'Resume work'
+ $('resumeWork').textContent=state.sample&&data?'Resume example':'Resume work'
  const active=sections.findIndex(([, ,pages])=>pages.includes(next))
  const group=sections[active]?.[2]||[]
  const purchases=group.includes('compare')
@@ -2162,7 +2163,7 @@ function focusPage(node){
 const smallLanding=matchMedia('(max-width: 760px)')
 function placeHelp(){
  const help=$('askGuide')
- if(Object.hasOwn(landing,screenName)&&smallLanding.matches)$('askStart').after(help)
+ if(Object.hasOwn(landing,screenName))$('askStart').after(help)
  else if(['simulate','purchase','insights','ledger','shift'].includes(screenName))$('crumbs').append(help)
  else if(help.parentNode!==document.body)document.body.append(help)
 }
@@ -2613,7 +2614,7 @@ function updateChatMode(){
  status.textContent=geminiEnabled?'GEMINI':'LOCAL GUIDE';
  cloud.textContent=geminiEnabled?'Use local guide':'Use Gemini';
  cloudNote.textContent=geminiEnabled
-  ?'Sending a question shares up to four recent questions and this page’s name with Google. Leave out private details.'
+  ?'Google receives up to four recent questions and the page name. Omit private details.'
   :'Local guide only. Questions stay on this device.';
 }
 cloud.onclick=()=>{geminiEnabled=!geminiEnabled;questions=[];flight?.abort();updateChatMode()};
@@ -2624,7 +2625,7 @@ fetch('/api/ready',{cache:'no-store',credentials:'same-origin',signal:AbortSigna
    geminiEnabled=ready;
    cloud.hidden=!ready;
    updateChatMode();
-   if(!ready)cloudNote.textContent='Gemini is unavailable. Questions stay on this device.';
+   if(!ready)cloudNote.textContent='Questions stay on this device.';
  });
 async function cloudReply(question){
  const next=[...questions,question].slice(-4);
@@ -2704,7 +2705,7 @@ async function respond(t){
 }
 if(idx>=0){go.href='#'+intents[idx][2];go.textContent='Open '+routes[intents[idx][2]]+' →';go.hidden=false}
 }
-for(const label of ['How do I compare invoices?','Show my shift summary','How much should I charge?','How do I log waste?']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>respond(label);topics.append(b)}
+for(const label of ['How do I compare invoices?','Show my shift summary','How much should I charge?','How do I log waste?']){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{el('questionIdeas').open=false;ask.querySelector('input').focus();respond(label)};topics.append(b)}
 ask.onsubmit=e=>{e.preventDefault();if(ask.dataset.busy)return;const input=ask.querySelector('input'),t=input.value.trim();if(t&&!ask.dataset.busy){input.value='';respond(t)}};
 })();
 

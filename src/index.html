@@ -11,7 +11,7 @@
 <body>
 <div class="rail" aria-hidden="true"><i id="reading"></i></div>
 <dialog id="suiteMenu"><form method="dialog"><button aria-label="Close products">×</button></form><h2>Margin Rescue</h2><p>Business tools · Pro, Teams and Partners are previews.</p>
-<a href="#shelf">Lite · Business tools</a><a href="#pro">Pro · Price movements</a><a href="#teams">Teams · Venue reviews</a><a href="#partners">Partners · Review briefs</a><p>Personal tools · Separate from business records</p><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a><a href="products.html" target="_blank" rel="noopener">Products and pricing ↗</a></dialog>
+<a href="#shelf">Lite · Business tools</a><a href="#pro">Pro · Price movements</a><a href="#teams">Teams · Venue reviews</a><a href="#partners">Partners · Review briefs</a><p>Personal tools · Separate from business records</p><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗︎</a><a href="products.html" target="_blank" rel="noopener">Products and pricing ↗</a></dialog>
 <dialog id="resumeBox" aria-labelledby="resumeTitle">
 <form method="dialog"><button aria-label="Close resume menu">Close</button></form>
 <h2 id="resumeTitle">Resume work</h2>
@@ -27,20 +27,21 @@
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
 <a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue</span></a>
-<nav aria-label="Main"><button type="button" id="suiteOpen" aria-haspopup="dialog">Products</button><a href="#shelf">Tools</a><button id="askStart">Ask Rescue</button><a class="companion" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
+<nav aria-label="Main"><button type="button" id="suiteOpen" aria-haspopup="dialog">Products</button><a href="#shelf">Tools</a><button id="askStart">Ask Rescue</button><a class="companion" href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗︎</a></nav>
 <a class="upload" href="#shift">Business Overview <span aria-hidden="true">→</span></a>
 </header>
 <section class="splash" aria-label="Illustrative supplier price changes">
 <div class="intro">
-<span class="eyeline">Lite · For independent food businesses</span>
-<h1>Your supplier costs are changing.<br><em>Are your margins keeping up?</em></h1>
-<p>Spot supplier price rises, see what they cost each week and decide what to charge.</p>
+<span class="eyeline">For cafés, bakeries &amp; food shops</span>
+<h1>Spot supplier<br><em>price rises.</em></h1>
+<p>Compare two invoices to see what changed and what it costs each week.</p>
 <div class="startOptions">
 <button id="btn-sample">Try an example <span>→</span></button>
 <a href="#purchases">Check a purchase</a>
-<button type="button" id="resumeWork" aria-haspopup="dialog">Resume work</button>
 </div>
-<small>Free to try · No account needed · Files processed on your device</small>
+<div class="homeLinks"><button type="button" id="resumeWork" aria-haspopup="dialog">Resume work</button><button id="newGuide" aria-haspopup="dialog">New here? View guide</button>
+</div>
+<small>Free · No sign-up · Files stay on your device</small>
 </div>
 <div class="displayCase">
 <div class="counter" aria-hidden="true"><svg class="aroma" viewBox="0 0 120 110"><path d="M24 107 C-10 68 65 60 25 9"/><path d="M58 107 C20 65 98 47 53 3"/><path d="M94 108 C55 70 128 53 90 18"/></svg><div class="mug"></div></div>
@@ -78,7 +79,7 @@
 <div class="footerGrid">
 <div><strong>Margin Rescue Lite™</strong><p>Supplier costs and pricing for independent food businesses.</p><a href="#home">Back to top ↑</a></div>
 <nav aria-label="Product" id="footerProduct"><b>Product</b></nav>
-<nav aria-label="Resources"><b>Resources</b><a href="#how">Coffee cost example</a><button id="footerSample">Try an example</button><a href="#methods">Calculation methods</a><a href="#resources">FAQs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a></nav>
+<nav aria-label="Resources"><b>Resources</b><a href="#how">Coffee cost example</a><button id="footerSample">Try an example</button><a href="#methods">Calculation methods</a><a href="#resources">FAQs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗︎</a></nav>
 <nav aria-label="Support and legal"><b>Support &amp; legal</b><button class="feedbackOpen" aria-haspopup="dialog">Give feedback</button><a href="#privacy">Privacy</a><button class="legalLink" aria-haspopup="dialog">Terms &amp; licence</button><a href="#settings">Data &amp; business settings</a></nav>
 </div>
 <nav class="productFamily" aria-label="Margin Rescue products">
@@ -516,16 +517,18 @@
   <p id="reviewNotice" role="status"></p>
 </dialog>
 <dialog id="coach" aria-labelledby="coachTitle">
-  <header class="coachHeader"><span class="coachBrand">Rescue assistant</span><form method="dialog"><button class="btn ghost" aria-label="Close assistant">Close</button></form></header>
-  <h2 id="coachTitle" tabindex="-1">Hi, how can I help you?</h2>
-  <button class="btn ghost" id="openGuide">Guide me step by step →</button><p class="coachSuggestions">Try asking</p>
-  <div id="topics" aria-label="Suggested questions"></div>
+  <header class="coachHeader"><h2 id="coachTitle" tabindex="-1">Ask Rescue</h2><form method="dialog"><button class="btn ghost" aria-label="Close assistant">Close</button></form></header>
+
   <div id="coachReply" role="log" aria-live="polite"></div>
   <a id="goTopic" hidden></a>
+  <form id="question"><input aria-describedby="cloudStatus" aria-label="Ask a question" placeholder="Ask here…" maxlength="200" required><button class="btn primary">Send</button></form>
   <div class="chatMode"><small role="status">Connecting…</small>
     <button type="button" hidden id="cloudChoice">Use local guide</button></div>
   <p id="cloudStatus">Checking Gemini availability…</p>
-  <form id="question"><input aria-describedby="cloudStatus" aria-label="Ask a question" placeholder="Ask Rescue…" maxlength="200" required><button class="btn primary">Send</button></form>
+  <div class="helpOptions">
+    <button id="openGuide" aria-haspopup="dialog">New here? Step-by-step guide</button>
+    <details id="questionIdeas"><summary>Example questions</summary><div id="topics" aria-label="Suggested questions"></div></details>
+  </div>
   <div id="nebHelp" hidden><p id="nebNote"></p><button type="button" class="btn ghost" id="nebAsk">Send topic to Nebius</button></div></dialog>
 <dialog id="startGuide" aria-labelledby="guideHeading">
   <form method="dialog"><button class="btn ghost">Close</button></form>
