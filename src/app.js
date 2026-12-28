@@ -662,6 +662,7 @@ function scenario(){
 for(const id of ['sales','cost','reverse'])$(id).oninput=scenario;
 const local=location.origin==='http://127.0.0.1:8765';
 const watchKey='margin-rescue.price-monitor.1'
+const billMaps=new Map()
 let records=[],savedCopy=null,watchTab='alerts'
 const note=t=>{
  $('notice').textContent=t
@@ -723,7 +724,9 @@ async function persist(next,remember=savedCopy!==null){
    }finally{busy=false}
  }
  if(!next.length||records.some(r=>!next.some(n=>n.id===r.id)))drawSuite=suite()
+ if(records.some(r=>!next.some(n=>n.id===r.id)))billMaps.clear()
  records=next
+ $('intake').dispatchEvent(new Event('historyUpdated'))
 }
 function refreshDirectory(){
  for(const [place,source] of [['venue','vendor'],['billVenue','billVendor']]){
@@ -760,7 +763,7 @@ function syncWatch(select){
  const prior=$('priorPrices'),oldId=prior.value
  prior.replaceChildren(new Option('Upload two CSV files',''),...[...real.values()].map(r=>new Option(scopeLabel(r)+' · through '+r.date,r.id)))
  if([...real.values()].some(r=>r.id===oldId))prior.value=oldId
- else if(oldId)usePrior(true)
+ else if(oldId)usePrior()
  $('priorPanel').hidden=!real.size
  $('storage').textContent=savedCopy===null?'Private session · Reloading clears this monitor. Use Business settings to keep your history.':'Saved in this browser only · Export a backup before changing devices.'
  $('storageState').textContent=savedCopy===null?'Session only':'Saved on this device';
@@ -772,6 +775,11 @@ function usePrior(keep=false){
  const chosen=$('priorPrices').value
  let src,error
  try{src=reference(records,chosen)}catch(e){error=e.message;$('priorPrices').value=''}
+ if(state.prior&&!state.sample){
+   state.result=state.prior=null
+   state.decisions={};state.usage={};state.open.clear()
+   $('draft').value=''
+ }
  resetSlot('a',keep===true)
  $('file-a').value='';$('name-a').textContent='Choose a CSV file'
  $('file-a').closest('.drop').hidden=!!src
@@ -810,7 +818,7 @@ $('remember').onclick=async ()=>{
 }
 $('erase').onclick=async ()=>{
  if(!confirm('Delete all monitor history, agreements and recoveries for every venue in this browser?'))return
- try{await persist([],false);syncWatch();note('Monitor cleared. Reload to clear the active comparison.')}catch(e){note(e.message)}
+ try{await persist([],false);syncWatch();note('Monitor cleared. Saved comparisons cleared.')}catch(e){note(e.message)}
 }
 $('exportLog').onclick=()=>deskDownload('cost-monitor.json',backup(records))
 $('restoreLog').onclick=()=>$('watchFile').click()
@@ -856,7 +864,7 @@ async function commitRestore(replace){
  pendingRestore=null
  reviewBox.close()
  if(backup(records)!==pending.before||savedCopy!==pending.saved||storageError)return note('History or storage changed. Reload and review the backup again.')
- try{await persist(next);if(replace)drawSuite=suite()}catch{return note('Restore failed. Check other tabs and available storage before retrying.')}
+ try{await persist(next);if(replace){drawSuite=suite();billMaps.clear()}}catch{return note('Restore failed. Check other tabs and available storage before retrying.')}
  if($('priorPrices').value){$('priorPrices').value='';usePrior()}
  syncWatch()
  note(replace?'History replaced from backup.':pending.plan.additions.length+(pending.plan.additions.length===1?' record':' records')+' added. Existing history kept.')
@@ -2907,6 +2915,12 @@ function setupPurchase(){
  <button class="btn ghost" id="clearBill">Clear entry</button>
  </div></div>`
  const list=$('billItems'),check=$('billCheck'),preview=$('billPreview'),status=$('readStatus')
+ let pendingMap=null,recalledScope=null
+ const scope=()=>JSON.stringify([clean(get('billVenue')),clean(get('billVendor')),get('billTax')])
+ root.addEventListener('historyUpdated',()=>{
+   if(reviewed){invalidate();check.textContent='History changed. Review the purchase again.'}
+   pendingMap=null
+ })
  let reviewed=null,source='Manual',ticket=0,sourceTax='',sourceDate=''
  const get=id=>$(id).value.trim()
  function invalidate(){
@@ -2952,9 +2966,10 @@ function setupPurchase(){
  function fields(){
    const meta={source}
    for(const key of ['Venue','Vendor','Date','Ref','Tax','Freight','Discount','Total'])meta[key.toLowerCase()]=get('bill'+key)
+   if(recalledScope&&scope()!==recalledScope)throw Error('Venue, supplier or GST changed. Check and reload the columns.')
    if(sourceTax&&meta.tax!==sourceTax)throw Error('GST differs from the source. Check your file.')
    if(sourceDate&&meta.date!==sourceDate)throw Error('Check the purchase date against the file. Use YYYY-MM-DD.')
-   const items=[...list.children].map((row,i)=>({row:Number(row.dataset.row)||i+1,...Object.fromEntries([...row.querySelectorAll('input,select')].map(x=>[x.name,x.value.trim()]))}))
+   const items=[...list.children].map((row,i)=>({row:Number(row.dataset.row)||(pendingMap?pendingMap.items.length+2+i:i+1),...Object.fromEntries([...row.querySelectorAll('input,select')].map(x=>[x.name,x.value.trim()]))}))
    return purchase(meta,items,records)
  }
  function loadItems(items){
@@ -2968,6 +2983,7 @@ function setupPurchase(){
    items.forEach(add)
    status.textContent='Review '+items.length+' suggested row(s). Fill missing fields and check for omitted items.'
    $('reviewBill').disabled=false
+   return true
  }
  function map(rows,roles){
    const choices=['item','sku','grade','pack_size','unit','pack_count','packs_ordered','pack_price','gst_basis','invoice_date']
@@ -2980,14 +2996,34 @@ function setupPurchase(){
      grid.append(el('label',{},h+' · '+rows[1][i],sel))
      return sel
    })
-   preview.append(bodyLine('Match columns using the first row. Use full pack prices. Convert line totals to pack prices before import.'),grid,
+   const header=JSON.stringify(rows[0])
+   let selectedScope=null
+   const recall=el('button',{class:'btn ghost',text:'Use saved columns for this supplier',onclick:()=>{
+     const key=scope(),saved=billMaps.get(key)
+     if(saved?.header!==header)return status.textContent='No matching columns for this venue, supplier and GST basis in this tab.'
+     selects.forEach((sel,i)=>sel.value=saved.roles[i])
+     grid.oninput()
+     selectedScope=key
+     status.textContent='Check these columns and load the rows again.'
+   }})
+   preview.append(recall,bodyLine('Match columns using the first row. Use full pack prices. Convert line totals to pack prices before import.'),grid,
    el('button',{class:'btn ghost',text:'Load item rows',onclick:()=>{
-     try{loadItems(readTable(rows,selects.map(s=>s.value)))}catch(e){status.textContent=e.message}
+     try{
+       const roles=selects.map(s=>s.value)
+       const items=readTable(rows,roles)
+       if(selectedScope&&scope()!==selectedScope)throw Error('Check the saved columns again for this venue, supplier and GST.')
+       const tax=get('billTax')
+       if(loadItems(items)){
+         if(!sourceTax)$('billTax').value=tax
+         pendingMap={header,roles,items}
+         recalledScope=selectedScope
+       }
+     }catch(e){status.textContent=e.message}
    }}))
-   grid.oninput=()=>{$('reviewBill').disabled=true}
+   grid.oninput=()=>{invalidate();selectedScope=pendingMap=null;$('reviewBill').disabled=true}
  }
  function reset(){
-   ticket++
+   ticket++;pendingMap=recalledScope=null
    invalidate();preview.replaceChildren();list.replaceChildren();list.inert=false
    delete root.dataset.started
    source='Manual';sourceDate=sourceTax=''
@@ -3046,7 +3082,7 @@ function setupPurchase(){
      status.textContent='Could not read this bill. '+err.message+' Clear entry to type it manually.'
    }finally{if(ticket===request)list.inert=false}
  }
- root.addEventListener('input',e=>{root.dataset.started='yes';if(!['billVerified','billFile'].includes(e.target.id))invalidate()})
+ root.addEventListener('input',e=>{root.dataset.started='yes';if(!['rememberColumns','billVerified','billFile'].includes(e.target.id))invalidate()})
  $('addBillItem').onclick=()=>{invalidate();add()?.querySelector('input').focus()}
  $('clearBill').onclick=()=>{reset();$('billVenue').focus()}
  $('billVerified').onchange=()=>{$('postBill').disabled=!reviewed||!$('billVerified').checked}
@@ -3055,7 +3091,15 @@ function setupPurchase(){
    try{
      reviewed=fields()
      check.append(el('strong',{text:amount(reviewed.total)+' · Total matches'}))
+     const r=reviewed
+     check.append(bodyLine([r.venue,r.vendor,r.ref,r.date,r.source,'AUD',{ex:'Excluding GST',inc:'Including GST',free:'GST-free'}[r.tax]].join(' · ')),
+       bodyLine('Goods '+amount(r.subtotal)+' + freight '+amount(r.freight)+' − discount '+amount(r.discount)))
+     if(pendingMap)check.append(el('label',{class:'checkline'},el('input',{type:'checkbox',id:'rememberColumns'}),'Reuse these columns in this tab for this venue, supplier and GST basis.'))
      for(const l of reviewed.lines){
+       const b=l.b
+       const original=pendingMap?.items.find(x=>x.row===b.row)
+       if(original)check.append(el('details',{},el('summary',{text:'Original row '+b.row}),bodyLine([original.item,original.grade,original.sku,(original.ordered||'?')+' packs',(original.count||'?')+' × '+original.size+' '+original.unit,'A$'+original.price].filter(Boolean).join(' · '))))
+       check.append(bodyLine('Row '+b.row+' · '+(b.sku?b.sku+' · ':'')+b.ordered+' × '+money(b.price)+' = '+amount(Math.round(b.price*100)*b.ordered)))
        const m=compareMatch({a:l.a||l.b,b:l.b})
        check.append(bodyLine(l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+(l.a?l.a.count+' × '+l.a.size+' '+l.a.unit+' → ':'')+l.b.count+' × '+l.b.size+' '+l.b.unit+' · '+(l.a?l.priorDate+' · '+unitMoney(m.unitA)+' → '+unitMoney(m.unitB)+'/'+m.displayUnit+' · '+pctText(m.pct):unitMoney(m.unitB)+'/'+m.displayUnit+' · Waiting for next purchase')))
      }
@@ -3068,7 +3112,9 @@ function setupPurchase(){
    if(!reviewed||!$('billVerified').checked)return
    try{
      const record=fields()
+     const mapping=$('rememberColumns')?.checked?pendingMap:null,key=scope()
      await persist([...records,record])
+     if(mapping)billMaps.set(key,mapping)
      if(state.sample){$('results').hidden=true;clearQuote()}
      watchTab='trends';syncWatch(seriesId(record))
      reset();visit('ledger');note('Purchase recorded · '+record.ref)

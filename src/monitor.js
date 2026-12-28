@@ -129,6 +129,16 @@ export function validate(records){
    }
   }
  }
+ const byDocument=new Map(records.map(r=>[documentKey(r),r]))
+ for(const r of records)if(r.intake)for(const l of r.lines){
+   if(!l.a)continue
+   check(validText(l.priorRef,80),'Missing previous invoice reference.')
+   const prior=byDocument.get(documentKey({...r,ref:l.priorRef}))
+   check(prior&&prior.tax===r.tax&&prior.date===l.priorDate&&prior.lines.some(({b})=>
+     ['item','sku','size','unit','count','price','ordered','row'].every(k=>b[k]===l.a[k])&&
+     (b.grade||'')===(l.a.grade||'')&&clean(b.item)===clean(l.b.item)&&b.sku===l.b.sku&&clean(b.grade||'')===clean(l.b.grade||'')),
+     'Previous invoice evidence is missing or differs. Check the original backup.')
+ }
  return records
 }
 export function withEvent(records,id,index,event){

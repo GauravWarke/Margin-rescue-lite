@@ -1,4 +1,4 @@
-import {compareMatch,parseCSV,suggestRoles,photoLine} from './core.js'
+import {checkSource,compareMatch,parseCSV,suggestRoles,photoLine} from './core.js'
 import {clean,cents,validate,reference} from './monitor.js'
 
 function requireValue(ok,message){if(!ok)throw Error(message)}
@@ -50,6 +50,7 @@ export function purchase(meta,items,records){
 }
 export function readTable(rows,roles){
  requireValue(rows.length>=2&&rows.length<=101&&rows.every(r=>r.length===roles.length),'Use a header and up to 100 rows with consistent columns.')
+ checkSource(rows)
  const used=roles.filter(Boolean)
  requireValue(new Set(used).size===used.length,'Map each column once.')
  for(const role of ['item','pack_size','unit','pack_price'])requireValue(used.includes(role),'Map '+role+' first. Use prices for one full pack.')
@@ -62,6 +63,7 @@ export function readTable(rows,roles){
  for(const [field,role] of [['tax','gst_basis'],['date','invoice_date']]){
    if(used.includes(role))requireValue(items.every(x=>x[field]&&x[field]===items[0][field]),'Use one '+role+' for the whole invoice. Split mixed bills.')
  }
+ if(used.includes('gst_basis'))requireValue(['ex','inc','free'].includes(items[0].tax),'Use ex, inc or free. Split mixed GST bills before import.')
  return items
 }
 export function sheetRows(text){
