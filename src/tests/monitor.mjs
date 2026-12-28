@@ -95,3 +95,25 @@ assert.equal(reviewHistory(first,first).merged,null)
 assert.throws(()=>reviewHistory(first,[extra,extra]))
 assert.equal(reviewHistory(first,[{...extra,venue:'B',ref:one.ref}]).merged.length,2)
 assert.equal(reviewHistory(first,[Object.fromEntries(Object.entries(one).reverse())]).duplicates.length,1)
+
+import {creditHistory,creditTimeline} from '../monitor.js'
+const recent={...another,date:'2026-11-01'}
+const older=creditHistory([...partial,recent],'A')
+assert.equal(older.length,1)
+assert.equal(older[0].claim.balance,3000)
+assert.equal(creditHistory(partial,'B').length,0)
+assert.equal(creditHistory(partial.map(r=>({...r,sample:true})),'A').length,0)
+const voided=claimStep(partial,'reversed','ST1-1',{reason:'Voided'})
+balances(voided,0,8000)
+assert.match(creditTimeline(voided[0].lines[0].events).at(-1),/A\$50.00 · Voided/)
+const waived=claimStep(partial,'closed','Delivery2',{reason:'Goods delivered'})
+balances(waived,5000,0)
+assert.equal(creditHistory(waived,'A')[0].claim.closeReason,'Goods delivered')
+assert.throws(()=>claimStep(partial,'closed','Ref',{reason:''}))
+assert.throws(()=>claimStep([...promised,...paid.slice(1).map(r=>({...r,lines:r.lines.map(l=>({...l,events:paid[0].lines[0].events}))}))],'posted','Doc1',{amount:215,available:215}),/already|conflict/)
+console.log('Gate 08C full history and balance checks passed')
+balances(claimStep(waived,'reversed','ST1-1',{reason:'Supplier voided'}),0,8000)
+const singleCredit=statement.split('\n')[0]+'\nLocal,A,ex,ST1-1,50,Confirm1,50'
+const importedCredit=reconcile(promised,one,singleCredit,'Owner').next
+assert.throws(()=>reconcile(importedCredit,one,singleCredit,'Owner'),/already/)
+balances(importedCredit,5000,3000)

@@ -11,8 +11,14 @@ const count=(obj,key)=>{obj[key]=(obj[key]||0)+1}
 // Positive weekly AUD exposure divided across one item's weekly sales.
 export function priceLiftCents(weekly,sales){
  if(!Number.isFinite(weekly)||weekly<0||!Number.isSafeInteger(sales)||sales<=0)return null
+ // Divide exact invoice cents before rounding up. A relative epsilon can erase whole cents.
+ const invoice=Math.round(weekly*100)
+ if(Number.isSafeInteger(invoice)&&invoice/100===weekly){
+   const units=BigInt(sales)
+   return Number((BigInt(invoice)+units-1n)/units)
+ }
  const raw=weekly/sales*100
- const cents=Math.max(weekly>0?1:0,Math.ceil(raw-8*Number.EPSILON*raw))
+ const cents=Math.max(weekly>0?1:0,Math.ceil(raw-Math.min(1e-8,8*Number.EPSILON*raw)))
  return Number.isSafeInteger(cents)?cents:null
 }
 const evidence=f=>{
@@ -66,13 +72,22 @@ export function buildProSummary(records,{venue,mode='owner',weeks=1,baselineByEv
    if(!tracks.has(f.track))tracks.set(f.track,[])
    tracks.get(f.track).push(f)
  }
- for(const [latest,prior,older] of tracks.values()){
+ for(const track of tracks.values()){
+   const [latest,prior,older]=track
    const {r,l,m}=latest
    const s=sections[r.tax]
    const item={id:r.id,row:l.b.row,item:l.b.item,supplier:r.vendor,date:r.date,ref:r.ref,
      unit:m.displayUnit,current:m.unitB,comparison:l.a?m.unitA:null,
      history:prior?.m.unitB??null,historyRef:prior?.r.ref??null,historyDate:prior?.date??null,
+     comparisonDate:l.priorDate||l.a?.invoiceDate||null,scenarios:null,
+     agreedCents:latest.agreement?.amount??null,agreementRef:latest.agreement?.ref??null,
      evidenceKey:null,baseline:null,weekly:null,invoiceCents:null,reason:null}
+   item.lookback=[30,90,365].map(days=>{
+     const cutoff=Date.parse(r.date)-days*86400000
+     const observations=track.slice(1).filter(f=>Date.parse(f.r.date)>=cutoff&&f.r.date<r.date&&f.m.displayUnit===item.unit)
+     const first=observations.at(-1)
+     return first?{days,date:first.r.date,ref:first.r.ref,rate:first.m.unitB}:null
+   }).filter(Boolean)
    s.items.push(item)
    function exclude(reason){
      item.reason=reason
@@ -94,7 +109,17 @@ export function buildProSummary(records,{venue,mode='owner',weeks=1,baselineByEv
    const source=choice?.confirmed===true&&['history','comparison'].includes(choice.source)?choice.source:null
    const conflict=l.a&&prior&&Math.abs(m.unitA-prior.m.unitB)>8*Number.EPSILON*Math.max(m.unitA,prior.m.unitB)
    if(!l.a&&source!=='history'){exclude('confirmHistory');continue}
-   if(conflict&&!['comparison','history'].includes(source)){exclude('baselineConflict');continue}
+   if(conflict&&!source){
+     // Preview alternatives only for like-for-like goods. Neither contributes to totals.
+     if(validUsage(l.usage)&&equivalent(l.a,l.b)&&equivalent(prior.l.b,l.b)){
+       const saved=compareMatch({a:prior.l.b,b:l.b})
+       const comparison=(m.unitB-m.unitA)*l.usage
+       const history=(saved.unitB-saved.unitA)*l.usage
+       if(saved.reliable&&Number.isFinite(comparison)&&Number.isFinite(history))
+         item.scenarios={usage:l.usage,comparison,history}
+     }
+     exclude('baselineConflict');continue
+   }
    const history=source==='history'
    const a=history?prior?.l.b:l.a
    if(!a){exclude('missingComparator');continue}

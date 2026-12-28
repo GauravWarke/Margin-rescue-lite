@@ -2,7 +2,7 @@ import {suite} from './suite.js'
 import {profiles,directory,reviewHistory,reviewSchedule} from './workspace.js'
 import {overview,showReport} from "./report.js"
 import {deviceHistory} from './history.js';
-import {reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
+import {creditTimeline,reconcile,revise,analyse,stats,reference,clean,cents,snapshot,validate,withEvent,stages,kinds} from './monitor.js';
 import { quoteVariance, offerCheck,photoLine,rankedRises,focusDraft,followupRate,parseCSV,suggestRoles,csvRoles,translateCSV,basketPlan,agreementCheck,dishMargin,compareMatch, recipeCost, orderCheck, checkQuote, parseInvoice, compareInvoices, summarise, isCounted, rowKey, weeklyImpact, supplierDraft, toCSV, money, unitMoney, pctText } from "./core.js";
 import { SAMPLE_OLD, SAMPLE_NEW, SAMPLE_WEEKLY_USAGE } from "./samples.js";
 
@@ -601,7 +601,7 @@ function priceMath(row,usage,source,history=null){
  if(history){
    line('Since first baseline','('+price(unitB)+' ÷ '+price(history.initial)+' − 1) × 100 ≈ '+pctText(history.cumulative))
    if(history.agreement)line('Against agreed rate',price(unitB)+' − '+price(history.agreement.amount/100)+' ≈ '+rate(history.over))
-   if(history.recovery)line(history.recovery.type,amount(history.recovery.amount)+' · '+history.recovery.ref+' · Confirmed by the owner, separate from estimates.')
+   if(history.recovery)line(!history.claim&&history.recovery.type===kinds[0]?'Unverified credit':history.recovery.type,amount(history.recovery.amount)+' · '+history.recovery.ref+' · Confirmed by the owner, separate from estimates.')
  }
  box.append(el('small',{text:'AUD · Calculations use unrounded rates. Displayed amounts are rounded.'}))
  return box
@@ -888,6 +888,13 @@ $('applyDefaults').onclick=()=>{
  $('defaultStatus').textContent='Applied for this tab. New purchases and comparisons use this venue. Choose a venue for supplier suggestions from saved purchases. Existing records stay unchanged.'
  historyView()
 }
+$('pro').addEventListener('credit-review',e=>{
+ const record=records.find(r=>!r.sample&&r.id===e.detail.id)
+ if(!record)return
+ watchTab=e.detail.claim?'claims':'benefits'
+ syncWatch(seriesId(record))
+ historyView()
+})
 for(const b of $('watchTabs').children)b.onclick=()=>{watchTab=b.value;historyView()}
 function drawSchedule(){
  const now=new Date()
@@ -908,7 +915,7 @@ function historyView(){
  const selected=records.filter(r=>seriesId(r)===$('watchScope').value)
  const all=analyse(selected),issues=all.filter(f=>f.open),paid=all.filter(f=>f.recovery)
  const total=kind=>paid.reduce((t,f)=>t+(f.recovery.type===kind?f.recovery.amount:0),0)
- const credits=total(kinds[0]),corrected=total(kinds[1])
+ const credits=all.reduce((sum,f)=>sum+(f.claim?.posted||0),0),unlinked=total(kinds[0])-credits,corrected=total(kinds[1])
  const current=all.filter(f=>f.r===all[0]?.r&&f.weekly>0)
  const risk=current.reduce((n,f)=>n+f.weekly,0)
  const panel=$('watchTotals'),empty=!all.length
@@ -919,13 +926,13 @@ function historyView(){
    const title=el('b',{text:scopeLabel(all[0].r)})
    const metric=(label,value)=>el('div',{},el('small',{text:label}),el('strong',{text:value}))
    panel.append(title,el('div',{class:'watchMetrics'},metric('Latest weekly rises',current.length?money(risk):'—'),
-    metric('Open findings',issues.length),metric(all[0].r.sample?'Example recoveries':'Verified to date',amount(credits+corrected))),
-    bodyLine('Latest invoice '+all[0].r.ref+' · '+current.length+' rises with usage. '+(current.length?money(risk*52)+' over 52 weeks at constant usage. ':'')+'Estimates exclude decreases. Recoveries use owner-confirmed documents.'))
+    metric('Open findings',issues.length),metric(all[0].r.sample?'Example posted credits':'Posted credits',amount(credits))),
+    bodyLine('Latest invoice '+all[0].r.ref+' · '+current.length+' rises with usage. '+(current.length?money(risk*52)+' over 52 weeks at constant usage. ':'')+'Estimates exclude decreases. Only linked statement credits count as posted.'))
  }
  for(const b of $('watchTabs').children)b.setAttribute('aria-pressed',String(b.value===watchTab))
  const list=$('history');list.replaceChildren()
  $('watchHint').textContent=empty?'Start with one purchase or save a reviewed comparison.':watchTab==='benefits'?
-   'Credits '+amount(credits)+' · Price corrections '+amount(corrected)+' · Total '+amount(credits+corrected)+'. Estimates are excluded.':
+   'Credits '+amount(credits)+' · Price corrections '+amount(corrected)+' · Unverified credits '+amount(unlinked)+'. Estimates are excluded.':
    watchTab==='alerts'?'Agreed price exceptions first, then the largest estimated weekly increases.':'Each entry shows the previous invoice and earlier saved purchases. Open a product to set an agreed rate.'
  if(empty){list.append(el('a',{href:'#purchase',class:'btn ghost',text:'Enter one purchase'}));return}
  if(all[0]?.r.intake){
@@ -957,7 +964,7 @@ function historyView(){
        continue
      }
      const tag=f.tags.join(' · ')||'Price check'
-     const sub=f.claim?caseLabel(f.claim):recovery?recovery.type+' · '+amount(recovery.amount)+' · '+recovery.ref:
+     const sub=f.claim?caseLabel(f.claim):recovery?(recovery.type===kinds[0]?'Unverified credit':recovery.type)+' · '+amount(recovery.amount)+' · '+recovery.ref:
        tag+' · '+f.status+(f.weekly===null?'':' · '+money(f.weekly)+'/week change')
      const card=el('details',{class:'watchRow'},el('summary',{},el('b',{text:l.b.item+(l.b.grade?' · '+l.b.grade:'')+' · '+pctText(m.pct)}),
        el('span',{text:r.date+' · '+r.ref+' · '+sub}),el('small',{text:(f.cumulative>0&&f.cumulative>=limit?'▲ Review · ':'')+'Cumulative '+pctText(f.cumulative)+' · Check the maths'})))
@@ -1004,7 +1011,7 @@ function importCredits(scope){
  return box
 }
 function caseLabel(c){
- return c.rejected?'Claim rejected':c.balance?(overdue(c)?'Overdue · ':'')+amount(c.balance)+' outstanding · due '+c.due:'Settled · '+amount(c.posted)
+ return c.rejected?'Closed · '+c.closeReason:c.balance?(overdue(c)?'Overdue · ':'')+amount(c.balance)+' outstanding · due '+c.due:'Settled · '+amount(c.posted)
 }
 function caseForm(card,{claim:c,r,l}){
  const box=el('details',{class:'caseBox'},el('summary',{text:c?caseLabel(c):'Record a supplier credit promise'}))
@@ -1012,20 +1019,20 @@ function caseForm(card,{claim:c,r,l}){
  if(c){
    box.open=true
    box.append(bodyLine('Agreed '+amount(c.amount)+' · Posted '+amount(c.posted)+' · '+c.ref))
-   for(const e of l.events.filter(x=>x.type.startsWith('Claim '))){
-     box.append(bodyLine([e.at,e.actor,e.type,e.ref,e.amount?amount(e.amount):e.reason].join(' · ')))
-   }
+   box.append(bodyLine('Due '+c.due+' · Outstanding '+amount(c.balance)))
+   for(const entry of creditTimeline(l.events))box.append(bodyLine(entry))
    if(c.balance){
      const draft=el('textarea',{readonly:'',rows:5,'aria-label':'Credit follow-up draft'})
      draft.value='Hello '+r.vendor+', please confirm the remaining '+amount(c.balance)+' for '+l.b.item+' on invoice '+r.ref+' (case '+c.ref+', due '+c.due+'). Could you send the statement reference and expected settlement date?'
      box.append(el('details',{},el('summary',{text:'Review supplier follow-up'}),draft))
    }
-   if(c.rejected)return
+   if(c.rejected&&!c.posted)return
  }
  const form=el('form',{}),action=el('select',{'aria-label':'Case action'})
  if(!c)action.add(new Option('Record promise','opened'))
  else{
    if(c.balance)action.add(new Option('Post statement credit','posted'))
+   if(c.balance)action.add(new Option('Close balance without credit','closed'))
    if(c.posted)action.add(new Option('Reverse posting','reversed'))
    else action.add(new Option('Record supplier rejection','rejected'))
  }
@@ -1055,6 +1062,9 @@ function caseForm(card,{claim:c,r,l}){
      const data=Object.fromEntries(new FormData(form))
      for(const key of ['amount','available'])if(key in data)data[key]=cents(data[key])
      if(!records.includes(r))throw Error('History changed. Reopen the invoice.')
+     const prompt=action.value==='posted'?'Post '+amount(data.amount):action.value==='reversed'?'Reverse posting':action.value==='closed'?'Close '+amount(c.balance)+' without further credit':null
+     if(prompt&&!window.confirm(prompt+' · '+data.ref+' · '+r.ref+'?')){submit.disabled=false;return}
+     if(!records.includes(r))throw Error('History changed. Reopen the invoice.')
      await persist(withEvent(records,r.id,r.lines.indexOf(l),{...data,type:'Claim '+action.value,checked:true}))
      watchTab='claims';historyView();note('Credit case updated for '+l.b.item)
    }catch(e){msg.textContent=e.message;submit.disabled=false}
@@ -1078,7 +1088,7 @@ function expandFinding(card,f){
    draft.value=(r.sample?'[Sample invoice]\n':'')+'Hello '+r.vendor+',\n\nCould you check invoice '+r.ref+' dated '+r.date+'?\nPrevious: '+desc(l.a)+'\nCurrent: '+desc(l.b)+'\nThe unit rate changed from '+rate(m.unitA)+' to '+rate(m.unitB)+' ('+pctText(m.pct)+'). '+(agreement?'Our rate under '+agreement.ref+' is '+rate(target)+'. ':'')+'Could you confirm the change and review a price of '+packTarget+' for the current pack?\n\nThank you.'
    card.append(el('button',{text:'Draft enquiry',onclick:()=>{draft.hidden=false;draft.focus()}}),draft)
  }
- if(l.events.length)card.append(el('ul',{},...l.events.map(e=>el('li',{text:e.at.slice(0,10)+' · '+e.type+(e.amount?' · '+amount(e.amount)+' · '+e.ref:'')}))))
+ if(l.events.length&&!f.claim)card.append(el('ul',{},...l.events.map(e=>el('li',{text:e.at.slice(0,10)+' · '+e.type+(e.amount?' · '+amount(e.amount)+' · '+e.ref:'')}))))
  if(f.claim||!f.recovery)caseForm(card,f)
  if(f.recovery||f.claim)return
  const select=el('select',{'aria-label':'Update finding'}),value=el('input',{inputmode:'decimal',placeholder:'AUD amount'}),doc=el('input',{maxlength:100,placeholder:'Document reference'})
@@ -1105,7 +1115,7 @@ function expandFinding(card,f){
    historyView();note('Saved '+event.type+' · '+l.b.item);$('notice').scrollIntoView({block:'center'})
   }catch(e){msg.textContent=e.message}
  }})
- card.append(bodyLine('Select Action taken to unlock a verified credit or correction. Record one recovery per finding and document.'),select,fields,apply,msg)
+ card.append(bodyLine('Use a supplier credit promise to link a statement. Standalone credits stay unverified. Select Action taken to record a standalone entry or price correction.'),select,fields,apply,msg)
 }
 syncWatch()
 if(local){

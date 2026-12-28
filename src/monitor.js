@@ -38,7 +38,7 @@ function creditCase(events,date){
    claim={...e,posted:0,active:new Map(),used:new Set(),rejected:false}
    continue
   }
-  check(claim&&!claim.rejected)
+  check(claim&&(!claim.rejected||e.type==='Claim reversed'))
   const id=ref(e.ref)
   if(e.type==='Claim posted'){
    check(!claim.used.has(id),'Statement line already recorded.')
@@ -48,10 +48,12 @@ function creditCase(events,date){
    check(validText(e.reason,160)&&e.amount===undefined,'Enter a reason.')
    if(e.type==='Claim reversed'){
     check(claim.active.has(id),'Select an active statement line.')
+    claim.rejected=false;delete claim.closeReason
     claim.posted-=claim.active.get(id).amount
     claim.active.delete(id)
    }else{
-    check(e.type==='Claim rejected'&&!claim.posted,'Reverse posted amounts before rejecting.')
+    check(e.type==='Claim closed'||(e.type==='Claim rejected'&&!claim.posted),'Reverse posted amounts before rejecting.')
+    claim.closeReason=e.reason
     claim.rejected=true
    }
   }
@@ -110,7 +112,7 @@ export function validate(records){
       const doc=key(r.sample,clean(r.vendor),ref(e.ref))
       check(!statements.has(doc)&&!benefits.has(doc),'This supplier reference has already been recorded.')
       benefits.add(doc)
-    }else if(['Claim reversed','Claim rejected'].includes(e.type)){
+    }else if(['Claim reversed','Claim rejected','Claim closed'].includes(e.type)){
       // Validated by replay below.
     }else if(e.type==='Agreement'){
       check(Number.isSafeInteger(e.amount)&&e.amount>0&&validText(e.ref))
@@ -259,4 +261,19 @@ export function reconcile(rows,scope,text,actor){
    preview.push(doc+' → '+claim+' · '+f.l.b.item+' · A$'+(amount/100).toFixed(2)+' of A$'+(available/100).toFixed(2))
  }
  return {next:validate(next),preview}
+}
+
+// Keep each supplier and GST basis visible. Never net prices against credits.
+export function creditHistory(records,venue){
+ return analyse(records.filter(r=>!r.sample&&clean(r.venue)===clean(venue)))
+   .filter(f=>f.claim||f.recovery)
+   .sort((a,b)=>Number(!!b.claim?.balance)-Number(!!a.claim?.balance))
+}
+export function creditTimeline(events){
+ const amounts=new Map()
+ return events.filter(e=>e.type.startsWith('Claim ')).map(e=>{
+   if(e.type==='Claim posted')amounts.set(ref(e.ref),e.amount)
+   const value=e.type==='Claim reversed'?amounts.get(ref(e.ref)):e.amount
+   return [e.at.slice(0,10),e.type,e.ref,value?'A$'+(value/100).toFixed(2):'',e.reason,e.actor].filter(Boolean).join(' · ')
+ })
 }

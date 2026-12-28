@@ -79,6 +79,7 @@ with sync_playwright() as pw:
    if product=="pro":
     p.fill("input","5")
     assert p.inner_text("output")=="A$18.89"
+    assert "A$491.11 over 26 weeks" in p.inner_text(".calc")
     p.click("summary")
     assert "6.80 cents" in p.inner_text("details strong")
    if product=="teams":

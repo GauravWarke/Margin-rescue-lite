@@ -1,5 +1,6 @@
-import {studio} from './studio.js'
-import {analyse,clean} from './monitor.js'
+import {priceLiftCents} from './pro-summary.js'
+import {studio,proView,priorRates} from './studio.js'
+import {creditHistory,creditTimeline,analyse,clean} from './monitor.js'
 const cash=n=>'A$'+n.toFixed(2)
 const pct=n=>(n>0?'+':'')+n.toFixed(1)+'%'
 const escape=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -36,6 +37,7 @@ export function suite(){
  const lastVenue=new Map()
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
  const deadlines=new Map(),manualTasks=[],models=new Map()
+ let legacyTax='ex',reviewHere=false
  let laneFocus=-1,largePrint=false
  let draftTitle=''
  const tasks=new Map(),notes=new Map(),volumes=new Map()
@@ -61,7 +63,7 @@ export function suite(){
    <div class="source"><a href="${page}.html" target="_blank" rel="noopener">Tour ↗</a><strong>${example?'Example · Fictional venues':'My records'}</strong><button class="toggle">${example?'Use my records':'Load example'}</button><a href="#purchase">Add purchase ↗</a>
    <span class="workPrivacy">Preview · Unsaved workspace edits clear on reload. <a href="#settings">Purchase storage and backups</a></span></div>
    <div class="work"></div>
-   <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. Weekly increases exclude decreases and missing quantities. Assignments and notes stay in this tab until reload.</p>`
+   <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. ${page==='pro'?'Net change includes decreases and excludes unresolved items.':'Weekly increases exclude decreases and missing quantities.'} Assignments and notes stay in this tab until reload.</p>`
    get('.help').onclick=()=>document.getElementById('askGuide').click()
    get('.toggle').onclick=()=>{
      lastVenue.set(example,venue);example=!example;venue=lastVenue.get(example)||'';query='';preview=false;filter='all';again()
@@ -71,12 +73,18 @@ export function suite(){
    const work=get('.work')
    if(page==='teams')get('nav').insertAdjacentHTML('afterbegin','<small>WORKSPACES</small>')
    if(page==='partners')get('nav').setAttribute('aria-label','Advisory navigation')
-   if(page==='pro'&&(new URLSearchParams(location.search).get('studio')??document.body.dataset.studio)==='1'){
+   if(page==='pro'&&(reviewHere||(new URLSearchParams(location.search).get('studio')??document.body.dataset.studio)==='1')){
      dashboard(work,records,venue,example,local,selector,again)
    }else if(page==='pro'){
+     const view=proView(records,venue,example,local,weeks,legacyTax)
+     legacyTax=view.tax
+     const rises=view.rises.map(r=>({...r,id:r.evidenceKey||r.id,old:r.baseline,price:r.current,use:r.usage,vendor:r.supplier}))
+     const total=view.gross
      const active=rises.find(r=>r.id===chosen)||rises[0]
-     const model=models.get(scope)||{cost:null}
-     models.set(scope,model)
+     const key=JSON.stringify([scope,legacyTax,active?.id])
+     const model=models.get(key)||{cost:null}
+     models.set(key,model)
+     get('.fine').textContent='AUD · Unconfirmed changes stay out of the forecast. Open Studio to review them.'
      work.innerHTML=`<header><div><small>Pro / Supplier costs</small><h2>Cost forecast</h2></div>${rows.length?selector:''}</header>
      <div class="terminal">
      <article class="total"><div class="range" role="group" aria-label="Forecast period">${[1,4,13,52].map(n=>`<button aria-label="${n} week${n===1?'':'s'}" data-term="${n}" aria-pressed="${n===weeks}">${n}w</button>`).join('')}</div>
@@ -90,18 +98,24 @@ export function suite(){
      ${active?`<p>${cash(active.old)} → ${cash(active.price)} per ${escape(active.unit)} · ${escape(active.date)} · ${escape(active.ref)}</p>`:''}<a href="#ledger">Cost history ↗</a></article></div>`
      const cost=get('.manualCost'),units=get('.units')
      get('.total').insertAdjacentHTML('afterbegin',`<svg class="dial" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="71" fill="none" stroke="#ffda954d" stroke-dasharray="1 3.289" stroke-width="6"/><circle cx="80" cy="80" r="71" fill="none" stroke="#f6cf92" stroke-width="6" pathLength="52" stroke-dasharray="${weeks} 52" transform="rotate(-90 80 80)"/><circle cx="80" cy="80" r="60" fill="#100905aa" stroke="#f6cf9266"/><text x="80" y="84" font-size="38">${weeks}</text><text x="80" y="105" font-size="11">WEEK${weeks===1?'':'S'}</text></svg>`)
-     const key=active?.id||scope
+     if(view.available.length>1){
+       get('.work header').insertAdjacentHTML('beforeend','<label>GST basis<select class="tax">'+view.available.map(k=>'<option value="'+k+'" '+(k===legacyTax?'selected':'')+'>'+({ex:'Excluding GST',inc:'Including GST',free:'GST-free'})[k]+'</option>').join('')+'</select></label>')
+       get('.tax').onchange=e=>{legacyTax=e.target.value;again();get('.tax').focus()}
+     }
+     get('.signals').insertAdjacentHTML('beforeend',view.ranked.map(r=>`<details><summary>${escape(r.item)} · ${r.weekly==null?'Review':cash(r.weekly)+'/wk'}</summary><p>${escape(r.ref)} · ${escape(r.date)} · ${cash(r.current)}/${escape(r.unit)}</p>${priorRates(r)}${r.agreedCents!=null?'<p>Agreed '+cash(r.agreedCents/100)+' · '+escape(r.agreementRef)+'</p>':''}</details>`).join('')+'<button class="openStudio">Review in Studio</button>')
+     get('.openStudio').onclick=()=>{reviewHere=true;again();get('.studio [data-term]').focus()}
      cost.value=model.cost??((active&&estimate(active)!=null)?estimate(active).toFixed(2):'')
      units.value=volumes.get(key)||''
      let plotted
      function update(){
        const manual=model.cost!==null
        const value=manual?(cost.value&&cost.validity.valid?cost.valueAsNumber:null):active?estimate(active):null
-       const forecast=manual?value:known.length?total:null
-       get('.itemScope').textContent=manual?'Your weekly cost':active?'Selected item · '+active.item:'Enter your weekly increase and sales volume.'
-       get('.horizon').textContent=forecast>0?(manual?'Manual scenario':'All estimated increases')+' / '+weeks+(weeks===1?' week':' weeks'):'Forecast / AUD'
-       get('.total h2').textContent=forecast>0?cash(forecast*weeks):'What changed?'
-       get('.basis').textContent=forecast>0?cash(forecast)+' per week at constant usage. '+(manual?'Manual scenario only.':known.length+' of '+rises.length+' increases included.'):'Enter a weekly cost, add purchases or load the example to see costs over time.'
+       const forecast=view.confirmed.length?view.gross-view.falls:null
+       get('.itemScope').textContent=manual?'Manual scenario · Separate from venue totals':active?'Selected item · '+active.item:'Enter your weekly increase and sales volume.'
+       get('.horizon').textContent='Net cost change / '+weeks+(weeks===1?' week':' weeks')
+       get('.total h2').textContent=forecast===null?'No estimate':(forecast<0?'−':'')+cash(Math.abs(forecast*weeks))
+       const basis=example?'Example · GST unspecified':({ex:'Excluding GST',inc:'Including GST',free:'GST-free'})[legacyTax]
+       get('.basis').textContent=basis+' · '+view.confirmed.length+' of '+view.items.length+' estimated · '+(view.items.length-view.confirmed.length+(view.summary?.excluded.unknownTax||0))+' excluded.'+(forecast===null?'':' Weekly rises '+cash(view.gross)+' · falls '+cash(view.falls)+' at constant usage.')
        const plot=get('.plot')
        plot.hidden=!(forecast>0)
        if(forecast>0&&plotted!==forecast){
@@ -110,7 +124,7 @@ export function suite(){
          plot.innerHTML=weeks===1?'<div class="annual">52 weeks at this rate <b>'+cash(forecast*52)+'</b></div>':'<div class="columns" aria-hidden="true">'+bars+'</div><div><span>Week 1 · '+cash(forecast)+'</span><span>Week '+weeks+'</span></div>'
        }
        root.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed',!manual&&rises[b.dataset.pick]===active))
-       get('output').textContent=!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(Math.ceil(value*100/units.valueAsNumber-1e-9)/100)+' per sale':'Enter how many sales you make per week.'
+       get('output').textContent=!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(priceLiftCents(value,units.valueAsNumber)/100)+' per sale':'Enter how many sales you make per week.'
      }
      cost.oninput=()=>{model.cost=cost.value;update()}
      units.oninput=()=>{volumes.set(key,units.value);update()}
@@ -282,6 +296,29 @@ export function suite(){
      root.querySelectorAll(target).forEach((node,i)=>play(node,[{opacity:.3,transform:page==='pro'?'translateY(10px)':page==='partners'?'perspective(1000px) rotateY(-8deg)':'translateY(18px)'},{opacity:1,transform:'none'}],page==='teams'?210:300,30*i))
    }
    // Reuse the existing selector in the product context bar.
+   if(page==='pro'&&!example&&venue){
+     const cases=creditHistory(records,venue)
+     if(cases.length){
+       const money=c=>cash(c/100)
+       const list=cases.map(({r,l,claim:c,recovery},index)=>{
+         const label=c?c.rejected?'Closed without further credit':c.balance?money(c.balance)+' outstanding':'Paid in full':
+           recovery.type==='Credit received'?'Unverified credit':'Price correction'
+         const facts=c?['Case '+c.ref+' · Due '+c.due,'Approved '+money(c.amount)+' · Posted '+money(c.posted)+' · Outstanding '+money(c.balance),...creditTimeline(l.events)]:
+           [recovery.ref+' · '+money(recovery.amount)+' · Excluded from posted credits']
+         return `<details><summary>${escape(l.b.item)} · ${escape(r.vendor)} · ${label}</summary>
+           <p>${escape(r.date)} · Invoice ${escape(r.ref)} · ${escape(r.tax)} GST</p>
+           ${facts.map(line=>'<p>'+escape(line)+'</p>').join('')}<a href="#ledger" data-credit-index="${index}">${c?'Manage credit':'Review entry'} in Cost monitor →</a></details>`
+       }).join('')
+       work.insertAdjacentHTML('beforeend',`<section class="proCredits"><h3>Supplier credits</h3>
+         <p>${cases.filter(f=>f.claim?.balance).length} open · Separate from the cost forecast</p>
+         ${list}</section>`)
+       work.querySelectorAll('[data-credit-index]').forEach(link=>link.onclick=e=>{
+         if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+         const finding=cases[link.dataset.creditIndex]
+         root.dispatchEvent(new CustomEvent('credit-review',{detail:{id:finding.r.id,claim:!!finding.claim}}))
+       })
+     }
+   }
    if(!get('.venue')&&venue)get('.source').insertAdjacentHTML('afterbegin',selector)
    if(get('.venue')){
      const label=get('.venue').closest('label')

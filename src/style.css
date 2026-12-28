@@ -2101,3 +2101,9 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
  #coach #question button{padding:10px}
 }
 #home #btn-sample:hover,#home .mast .upload:hover{transform:none}
+
+#pro .proCredits {background:#191311;color:#fff3e1;padding:clamp(16px,3vw,36px);margin:18px 0;overflow-wrap:anywhere}
+#pro .proCredits summary,#pro .proCredits a {display:block;cursor:pointer;padding:14px 0;color:#ffd299;border-top:1px solid #735640}
+#pro .proCredits summary::after {content:' +'}
+#pro .proCredits details[open] summary::after {content:' −'}
+#pro .proCredits p {color:#eee1cd;line-height:1.55}

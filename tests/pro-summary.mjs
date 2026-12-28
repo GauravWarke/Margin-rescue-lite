@@ -79,4 +79,35 @@ duplicate.lines.push({...duplicate.lines[0],b:{...pack(4),sku:"Other",item:"Othe
 assert.equal(line([duplicate]).reason,'ambiguousSequence')
 duplicate.lines[1].a={...pack(3),sku:'Other',item:'Other'}
 assert.equal(line([duplicate]).reason,"ambiguousLine")
+
+// Gate 08A acceptance matrix
+assert.equal(priceLiftCents(12,100),12)
+assert.equal(priceLiftCents(12.01,100),13)
+assert.equal(priceLiftCents(10000000000000.01,1),1000000000000001)
+assert.equal(priceLiftCents(10000000000000.01,100),10000000000001)
+assert.equal(line([row('flat',14,pack(34),pack(34))]).weekly,0)
+assert.equal(line([beans],{weeks:26}).projection.toFixed(2),'982.22')
+assert.equal((line([beans]).unitDelta*.018*1000).toFixed(2),'68.00')
+const supplied=row('new',14,{...pack(30),invoiceDate:'2026-12-10'},pack(36))
+supplied.lines[0].events.push({type:'Agreement',amount:3200,ref:'Quote1',at:'2026-12-14T12:00:00Z'})
+const rs=[older,supplied],pending=line(rs)
+assert.deepEqual(run(rs),run([...rs].reverse()))
+assert.deepEqual([pending.comparisonDate,pending.historyDate,pending.agreedCents],['2026-12-10','2026-12-11',3200])
+assert.deepEqual(pending.scenarios,{usage:10,comparison:60,history:20})
+assert.equal(pending.weekly,null)
+assert.equal(ex(rs).weekly.covered,0)
+assert.equal(ex(rs).invoiceCents.covered,0)
+for(const [src,expected] of [['comparison',60],['history',20]]){
+ const opts=choose(pending.evidenceKey,src,{usage:10})
+ assert.equal(line(rs,opts).weekly,expected)
+ for(const change of [x=>x[0].lines[0].b.price++,x=>x[1].lines[0].a.invoiceDate='2026-12-09',x=>x[1].lines[0].b.price++]){
+   const edited=structuredClone(rs);change(edited)
+   assert.equal(line(edited,opts).reason,'baselineConflict')
+ }
+}
+const unknown=structuredClone(rs)
+unknown[1].lines[0].usage=null
+assert.equal(line(unknown).scenarios,null)
+assert.deepEqual(ex([row('up',12,pack(1),pack(11)),row('down',13,pack(10),pack(3),10,{vendor:'South'})]).weekly,
+ {grossRises:100,grossFalls:70,net:30,covered:2})
 console.log('Pro summary evidence, coverage, GST and rounding checks passed')

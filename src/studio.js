@@ -3,27 +3,37 @@ const money=n=>n==null?'—':(n<0?'−':'')+'A$'+Math.abs(n).toFixed(2)
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const taxes={ex:'Excluding GST',inc:'Including GST',free:'GST-free'}
 const reasons={missingUsage:'Add weekly usage',missingComparator:'No earlier price',confirmHistory:'Confirm earlier purchase',baselineConflict:'Prices disagree',ambiguousLine:'Check duplicate line',ambiguousSequence:'Check order sequence',unprovenIdentity:'Confirm product equivalence',invalidDate:'Check dates',incompatibleUnits:'Check units',confirmUsage:'Confirm usage',unknownTax:'Check GST'}
+export function proView(records,venue,example,local,weeks,tax,choices=new Map()){
+   const summary=venue&&!example?buildProSummary(records,{venue,weeks,baselineByEvidence:choices}):null
+   const available=Object.keys(taxes).filter(k=>summary?.sections[k].items.length)
+   if(available.length&&!available.includes(tax))tax=available[0]
+   const section=summary?.sections[tax]
+   const items=example?local.map(r=>({...r,supplier:r.vendor,baseline:r.old,current:r.price,weekly:r.old==null||!(r.use>0)?null:(r.price-r.old)*r.use,usage:r.use})):section?.items||[]
+   const ranked=[...items].sort((a,b)=>(b.weekly??-Infinity)-(a.weekly??-Infinity))
+   const rises=ranked.filter(r=>r.weekly>0)
+   const confirmed=items.filter(r=>r.weekly!==null)
+   const gross=example?rises.reduce((s,r)=>s+r.weekly,0):section?.weekly.grossRises||0
+   const falls=example?confirmed.reduce((n,r)=>n+Math.max(0,-r.weekly),0):section?.weekly.grossFalls||0
+   return {tax,summary,available,items,ranked,rises,confirmed,gross,falls}
+}
+export function priorRates(r){
+ return (r.lookback||[]).map(x=>'<p>First price in prior '+x.days+' days · '+esc(x.date)+' · '+esc(x.ref)+' · '+money(x.rate)+'/'+esc(r.unit)+'</p>').join('')
+}
 export function studio(){
  const choices=new Map(),drafts=new Map()
  let tax='ex',weeks=1
  return function render(work,records,venue,example,local,selector,rerender){
    const q=s=>work.querySelector(s)
-   const summary=venue&&!example?buildProSummary(records,{venue,weeks,baselineByEvidence:choices}):null
-   const available=Object.keys(taxes).filter(k=>summary?.sections[k].items.length)
-   if(available.length&&!available.includes(tax))tax=available[0]
-   const section=summary?.sections[tax]
-   const items=example?local.map(r=>({...r,supplier:r.vendor,baseline:r.old,current:r.price,weekly:(r.price-r.old)*r.use,usage:r.use})):section?.items||[]
-   const ranked=[...items].sort((a,b)=>(b.weekly??-Infinity)-(a.weekly??-Infinity))
-   const rises=ranked.filter(r=>r.weekly>0)
-   const confirmed=items.filter(r=>r.weekly!==null)
-   const gross=example?rises.reduce((s,r)=>s+r.weekly,0):section?.weekly.grossRises||0
-   const falls=example?0:section?.weekly.grossFalls||0
+   const view=proView(records,venue,example,local,weeks,tax,choices)
+   tax=view.tax
+   const {summary,available,items,ranked,rises,confirmed,gross,falls}=view
    const scope=JSON.stringify([example,venue,tax])
    const draft=drafts.get(scope)||{cost:null,units:'',selected:null}
    drafts.set(scope,draft)
    const id=r=>r.evidenceKey||r.id
    const active=rises.find(r=>id(r)===draft.selected)||rises[0]
-   const label=example?'Fictional example':available.length?taxes[tax]:'Manual estimate'
+   if(draft.item!==id(active||{})){draft.units='';draft.cost=null;draft.item=id(active||{})}
+   const label=example?'Fictional example · GST unspecified':available.length?taxes[tax]:'No venue estimate'
    const again=()=>{const host=work.parentElement;rerender();work=host.querySelector(".work");q(".studio").classList.add("revisit")}
    const warning=summary?.excluded.unknownTax||0
    const net=confirmed.length?(gross-falls)*weeks:null
@@ -40,13 +50,17 @@ export function studio(){
    <circle class="elapsed" cx="120" cy="120" r="91" pathLength="52" stroke-width="6" stroke-dasharray="${weeks} 52" transform="rotate(-90 120 120)"/>
    <text x="120" y="128">${weeks}</text><text x="120" y="155">WEEKS</text></svg>
    <label>Forecast period<input type="range" min="1" max="52" value="${weeks}" aria-label="Forecast period in weeks"></label></div></div>
-   <div class="toolbar">${venue?selector:''}${available.length>1?'<label>GST basis<select class="tax">'+available.map(k=>'<option value="'+k+'" '+(tax===k?'selected':'')+'>'+taxes[k]+'</option>').join('')+'</select></label>':''}<span>${confirmed.length} of ${items.length} items estimated${warning?' · '+warning+' excluded for unknown GST':''}</span></div>
+   <div class="toolbar">${venue?selector:''}${available.length>1?'<label>GST basis<select class="tax">'+available.map(k=>'<option value="'+k+'" '+(tax===k?'selected':'')+'>'+taxes[k]+'</option>').join('')+'</select></label>':''}<span>${confirmed.length} of ${items.length} items estimated · ${items.length-confirmed.length} excluded${warning?' · '+warning+' excluded for unknown GST':''}</span></div>
    ${confirmed.length?`<dl>${[['Weekly increases',gross],['Weekly decreases',falls],['Net per week',gross-falls]].map(([title,n])=>'<div><dt>'+title+'</dt><dd>'+money(n)+'</dd><i style="width:'+Math.abs(n)/(Math.max(gross,falls)||1)*100+'%"></i></div>').join('')}</dl>`:''}
    <div class="decision"><section><small>02 / Evidence</small><h3>Supplier changes</h3>
    ${ranked.map((r,i)=>`<details><summary><span>${esc(r.item)}<small>${esc(r.supplier)}</small></span><b>${r.weekly==null?reasons[r.reason]||'Review':money(r.weekly)+'/wk'}</b></summary>
    <p>${esc(r.date)} · ${esc(r.ref)} · Per ${esc(r.unit)}</p>
-   <p>Earlier invoice ${money(r.comparison??r.baseline)} · Current ${money(r.current)}</p>
+   <p>Earlier invoice ${money(example?r.baseline:r.comparison)}${r.comparison!=null?' · '+esc(r.comparisonDate||'Date unavailable'):''} · Current ${money(r.current)}</p>
    ${r.history!=null?'<p>Saved history '+money(r.history)+' · '+esc(r.historyRef)+' · '+esc(r.historyDate)+'</p>':''}
+   ${priorRates(r)}
+   ${r.agreedCents!=null?'<p>Agreed rate '+money(r.agreedCents/100)+' per '+esc(r.unit)+' · '+esc(r.agreementRef)+'</p>':''}
+   ${r.scenarios?'<p>At '+esc(r.scenarios.usage)+' '+esc(r.unit)+'/week, the weekly change is '+money(r.scenarios.comparison)+' against the earlier invoice or '+money(r.scenarios.history)+' against saved history. Excluded until you confirm.</p>':''}
+   ${r.source&&r.history!=null?'<p>Using '+(r.source==='history'?'saved history':'the earlier invoice')+' as the baseline.</p>':''}
    ${r.weekly!=null?'<p>'+esc(r.usage)+' '+esc(r.unit)+'/week × unrounded rate change = '+money(r.weekly)+'/week</p>':''}
    ${r.invoiceCents!=null?'<p>Purchased volume difference '+money(r.invoiceCents/100)+'</p>':''}
    ${r.weekly>0?'<button data-model="'+i+'">Model this item →</button>':''}
