@@ -41,3 +41,8 @@ if(process.env.VERCEL_ENV==='preview'||process.env.PRO_STUDIO==='1'){
  const path='public/index.html'
  writeFileSync(path,readFileSync(path,'utf8').replace('<body>','<body data-studio="1">'))
 }
+
+// The Lite legal notice uses the same URL in both distribution formats.
+const notices = ['src/dm-sans-license.txt','src/fraunces-license.txt','src/ocr/LICENSE',
+ ...readdirSync('public').filter(name=>name.endsWith('-license.txt')).map(name=>'public/'+name)]
+writeFileSync('public/licences.txt', [...new Set(notices.map(path=>readFileSync(path,'utf8')))].join('\n\n'))

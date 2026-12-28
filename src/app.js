@@ -105,7 +105,13 @@ $('openGuide').onclick=()=>{$('coach').close();$('startGuide').showModal()};
 $('startGuide').onclick=event=>{
   if(event.target.closest('a'))$('startGuide').close();
 };
-function allowSample(){return $('results').hidden||state.sample||confirm('Replace your open comparison with example invoices? Saved purchases will stay unchanged.')}
+function allowSample(){
+ if($('results').hidden||state.sample)return true
+ $('safeExample').querySelector('a').href='./?start=example#home'
+ $('safeExample').querySelector('a').textContent='Open example in a new tab ↗'
+ $('safeExample').showModal()
+ return false
+}
 $("btn-sample").addEventListener("click", () => allowSample()&&run(SAMPLE_OLD, SAMPLE_NEW, true));
 $("btn-compare").addEventListener("click", () => run(state.texts.a, state.texts.b, false));
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
@@ -1679,7 +1685,7 @@ function setupReview(){
  };
  $('taskStart').onclick=()=>{
    if(completed)return;
-   if(!$('results').hidden&&!state.sample&&!confirm('Replace your invoice comparison with the timed example?'))return;
+   if(!allowSample()){ $('safeExample').querySelector('a').href='./#study'; $('safeExample').querySelector('a').textContent='Open challenge in a new tab ↗'; return }
    startedAt=performance.now();finishedAt=null;
    $('feedback').reset();$('feedback').hidden=$('taskLink').hidden=$('taskLine').hidden=false;
    $('taskStart').hidden=true; $('btn-sample').click();
@@ -2074,6 +2080,8 @@ for(const [name,summary,[entry],path] of sections){
 }
 function sectionNav(next,data){
  $('viewResults').hidden=!data
+ $('viewResults').textContent=state.sample?'View sample results →':'View Invoice Results →'
+ $('resumeWork').textContent=state.sample&&data?'Resume work · Sample open':'Resume work'
  const active=sections.findIndex(([, ,pages])=>pages.includes(next))
  const group=sections[active]?.[2]||[]
  const purchases=group.includes('compare')
@@ -2088,7 +2096,44 @@ function sectionNav(next,data){
  $('related').hidden=next==='purchases'||siblings.length<2||(data&&resultScreens.includes(next))
  $('related').replaceChildren(...siblings.map(id=>el('a',{href:'#'+id,text:id==='purchases'?'Add purchase':routes[id],...(current===id?{'aria-current':'page'}:{})})))
 }
-let screenName=''
+let screenName='',lastWork=''
+for(const id of ['resumeBox','safeExample']){
+ $(id).addEventListener('click',e=>{if(e.target.closest('a'))$(id).close()})
+}
+$('resumeWork').onclick=()=>{
+ const list=$('resumeLinks')
+ list.replaceChildren()
+ const seen=new Set()
+ function add(route,text){
+   if(seen.has(route))return
+   seen.add(route)
+   list.append(el('a',{href:'#'+route,text}))
+ }
+ if($('intake').dataset.started)add('purchase','Continue unsaved purchase')
+ if(!$('results').hidden)add('insights',state.sample?'Return to sample results':'Return to unsaved comparison')
+ if(records.some(r=>!r.sample))add('purchaseHistory','Review purchase history')
+ if(lastWork)add(lastWork,'Return to '+routes[lastWork])
+ if($('shift').querySelector('.vShell'))add('shift','Return to current shift')
+ const empty=!seen.size
+ if(empty)add('purchases','Start a purchase')
+ $('resumeStatus').textContent=(empty?'No open work or saved purchases found. ':'')+
+   (storageError||('Purchase history · '+(savedCopy===null?'this tab only':'saved on this device')))+
+   '. Reloading clears unsaved entries and drafts.'
+ $('resumeBox').showModal()
+}
+function endExample(){
+ if(!state.sample)return
+ $('results').hidden=true
+ clearQuote()
+ state.sample=false
+ state.result=null
+ state.usage={}
+ state.decisions={}
+ $('draft').value=''
+ lastWork=''
+}
+$('exitSample').onclick=()=>{endExample();visit('home')}
+$('realPurchase').onclick=endExample
 const validRoute=s=>s==='buyDesk'?'basketBox':Object.hasOwn(routes,s)?s:'home'
 function computeDemo(){
  const dose=$('demoGrams'),cups=$('demoCups'),out=$('demoCost')
@@ -2117,6 +2162,7 @@ smallLanding.addEventListener('change',placeHelp)
 function visit(next,restore=false){
  next=validRoute(next);
  const leaving=screenName;
+ if(['shift','pro','teams','partners','manual','compare','optional','purchase','purchases','ledger','settings'].includes(next))lastWork=next
  const front=Object.hasOwn(landing,next)
  const wasFront=Object.hasOwn(landing,leaving)
  const backed=history.state?.marginPage===true
@@ -2136,7 +2182,7 @@ function visit(next,restore=false){
    if(next==='methods')destination.nextElementSibling.open=true
    if(next==='privacy')destination.open=true
    destination.scrollIntoView({block:next==='methods'?'center':'start',behavior:wasFront&&moving()&&!restore?'smooth':'instant'})
-   if(leaving)focusPage(destination)
+   if(leaving||restore)focusPage(destination)
    return
  }
  const fromHistory=next==='purchaseHistory'
@@ -2167,8 +2213,8 @@ function visit(next,restore=false){
    $(id).hidden=next!==id||missing;
    $(id).classList.toggle('revealed',next===id);
  }
- $('banner').textContent=next==='simulate'?'The example starts with A$5,000 sales and A$2,000 costs.':next==='reviewPane'?'Clear matches are pre-confirmed for this example.':'These figures use example invoices.'
- $('sampleNotice').hidden=!(state.sample&&data&&(result||buy||next==='quotes'));
+ $('banner').textContent=next==='simulate'?'The example starts with A$5,000 sales and A$2,000 costs.':next==='reviewPane'?'Clear matches are pre-confirmed for this example.':['purchases','ledger'].includes(next)?'An example comparison is open. Your purchase history is separate.':'These figures use example invoices.'
+ $('sampleNotice').hidden=!(state.sample&&data&&(result||buy||['quotes','purchases','ledger'].includes(next)));
  $('offset').hidden=next!=='simulate'||!data;
  $('offset').classList.toggle('revealed',!$('offset').hidden);
  if(!data)$('singleItem').open=true;
@@ -2209,7 +2255,7 @@ function visit(next,restore=false){
  if(data&&next==='actions'){drawPrices();setupOffer(rankedRises(state.result.rows,state.decisions,state.usage));}
  const panel=missing?$('emptyPage'):input?$('compare'):buy?$('buyDesk'):result?$('results'):$(next);
  scrollTo({top:0,behavior:'instant'});
- focusPage($('pageTitle'));
+ focusPage(['pro','teams','partners'].includes(next)?$(next).querySelector('.identity'):$('pageTitle'));
  if(moving()&&leaving!==next)panel.animate([{opacity:.78},{opacity:1}],{duration:140,easing});
 }
 if(globalThis.matchMedia){
@@ -2223,6 +2269,7 @@ if(globalThis.matchMedia){
    if(Object.hasOwn(routes,target)){event.preventDefault();visit(target)}
  });
  $('emptyDemo').onclick=()=>{
+   if(!allowSample())return;
    const dest=screenName;
    run(SAMPLE_OLD,SAMPLE_NEW,true,false);
    visit(dest);
@@ -2445,7 +2492,7 @@ function draw(note=''){
  }
  root.innerHTML='<div class="vShell"><aside><nav aria-label="Business">'+[5,0,1,4].map(i=>action(i,i===5?'Shift summary':titles[i],(tab===7?1:tab)===i?'active':'')).join('')+'</nav></aside><div class="vBody"><div class="vTop"><span>'+(demo?'SAMPLE SHIFT':'MY SHIFT')+'</span><select id="business" aria-label="Business type">'+kinds.map((s,i)=>'<option value="'+i+'" '+(i===kind?'selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="vTitle"><h2>'+titles[tab]+'</h2>'+(demo?'<button id="resetDay" class="vAction">Start empty →</button>':'')+'</div><div role="status" id="dayNote">'+esc(note)+'</div><div role="alert" id="alertDay"></div>'+panel+
  '<div class="vTools"><button type="button" class="feedbackOpen">Give feedback</button><button id="saveDay">Save backup</button><button id="loadDay">Restore backup</button><input hidden type="file" accept=".json" id="restoreFile">'+(historyDay.length?'<button id="undoDay">Undo last</button>':'')+(!demo?'<button id="resetDay">Clear shift</button>':'')+'</div><p>Session only · Save before refreshing. Restore in the same business view. AUD excluding GST. Sales use recipe quantities and weighted average stock costs.</p></div></div>';
- if(tab===5){const report=document.createElement("section"); report.className="impactPanel";report.id="savedImpact";root.querySelector(".vTitle").after(report);overview(report,records,nextStep,deskDownload)}
+ if(tab===5&&!demo){const report=document.createElement("section"); report.className="impactPanel";report.id="savedImpact";root.querySelector(".vTitle").after(report);overview(report,records,nextStep,deskDownload)}
  if(tab===5&&!stock.length)el('dayNote').append(' '+profiles[kind].tip)
  wireImport();el('business').onchange=e=>{switchView(+e.target.value);draw()};
  el('restoreFile').onchange=async e=>{

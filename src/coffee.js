@@ -338,3 +338,17 @@ byId('chooseCup').onclick=()=>{
   byId('coffeeTitle').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 };
 feature(0);
+
+// Optional catalogue example. Never copy a business record or persist the example.
+if(new URLSearchParams(location.search).get('start')==='example'){
+  const url=new URL(location.href)
+  url.searchParams.delete('start')
+  history.replaceState(history.state,'',url.href)
+  const notice=el('p',{text:'Sample prices · Personal example. '})
+  const exit=el('button',{type:'button',class:'btn ghost',text:'Exit example'})
+  notice.append(exit)
+  byId('coffeeNav').after(notice)
+  exit.onclick=()=>{coffeeForm.reset();location.reload()}
+  for(const [key,val] of Object.entries({drink:'Iced latte',size:'Regular',priceA:'5.00',priceB:'5.50'}))coffeeForm.elements[key].value=val
+  coffeeForm.requestSubmit()
+}

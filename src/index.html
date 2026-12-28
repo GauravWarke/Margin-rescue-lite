@@ -10,8 +10,20 @@
 </head>
 <body>
 <div class="rail" aria-hidden="true"><i id="reading"></i></div>
-<dialog id="suiteMenu"><form method="dialog"><button aria-label="Close products">×</button></form><h2>Margin Rescue</h2><p>Switch workspaces in this tab.</p>
-<a href="#shelf">Lite · Business tools</a><a href="#pro">Pro · Price movements</a><a href="#teams">Teams · Venue reviews</a><a href="#partners">Partners · Review briefs</a><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a><a href="products.html" target="_blank" rel="noopener">Products and pricing ↗</a></dialog>
+<dialog id="suiteMenu"><form method="dialog"><button aria-label="Close products">×</button></form><h2>Margin Rescue</h2><p>Business tools · Pro, Teams and Partners are previews.</p>
+<a href="#shelf">Lite · Business tools</a><a href="#pro">Pro · Price movements</a><a href="#teams">Teams · Venue reviews</a><a href="#partners">Partners · Review briefs</a><p>Personal tools · Separate from business records</p><a href="coffee.html" target="_blank" rel="noopener">Coffee Compare ↗</a><a href="products.html" target="_blank" rel="noopener">Products and pricing ↗</a></dialog>
+<dialog id="resumeBox" aria-labelledby="resumeTitle">
+<form method="dialog"><button aria-label="Close resume menu">Close</button></form>
+<h2 id="resumeTitle">Resume work</h2>
+<p id="resumeStatus"></p>
+<nav aria-label="Continue work" id="resumeLinks"></nav>
+<a href="#settings">Storage, export and restore →</a>
+</dialog>
+<dialog id="safeExample" aria-labelledby="safeTitle">
+<h2 id="safeTitle">Keep your comparison open</h2>
+<p>Your current comparison stays in this tab. Open the example separately to keep your edits.</p>
+<a href="./?start=example#home" target="_blank" rel="noopener">Open example in a new tab ↗</a>
+<form method="dialog"><button>Stay here</button></form></dialog>
 <div id="journey"><div class="cafe" id="home">
 <header class="mast">
 <a class="word" href="#"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" aria-hidden="true"><path d="M4 12h20v4a10 10 0 0 1-20 0zM24 13c9-2 8 9-1 7M3 29h23M10 9Q7 6 11 2M17 9Q14 6 18 2"/></svg><span>Margin Rescue</span></a>
@@ -25,7 +37,8 @@
 <p>Spot supplier price rises, see what they cost each week and decide what to charge.</p>
 <div class="startOptions">
 <button id="btn-sample">Try an example <span>→</span></button>
-<a href="#purchases">Check my costs</a>
+<a href="#purchases">Check a purchase</a>
+<button type="button" id="resumeWork" aria-haspopup="dialog">Resume work</button>
 </div>
 <small>Free to try · No account needed · Files processed on your device</small>
 </div>
@@ -86,7 +99,7 @@
 <div id="crumbs"><button type="button" id="returnPage">Back</button><span id="pageTitle"></span><a href="#shelf">All tools</a></div>
 <nav id="related" class="wrap" aria-label="Section tools" hidden></nav>
 
-<aside id="sampleNotice" class="wrap" hidden><b>Sample data</b><span id="banner" hidden>These figures use example invoices.</span><a href="#purchase">Enter a real purchase →</a></aside>
+<aside id="sampleNotice" class="wrap" hidden><b>Sample data</b><span id="banner" hidden>These figures use example invoices.</span><button id="exitSample">Exit example</button><a id="realPurchase" href="#purchase">Enter a real purchase →</a></aside>
 <section id="offset" class="wrap panel" hidden>
   <small id="offsetSource"></small>
   <h2 id="offsetTotal"></h2>

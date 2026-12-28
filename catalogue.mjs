@@ -24,8 +24,9 @@ export function catalogue(accounts){
  }
  page('products','Margin Rescue | Products',`
  <section class="lead"><small>Margin Rescue · Products</small><h1>What would you like to check?</h1><p>Start with supplier costs for your business or compare coffee for yourself.</p></section>
- <div class="grid">${cards[0]}${cards[4]}${cards[5]}</div>
+ <h2 class="group">Business tools</h2><div class="grid">${cards[0]}${cards[5]}</div>
  <h2 class="group">Business workspaces · Preview</h2><div class="grid">${cards.slice(1,4).join('')}</div>
+ <h2 class="group">Personal tools</h2><div class="grid">${cards[4]}</div>
  <section id="industries"><h2>Industries</h2><p>Choose a starting point in Lite. Each opens a choice of an empty shift or an example.</p>
  <div class="actions">${['Café','Bakery','Grocery brand'].map((name,i)=>link('./?industry='+i+'#shift',name)).join('')}</div></section>
  <section id="pricing"><h2>Pricing</h2><p>Lite and Coffee Compare are free. Rescue guidance is included in Lite. Pro, Teams and Partners have no published prices or public checkout.</p>${link('lite.html','Explore free tools →')}</section>`)
@@ -33,10 +34,11 @@ export function catalogue(accounts){
   if(status==='Preview'){
     writeFileSync('public/'+slug+'.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name} | Product tour</title><link rel="stylesheet" href="tour.css"></head>
     <body class="${slug}"><header><a href="./#home">Margin Rescue <b>${name.split(' ').pop()}</b></a><a href="products.html">All products</a><a class="open" href="./#${slug}">Open ${name.split(' ').pop()} ↗</a></header>
-    <main></main><footer>Interactive preview · Fictional data<a href="./#${slug}">Enter workspace ↗</a></footer><script src="tour.js"></script></body></html>`)
+    <main></main><footer>Interactive preview · Fictional data · Changes stay in this tab until reload.<a href="./#${slug}">Enter workspace ↗</a></footer><script src="tour.js"></script></body></html>`)
     continue
   }
-  page(slug,name,`<section class="lead"><small>${audience} · ${status}</small><h1>${name}</h1><h2>${title}</h2><p>${description}</p><div class="actions">${link(href,action)}${link(other,secondary)}</div></section>
+  page(slug,name,`<section class="lead"><small>${audience} · ${status}</small><h1>${name}</h1><h2>${title}</h2><p>${description}</p><div class="actions">${link(href,action)}${link(other,secondary)}${slug==='coffee-compare'?link('coffee.html?start=example#compare','Try sample prices'):''}</div>
+  <p>${slug==='lite'?'Unsaved comparisons clear on reload. Device history is optional in Settings.':slug==='rescue'?'Try asking “How do I compare invoices?” Check the reply mode before sending. Keep private details out of chat.':'Try two regular lattes at A$5 and A$5.50. Personal choices stay in this tab, separate from business data.'}</p></section>
   <div class="grid">${features.map(([heading,body])=>'<article><h2>'+heading+'</h2><p>'+body+'</p></article>').join('')}</div>
   <section><h2>Pricing</h2><p>${status==='Preview'?'Pricing is undecided. The links above open existing Lite tools.':status==='Free'?'Free to use without an account.':'Included with the free Lite workspace.'}</p>${link('products.html','Compare all products →')}</section>`)
  }

@@ -14,7 +14,7 @@ with sync_playwright() as pw:
   def fits():
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,p.url)
   if width in (320,768):p.emulate_media(reduced_motion='reduce')
-  p.goto(url)
+  p.goto(url+'?studio=1')
   fits()
   p.click('#suiteOpen')
   p.click('#suiteMenu [href="#pro"]')

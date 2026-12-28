@@ -33,6 +33,7 @@ function play(node,frames,duration=235,delay=0){
 
 export function suite(){
  const dashboard=studio()
+ const lastVenue=new Map()
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
  const deadlines=new Map(),manualTasks=[],models=new Map()
  let laneFocus=-1,largePrint=false
@@ -57,12 +58,13 @@ export function suite(){
    const selector='<label>Venue <select class="venue">'+venues.map(([key,name])=>'<option value="'+escape(key)+'" '+(key===venue?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>'
    const brand={pro:'Pro',teams:'Teams',partners:'Partners'}[page]
    root.innerHTML=`<div class="identity"><a href="#home">Margin Rescue</a><b>${brand}</b></div><nav aria-label="Product workspace"><a href="#shelf">Lite</a>${['pro','teams','partners'].map(key=>'<a href="#'+key+'" '+(key===page?'aria-current="page"':'')+'>'+key+'</a>').join('')}<a href="#settings">Settings</a><button class="help">Ask Rescue</button></nav>
-   <div class="source"><a href="${page}.html" target="_blank" rel="noopener">Tour ↗</a><strong>${example?'Example · Fictional venues':'My records'}</strong><button class="toggle">${example?'Use my records':'Load example'}</button><a href="#purchase">Add purchase ↗</a></div>
+   <div class="source"><a href="${page}.html" target="_blank" rel="noopener">Tour ↗</a><strong>${example?'Example · Fictional venues':'My records'}</strong><button class="toggle">${example?'Use my records':'Load example'}</button><a href="#purchase">Add purchase ↗</a>
+   <span class="workPrivacy">Preview · Unsaved workspace edits clear on reload. <a href="#settings">Purchase storage and backups</a></span></div>
    <div class="work"></div>
    <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. Weekly increases exclude decreases and missing quantities. Assignments and notes stay in this tab until reload.</p>`
    get('.help').onclick=()=>document.getElementById('askGuide').click()
    get('.toggle').onclick=()=>{
-     example=!example;query='';preview=false;filter='all';again()
+     lastVenue.set(example,venue);example=!example;venue=lastVenue.get(example)||'';query='';preview=false;filter='all';again()
      get('.toggle').focus({preventScroll:true})
      play(get('.work'),[{opacity:.35,transform:'translateY(10px)'},{opacity:1,transform:'none'}])
    }
@@ -279,6 +281,16 @@ export function suite(){
      const target={pro:'.terminal article',teams:'.lanes>section',partners:'.casebook article'}[page]
      root.querySelectorAll(target).forEach((node,i)=>play(node,[{opacity:.3,transform:page==='pro'?'translateY(10px)':page==='partners'?'perspective(1000px) rotateY(-8deg)':'translateY(18px)'},{opacity:1,transform:'none'}],page==='teams'?210:300,30*i))
    }
-   if(get('.venue'))get('.venue').onchange=e=>{venue=e.target.value;again()}
+   // Reuse the existing selector in the product context bar.
+   if(!get('.venue')&&venue)get('.source').insertAdjacentHTML('afterbegin',selector)
+   if(get('.venue')){
+     const label=get('.venue').closest('label')
+     label.hidden=false
+     get('.source').prepend(label)
+     get('.venue').onchange=e=>{
+       venue=e.target.value;query='';preview=false;again()
+       get('.venue')?.focus({preventScroll:true})
+     }
+   }
  }
 }
