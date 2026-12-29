@@ -114,11 +114,34 @@ function refresh(){
 }
 launch.onclick=()=>{activeURL=location.href;start(true)}
 restart.onclick=()=>{activeURL=location.href;start(false)}
+function catalogueExample(){
+ const lead=q('.lead')
+ const captions={
+   products:'Price targets from the café example',
+   lite:'Invoice results for the sample café',
+   rescue:'Asking the local guide about invoices',
+   'coffee-compare':'Choosing a drink for two cafés'
+ }
+ if(!lead||!Object.hasOwn(captions,page)||lead.querySelector('figure'))return
+ document.body.dataset.product=page
+ const copy=document.createElement('div')
+ copy.append(...lead.childNodes)
+ const figure=document.createElement('figure')
+ const img=new Image()
+ img.src='screen-'+page+'.webp'
+ img.alt=captions[page]
+ const caption=document.createElement('figcaption')
+ caption.textContent='Example · '+captions[page]
+ figure.append(img,caption)
+ lead.append(copy,figure)
+ if(page==='products')q('header nav a').setAttribute('aria-current','page')
+}
 function init(){
  const home=q('#guideHeading')
  if(home)home.after(tools)
  else if(q('#coffeeNav'))q('#coffeeNav').after(tools)
  else (q('.intro')||q('.lead')||q('main'))?.append(tools)
+ catalogueExample()
  refresh()
  const slot=q('#how .demoInputs,.demoInputs')||q('.film + #pack .bags')||q('#shift')||q('#report nav')||q('#coffeeForm')
  if(slot&&['index','coffee','pro','teams','partners'].includes(page)){

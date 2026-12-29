@@ -28,3 +28,28 @@ body{font-family:Directory,Arial,sans-serif;color:#342218;background:#fff9ee}
 h1,h2{letter-spacing:-.035em;text-wrap:balance}
 a:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 @media(prefers-reduced-motion:no-preference){a{transition:background-color .16s,color .16s}}
+
+/* The four directory pages use captures from the built-in examples. */
+[data-product] .lead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:4vw;background:#f6e6d1;padding:clamp(24px,4vw,54px);border-radius:18px}
+[data-product] h1{font-size:clamp(36px,4.1vw,64px)}
+[data-product] .lead figure{margin:0;text-align:center}
+[data-product] .lead img{display:block;width:100%;max-height:430px;object-fit:contain}
+[data-product] figcaption{margin-top:12px;font-size:14px}
+[data-product] .lead .mrTools button{font:700 16px/1.4 Directory;min-height:44px}
+[data-product] .grid:has(> :last-child:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-product] .grid>:only-child{grid-column:1/-1}
+[data-product] header [aria-current]{text-decoration:underline;text-underline-offset:6px}
+[data-product=rescue] .lead{background:#fffdf7;border:1px solid #dfcdb9}
+[data-product=rescue] .lead img{border-radius:14px;max-width:390px;margin:auto}
+[data-product=coffee-compare] .lead{background:#160f0c;color:#fff6e8}
+[data-product=coffee-compare] .lead :is(h1,h2,p,small,a){color:inherit}
+[data-product=coffee-compare] .lead .actions a:first-child{background:#fff6e8;color:#392319}
+[data-product=coffee-compare] .lead img{border-radius:12px}
+@media(max-width:800px){
+ [data-product] .lead,[data-product] .grid:has(> :last-child:nth-child(2)){grid-template-columns:100%}
+ [data-product] .lead{gap:14px;padding:20px}
+ [data-product] .lead img{max-height:300px}
+ [data-product] .lead p{font-size:16px}
+ [data-product] .actions{gap:8px}
+ [data-product] .actions a{padding:10px 12px}
+}
