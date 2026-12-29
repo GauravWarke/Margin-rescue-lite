@@ -2141,7 +2141,7 @@ if(globalThis.matchMedia){
 // Routes refer only to screens. Invoice data stays in the live tab.
 const landing={home:'home',how:'how',shelf:'shelf',resources:'resources',methods:'demoCost',privacy:'privacy'}
 let drawSuite=suite()
-$('suiteOpen').onclick=()=>$('suiteMenu').showModal()
+$('liteProducts').onclick=$('suiteOpen').onclick=()=>$('suiteMenu').showModal()
 $('suiteMenu').onclick=e=>{if(e.target.closest('a'))$('suiteMenu').close()}
 const routes={
  pro:'Margin Rescue Pro',teams:'Margin Rescue Teams',partners:'Margin Rescue Partners',
@@ -2175,7 +2175,8 @@ for(const [name,summary,[entry],path] of sections){
    $('businessHub').append(link)
    $('footerProduct').append(el('a',{href:'#'+entry,text:name}))
  }
- $('sections').append(el('a',{href:'#'+entry,text:name}))
+ const short={shift:'Overview',purchases:'Bills',simulate:'Pricing',quotes:'Quotes',ledger:'Recovery',settings:'Settings'}
+ $('sections').append(el('a',{href:'#'+entry,'aria-label':name},el('span',{text:name}),el('span',{class:'compactName',text:short[entry]})))
 }
 function sectionNav(next,data){
  $('viewResults').hidden=!data
@@ -2323,7 +2324,7 @@ function visit(next,restore=false){
  $('emptyPage').hidden=!missing;
  if(missing){
    $('emptyTitle').textContent=routes[next];
-   $('emptyNote').textContent=next==='insights'?'No comparison yet. Compare two invoices or open the café example to see price changes.':'Compare invoices or use the café example to get started.';
+   $('emptyNote').textContent=next==='insights'?'No comparison yet. Compare two invoices or open the café example to see price changes.':next==='quotes'?'Compare invoice prices, then check whether another supplier’s offer costs less after delivery.':'Compare invoices or use the café example to get started.';
  }
  $('compare').hidden=!input;
  if(input){
@@ -3001,6 +3002,7 @@ function setupPurchase(){
  const root=$('intake')
  root.innerHTML=`
  <p>Start with today’s bill. You can check one price now and compare it when the next order arrives.</p>
+ <nav class="billSteps" aria-label="Purchase steps"><button type="button" data-field="billVenue">1. Bill</button><button type="button" data-field="billItems">2. Items</button><button type="button" data-field="billTax">3. Total</button></nav>
  <div class="billLayout">
  <div>
  <label class="billDrop">Read a bill on this device
@@ -3008,17 +3010,17 @@ function setupPurchase(){
  <input id="billFile" type="file" accept=".csv,.xlsx,.pdf,.jpg,.jpeg,.png,.webp"></label>
  <p id="readStatus" role="status">Or enter a purchase below. For one bag of beans, use 1 unit per pack and 1 pack bought.</p>
  <div id="billPreview"></div>
- <div class="billGrid">
+ <h3 class="billStep">1. Bill details</h3><div class="billGrid">
  <label>Venue<input id="billVenue" maxlength="60" placeholder="Shop name"></label>
  <label>Supplier<input id="billVendor" maxlength="60" placeholder="Supplier name"></label>
  <label>Purchase date<input id="billDate" type="date"></label>
  <label>Bill reference<input id="billRef" maxlength="80" placeholder="Invoice or unique receipt ID"></label>
  </div>
- <div id="billItems"></div>
+ <h3 class="billStep">2. Items purchased</h3><div id="billItems"></div>
  <button class="btn ghost" id="addBillItem">+ Add item</button>
  </div>
  <div class="billSide">
- <h3>Check the total</h3>
+ <h3>3. Check the total</h3>
  <p>Use AUD and the same GST basis for every amount. Split mixed tax bills first.</p>
  <label>GST basis<select id="billTax"><option value="">Choose GST</option><option value="ex">Excluding GST</option><option value="inc">Including GST</option><option value="free">GST-free</option></select></label>
  <div class="billGrid">
@@ -3034,6 +3036,12 @@ function setupPurchase(){
  <p id="billPrivacy"></p><button class="btn primary" id="postBill" disabled>Save purchase</button></div>
  <button class="btn ghost" id="clearBill">Clear entry</button>
  </div></div>`
+ for(const step of root.querySelectorAll('.billSteps button'))step.onclick=()=>{
+   const target=$(step.dataset.field)
+   const field=target.querySelector('input')||target
+   field.focus({preventScroll:true})
+   field.scrollIntoView({block:'center'})
+ }
  const list=$('billItems'),check=$('billCheck'),preview=$('billPreview'),status=$('readStatus')
  let pendingMap=null,recalledScope=null
  const scope=()=>JSON.stringify([clean(get('billVenue')),clean(get('billVendor')),get('billTax')])

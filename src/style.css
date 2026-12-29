@@ -1497,7 +1497,7 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
  #home .mast .upload{font-size:12px;padding:10px}
  #home .mast{padding:12px 0 4px}
  #home .intro h1{font-size:clamp(33px,8.8vw,47px)}
- .eyeline{font-size:10px}
+ .eyeline{font-size:12px}
  #home .intro small{font-size:12px}
  #home .startOptions>*{font-size:14px;padding:10px 12px;gap:6px}
  #home .pack .packtitle{font-size:12px}
@@ -1638,7 +1638,7 @@ body.coffeeApp:is([data-coffee-page=budget],[data-coffee-page=rewards],[data-cof
 #landingFooter .productFamily span{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
 .coffeeMast nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:1150px){#home .mast{flex-wrap:wrap}#home .mast nav{order:3;width:100%;display:flex;justify-content:space-between;gap:0}}
-@media(max-width:420px){#home .mast nav :is(a,#askStart){font-size:clamp(11px,3vw,13px);padding-inline:2px}#home .mast nav .companion{padding-inline:5px}.coffeeApp .coffeeMast nav a{font-size:11px;padding:7px}}
+@media(max-width:420px){#home .mast nav :is(a,#askStart){font-size:clamp(11px,3vw,13px);padding-inline:2px}#home .mast nav .companion{padding-inline:5px}.coffeeApp .coffeeMast nav a{font-size:12px;padding:7px}}
 
 #home #suiteOpen{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:700;color:inherit;cursor:pointer}
 #suiteMenu{width:min(94vw,420px);border:0;border-radius:22px;background:#fffaf1;color:#432513;padding:25px}
@@ -1696,7 +1696,7 @@ body[data-screen=pro]{background:#11110f}
 #pro .model{grid-area:1/2/3/3;border-top:3px solid var(--accent)}
 #pro .total{background:linear-gradient(120deg,#201e18,#151512)}
 #pro .total h2{font-size:clamp(38px,5vw,78px);margin-block:8px;font-variant-numeric:tabular-nums}
-#pro .range{display:flex;gap:5px;float:right}
+#pro .range{display:flex;gap:8px;float:right}
 #pro .plot{clear:both;padding-top:12px}
 #pro .plot svg{width:100%;height:145px;background:linear-gradient(#383529 1px,transparent 1px) 0 0/100% 25%,linear-gradient(90deg,#383529 1px,transparent 1px) 0 0/10% 100%}
 #pro .plot div{display:flex;justify-content:space-between;font-size:14px}
@@ -2128,3 +2128,97 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
 #missingForm input {width:100%;min-height:44px;font-size:1rem}
 #missingForm small {display:block}
 #purchaseReport summary {cursor:pointer;font-weight:700;padding-block:.7rem}
+
+/* Keep the adviser photograph in the title area and the actions on paper. */
+@media(max-width:700px){
+ #partners .work header{background:none;padding:0;justify-content:flex-start}
+ #partners .work header>div{flex:1 0 100%;padding-block:16px;background:linear-gradient(90deg,#f7f1e9 22%,#f7f1e9d9 53%,transparent),url(partners-scene.webp) right center/60% auto no-repeat}
+ #partners .work header button{min-height:44px;padding-inline:6px}
+ #partners .work header [role=status]{flex-basis:100%;margin:0}
+}
+#teams .source label{white-space:nowrap;flex:none;overflow-wrap:normal}
+#teams .source .venue{width:auto;min-width:0}
+
+/* Workspace commands. Keep the data source visible in every mode. */
+.suite nav :is(a,button.help),.suite .source :is(a,button,summary){
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0;line-height:1.2;vertical-align:middle
+}
+.suite nav button.help{align-self:center;font-family:inherit}
+.suite .source,#teams .source{position:relative;gap:12px;padding-block:8px}
+.suite .source .toggle{background:var(--accent);color:var(--on);font-weight:700}
+.suite .source .workOptions{margin:0 0 0 auto;padding:0;border:0;background:none}
+.workOptions summary{cursor:pointer;gap:7px;list-style:none;font-weight:700}
+.workOptions summary:after{content:'+'}
+.workOptions[open] summary:after{content:'−'}
+.suite .source .workOptions[open]{flex-basis:100%}
+.suite .workOptions[open] summary{width:100%;justify-content:flex-end}
+.suite .workOptions>div{background:var(--base);color:var(--text);border:1px solid var(--edge);padding:8px 18px;width:100%;display:flex;flex-wrap:wrap;gap:0 24px}
+.suite .source .workOptions a{margin:0;font-size:15px}
+.suite .workOptions .workPrivacy{display:block;border-top:1px solid var(--edge);padding-top:10px}
+.suite .source .venue{min-height:44px}
+@media(max-width:700px){
+ .suite .source,#teams .source{gap:2px 8px;font-size:13px;padding-block:4px}
+ .suite .source label{order:1;flex-basis:100%!important}
+ .suite .source strong{flex:1;min-width:0}
+ .suite .source .toggle{font-size:13px;padding:6px 9px}
+ .suite nav{gap:0;align-items:center}
+ .suite nav :is(a,button.help){padding:4px;font-size:12px}
+}
+#pro .total.awaiting h2{font:700 clamp(23px,2.25vw,34px)/1.14 instrument-sans,sans-serif;max-width:20ch;letter-spacing:-.025em;margin-block:16px;text-wrap:balance}
+#pro .signals :is(a,.openStudio){display:inline-flex;min-height:44px;align-items:center;margin:8px 16px 0 0;vertical-align:middle}
+#pro .signals a{font-family:inherit}
+#teams .firstReview{font-size:16px;max-width:50ch;margin:20px 0 8px}
+#teams .work :is(.queue,.switchLane,.lanes)[hidden]{display:none}
+#teams .work header{background-repeat:no-repeat;background-size:cover,cover;background-position:center,center 49%}
+#teams .newTask input{min-height:46px}
+#partners .work header [role=status]{max-width:34ch;line-height:1.45}
+#partners .work header [role=status]:empty{display:none}
+
+.suite .identity a{display:inline-flex;align-items:center;min-height:32px}
+.suite .source label{white-space:nowrap;flex:none;overflow-wrap:normal}
+.suite .source label .venue{width:auto;min-width:0}
+#partners .work header{margin-bottom:22px}
+#pro .studio .range{gap:8px}
+#liteProducts{border:none;color:inherit;font:700 14px DM;background:transparent;cursor:pointer;min-height:44px}
+#pageBar .compactName,.billSteps{display:none}
+#crumbs>a,#sampleNotice a,#home .word,.coffeeMast a,.landingBand a[href="#purchase"]{display:inline-flex;align-items:center;min-height:44px}
+#workspace #emptyPage:not([hidden]){max-width:1080px;display:grid;grid-template-columns:1fr 1fr;gap:16px 5%;align-content:center;background:var(--surface);padding:clamp(20px,4vw,58px);margin:24px auto}
+#emptyPage h2{align-self:end}
+#emptyPage :is(h2,p,figure,.btn){margin:0}
+#emptyPage figure{grid-column:2;grid-row:1/4;align-self:center}
+#emptyPage img{width:100%;display:block;border-radius:12px}
+#emptyPage figcaption{margin-top:8px;font-size:14px}
+.emptyChoices{display:flex;align-items:start;gap:12px;flex-wrap:wrap}
+#intake .billStep{font:700 24px Roast;margin:24px 0 8px}
+@media(max-width:830px){
+ main #pageBar{display:grid;grid-template-columns:1fr auto;gap:2px;padding-block:6px}
+ main #pageBar .pageBrand{justify-self:start}
+ main #pageBar #sections{grid-column:1/-1;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0}
+ main #pageBar #sections a{padding:4px 2px;font-size:12px;min-height:44px}
+ #sections span:first-child{display:none}
+ #sections .compactName{display:block}
+ #workspace #emptyPage:not([hidden]){grid-template-columns:100%;margin-block:12px}
+ #emptyPage figure{grid-area:auto}
+ #emptyPage .btn{font-size:15px;padding:11px 14px;min-height:44px}
+ #intake .billSteps{display:flex;gap:8px}
+ #intake .billSteps button{flex:1;min-height:44px;font:700 14px DM;border:1px solid var(--line);border-radius:10px;color:inherit;background:var(--surface);cursor:pointer}
+ #intake .billLayout{margin-top:14px;gap:8px}
+ #intake .billGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #intake fieldset.billGrid label:first-of-type,#intake .billGrid label:has([type=date],#billRef){grid-column:1/-1}
+ #intake .billGrid label{font-size:14px}
+ #intake .billGrid :is(input,select){padding:8px;min-height:44px}
+ #intake .billSide{margin-top:8px}
+ #home .mast nav :is(a,#askStart),#home .eyeline,.landingBand .eyeline,#home .displayCase .pack :is(.price,.trend),.coffeeMast nav a,#tasting :is(small,.pourIntro small){font-size:12px}
+}
+@media(max-width:359px){
+ main #pageBar #sections{display:grid;grid-template-columns:repeat(3,1fr)}
+ #intake .billGrid{grid-template-columns:100%}
+}
+.suite .identity .allProducts{font:700 13px/1.2 var(--family),sans-serif;min-height:44px;border:none;margin-left:auto;padding:6px 4px;letter-spacing:normal}
+.suite .identity{align-items:center;gap:8px}
+@media(max-width:380px){.suite .identity .allProducts{font-size:12px}.suite .identity{gap:5px}}
+
+/* Lite disclosure rows and review controls */
+.format summary,#watchSave summary,.inspectRise{min-height:44px;line-height:1.5;padding-block:10px}
+#shift a[href="#purchase"]{display:inline-flex;align-items:center;min-height:44px}
+:is(#auditOK,#basketOK,#orderMode,#qVerify,#wasteOn){min-width:24px;min-height:24px}

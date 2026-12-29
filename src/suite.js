@@ -76,11 +76,22 @@ export function suite(){
    const again=()=>show(root,records)
    const selector='<label>Venue <select class="venue">'+venues.map(([key,name])=>'<option value="'+escape(key)+'" '+(key===venue?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>'
    const brand={pro:'Pro',teams:'Teams',partners:'Partners'}[page]
-   root.innerHTML=`<div class="identity"><a href="#home">Margin Rescue</a><b>${brand}</b></div><nav aria-label="Product workspace"><a href="#shelf">Lite</a>${['pro','teams','partners'].map(key=>'<a href="#'+key+'" '+(key===page?'aria-current="page"':'')+'>'+key+'</a>').join('')}<a href="#settings">Settings</a><button class="help">Ask Rescue</button></nav>
-   <div class="source"><a href="${page}.html" target="_blank" rel="noopener">Tour ↗</a><strong>${example?'Example · Fictional venues':'My records'}</strong><button class="toggle">${example?'Use my records':'Load example'}</button><a href="#purchase">Add purchase ↗</a>
-   <span class="workPrivacy">Preview · Unsaved workspace edits clear on reload. <a href="#settings">Purchase storage and backups</a></span></div>
+   root.innerHTML=`<div class="identity"><a href="#home">Margin Rescue</a><b>${brand}</b><button class="allProducts" aria-haspopup="dialog">Products</button></div><nav aria-label="Product workspace"><a href="#shelf">Lite</a>${['pro','teams','partners'].map(key=>'<a href="#'+key+'" '+(key===page?'aria-current="page"':'')+'>'+key+'</a>').join('')}<a href="#settings">Settings</a><button class="help">Ask Rescue</button></nav>
+   <div class="source">
+     <strong>${example?'Example · Fictional venues':'My records'}</strong>
+     <button class="toggle">${example?'Use my records':'Load example'}</button>
+     <details class="workOptions"><summary>Options</summary>
+       <div><a href="#purchase">Add purchase ↗</a><a href="${page}.html" target="_blank" rel="noopener">Tour ↗</a>
+       <span class="workPrivacy">Preview · Unsaved workspace edits clear on reload. <a href="#settings">Purchase storage and backups</a></span></div>
+     </details>
+   </div>
    <div class="work"></div>
    <p class="fine">Preview · AUD · Latest saved line per supplier, product and GST basis. ${page==='pro'?'Net change includes decreases and excludes unresolved items.':'Weekly increases exclude decreases and missing quantities.'} Assignments and notes stay in this tab until reload.</p>`
+   const options=get('.workOptions')
+   options.onkeydown=e=>{if(e.key==='Escape'){options.open=false;options.querySelector('summary').focus()}}
+   options.onfocusout=e=>{if(e.relatedTarget&&!options.contains(e.relatedTarget))options.open=false}
+   options.onclick=e=>{if(e.target.closest('a'))options.open=false}
+   get('.allProducts').onclick=()=>document.getElementById('suiteMenu').showModal()
    get('.help').onclick=()=>document.getElementById('askGuide').click()
    get('.toggle').onclick=()=>{
      lastVenue.set(example,venue);example=!example;venue=lastVenue.get(example)||'';query='';preview=false;filter='all';again()
@@ -137,7 +148,8 @@ export function suite(){
        const forecast=view.confirmed.length?view.gross-view.falls:null
        get('.itemScope').textContent=manual?'Manual scenario · Separate from venue totals':active?'Selected item · '+active.item:'Enter your weekly increase and sales volume.'
        get('.horizon').textContent='Net cost change / '+weeks+(weeks===1?' week':' weeks')
-       get('.total h2').textContent=forecast===null?'No estimate':(forecast<0?'−':'')+cash(Math.abs(forecast*weeks))
+       get('.total').classList.toggle('awaiting',forecast===null)
+       get('.total h2').textContent=forecast===null?(view.items.length?'Review your purchases to see the forecast':'See how supplier prices change your costs'):(forecast<0?'−':'')+cash(Math.abs(forecast*weeks))
        const basis=example?'Example · GST unspecified':({ex:'Excluding GST',inc:'Including GST',free:'GST-free'})[legacyTax]
        get('.basis').textContent=basis+' · '+view.confirmed.length+' of '+view.items.length+' estimated · '+(view.items.length-view.confirmed.length+(view.summary?.excluded.unknownTax||0))+' excluded.'+(forecast===null?'':' Weekly rises '+cash(view.gross)+' · falls '+cash(view.falls)+' at constant usage.')
        const plot=get('.plot')
@@ -148,7 +160,7 @@ export function suite(){
          plot.innerHTML=weeks===1?'<div class="annual">52 weeks at this rate <b>'+cash(forecast*52)+'</b></div>':'<div class="columns" aria-hidden="true">'+bars+'</div><div><span>Week 1 · '+cash(forecast)+'</span><span>Week '+weeks+'</span></div>'
        }
        root.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed',!manual&&rises[b.dataset.pick]===active))
-       get('output').textContent=!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(priceLiftCents(value,units.valueAsNumber)/100)+' per sale':'Enter how many sales you make per week.'
+       get('output').textContent=!cost.value&&!cost.validity.badInput?'Your price adjustment per sale will appear here.':!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(priceLiftCents(value,units.valueAsNumber)/100)+' per sale':'Enter how many sales you make per week.'
      }
      cost.oninput=()=>{model.cost=cost.value;update()}
      units.oninput=()=>{volumes.set(key,units.value);update()}
@@ -196,8 +208,13 @@ export function suite(){
      const done=rises.filter(r=>task(r).stage===2).length
      get('.lanes').insertAdjacentHTML('beforebegin',`<div class="queue"><label>Show <select class="filter"><option value="all">All tasks</option><option value="open">Open only</option><option value="free">Unassigned</option><option value="due">Overdue</option></select></label><span>${done} / ${rises.length} reviewed</span><div class="flowTrack" aria-hidden="true">${names.map((_,i)=>'<i style="width:'+100*rises.filter(r=>task(r).stage===i).length/(rises.length||1)+'%"></i>').join('')}</div></div>`)
      const board=get('.lanes')
+     if(!rises.length){
+       get('.newTask').insertAdjacentHTML('beforebegin','<p class="firstReview">Add a review for this venue, then assign a reviewer and a due date.</p>')
+       board.hidden=get('.queue').hidden=true
+     }
      board.insertAdjacentHTML('beforebegin','<div class="switchLane" role="group" aria-label="Focus on a review stage"></div>')
      const strip=get('.switchLane')
+     strip.hidden=!rises.length
      function focusStage(index,animate=true){
        laneFocus=index
        board.classList.toggle('focused',index>=0)

@@ -6,7 +6,7 @@ body:is(.pro,.teams,.partners){--tour-on:var(--bg)}
 #startGuide[open] :is(button,a){background:transparent;color:var(--tour-key);border-color:currentColor}
 #startGuide[open] .mrTools button:first-child{background:var(--tour-key);color:var(--tour-on);padding:10px 14px;border-radius:6px;text-decoration:none}
 .mrTools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;position:relative;z-index:2}
-#coffeeNav+.mrTools{justify-content:center}
+#coffeeNav~.mrTools{justify-content:center}
 .mrTools button,.mrModel summary{cursor:pointer;color:inherit;background:none;font:600 15px/1.35 system-ui;border:0;text-decoration:underline;text-underline-offset:4px;padding:10px 3px;min-height:44px}
 .mrTools button[hidden],#mrWalk button[hidden]{display:none}
 #mrWalk{position:fixed;inset:auto 0 auto;margin:0 auto;padding:17px;box-sizing:border-box;width:min(390px,96vw);max-height:52dvh;overflow:auto;border:1px solid var(--tour-key);border-radius:14px;background:var(--tour-paper);color:var(--tour-type);font:16px/1.4 system-ui;box-shadow:0 10px 35px #1a0a0929}
@@ -59,3 +59,6 @@ body:is(.partners,[data-screen=partners]) #mrWalk h2{font-family:bodoni-moda,Geo
 .inkSheet.expanded{border-radius:0;border:2px solid #161b26}
 .inkSheet.expanded .inkRead{border-left:4px solid #ae321f;background:#fff}
 .inkSheet :focus-visible{outline:3px solid #b1341f;outline-offset:1px}
+#coffeeNav~.mrTools button{color:var(--cocoa);font-family:inherit;min-height:44px}
+.coffeeApp[data-coffee-page=compare] #coffeeNav~.mrTools button{color:var(--tour-paper)}
+.coffeeApp[data-coffee-page=compare] #coffeeNav+p{color:var(--tour-paper);text-align:center}
