@@ -2222,3 +2222,9 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
 .format summary,#watchSave summary,.inspectRise{min-height:44px;line-height:1.5;padding-block:10px}
 #shift a[href="#purchase"]{display:inline-flex;align-items:center;min-height:44px}
 :is(#auditOK,#basketOK,#orderMode,#qVerify,#wasteOn){min-width:24px;min-height:24px}
+
+/* Search stays local to the list and does not change totals. */
+.suite .findRows,.coffeeApp .findRows{display:grid;gap:6px;margin:14px 0;font-size:16px}
+.findRows input[type=search]{width:100%;min-width:0;min-height:44px;font:inherit;padding:8px 12px}
+.findRows span:empty,.coffeeApp .findRows[hidden],#pro .rank[hidden],#teams [data-taskrow][hidden],#partners [data-client][hidden]{display:none}
+#missingFields .usageResult:not(:empty){display:block;margin-top:6px;font-weight:700;font-size:15px}

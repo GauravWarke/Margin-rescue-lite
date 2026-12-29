@@ -1594,14 +1594,17 @@ function drawPrices(editing=false){
    add.onclick=()=>{
      fields.replaceChildren(...missing.map(r=>{
        const input=usageInput(r,true);
+       const result=el('span',{'role':'status',class:'usageResult'});
        input.addEventListener('input',()=>{
          drawPrices(true);
+         const weekly=weeklyImpact(r,state.usage);
+         result.textContent=weekly===null?'':'Estimated increase · '+money(weekly)+' per week';
          if($('offerPick').value===rowKey(r)){
            $('replyUse').value=state.usage[rowKey(r)]??'';
            $('termsMatch').checked=false;$('replyResult').replaceChildren();
          }
        });
-       return el('label',{},r.b.item+' · '+r.displayUnit+' per week',el('small'),input);
+       return el('label',{},r.b.item+' · '+r.displayUnit+' per week',el('small'),input,result);
      }));
      form.hidden=false;add.hidden=true;add.setAttribute('aria-expanded','true');
      fields.querySelector('input')?.focus();

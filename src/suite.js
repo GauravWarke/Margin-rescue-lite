@@ -51,6 +51,18 @@ export function suite(){
  const dashboard=studio()
  const lastVenue=new Map()
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
+ const filters=new Map()
+ function finder(anchor,label,key,refresh){
+   const row=document.createElement('label')
+   row.className='findRows'
+   row.innerHTML=label+'<input type="search"><span role="status"></span>'
+   anchor.before(row)
+   const field=row.querySelector('input')
+   field.value=filters.get(key)||''
+   field.oninput=()=>{filters.set(key,field.value);refresh()}
+   return {matches:text=>clean(text).includes(clean(field.value)),
+     count:n=>{row.querySelector('span').textContent=field.value.trim()?(n?n+' matching':'No matches. Clear the search to see all.') : ''}}
+ }
  const deadlines=new Map(),manualTasks=[],models=new Map()
  let legacyTax='ex',reviewHere=false
  let laneFocus=-1,largePrint=false
@@ -138,6 +150,15 @@ export function suite(){
        get('.tax').onchange=e=>{legacyTax=e.target.value;again();get('.tax').focus()}
      }
      get('.signals').insertAdjacentHTML('beforeend',view.ranked.map(r=>`<details><summary>${escape(r.item)} · ${r.weekly==null?'Review':cash(r.weekly)+'/wk'}</summary><p>${escape(r.ref)} · ${escape(r.date)} · ${cash(r.current)}/${escape(r.unit)}</p>${priorRates(r)}${r.agreedCents!=null?'<p>Agreed '+cash(r.agreedCents/100)+' · '+escape(r.agreementRef)+'</p>':''}</details>`).join('')+'<button class="openStudio">Review in Studio</button>')
+     const picks=[...root.querySelectorAll('[data-pick]')]
+     if(picks.length>1){
+       const search=finder(picks[0],'Find an increase by item or supplier','pro:'+scope,filterPicks)
+       function filterPicks(){
+         for(const [i,b] of picks.entries())b.hidden=!search.matches(rises[i].item+' '+rises[i].vendor)
+         search.count(picks.filter(b=>!b.hidden).length)
+       }
+       filterPicks()
+     }
      get('.openStudio').onclick=()=>{reviewHere=true;again();get('.studio [data-term]').focus()}
      cost.value=model.cost??((active&&estimate(active)!=null)?estimate(active).toFixed(2):'')
      units.value=volumes.get(key)||''
@@ -200,6 +221,7 @@ export function suite(){
        e.preventDefault()
        const item=get('.newTask input').value.trim()
        if(!item)return
+       filters.delete('teams:'+scope);laneFocus=-1
        manualTasks.push({item,scope,id:'custom-'+manualTasks.length})
        filter='all';again();get('.newTask input').focus()
      }
@@ -248,7 +270,9 @@ export function suite(){
          card.ondragend=()=>{dragging=null;root.querySelectorAll('.over').forEach(l=>l.classList.remove('over'))}
        }
      }
+     const findTask=rises.length>1?finder(get('.queue'),'Find a review by item or reviewer','teams:'+scope,()=>applyFilter()):null
      const applyFilter=()=>{
+       let visibleCount=0
        const today=new Date().toLocaleDateString('sv-SE')
        for(const lane of root.querySelectorAll('.lanes section')){
          let count=0
@@ -257,12 +281,14 @@ export function suite(){
            const late=t.stage!==2&&!!deadlines.get(r.id)&&deadlines.get(r.id)<today
            card.classList.toggle('late',late)
            card.hidden=!(filter==='all'||filter==='open'&&t.stage!==2||filter==='free'&&!t.owner.trim()||filter==='due'&&late)
-           if(!card.hidden)count++
+           if(findTask&&!findTask.matches(r.item+' '+t.owner))card.hidden=true
+           if(!card.hidden){count++;visibleCount++}
          }
          lane.querySelector('h3').textContent=names[[...lane.parentElement.children].indexOf(lane)]+' · '+count
          if(!lane.querySelector('p.emptyLane'))lane.insertAdjacentHTML('beforeend','<p class="emptyLane">No tasks here</p>')
          lane.querySelector('.emptyLane').hidden=!!count
        }
+       findTask?.count(visibleCount)
      }
      get('.filter').value=filter
      get('.filter').onchange=e=>{filter=e.target.value;applyFilter()}
@@ -361,8 +387,8 @@ export function suite(){
      if(!preview)get('.written').textContent=note.value||'Add a recommendation in the editor.'
      note.oninput=()=>{notes.set(scope,note.value);get('.written').textContent=note.value||'Add a recommendation in the editor.'}
      const buttons=root.querySelectorAll('[data-client]')
-     buttons.forEach(b=>b.onclick=()=>{venue=venues[b.dataset.client][0];preview=false;again();play(get('.casebook article'),[{transform:'translateY(14px) rotate(.7deg)',opacity:.4},{transform:'none',opacity:1}])})
-     get('aside').insertAdjacentHTML('beforeend','<p class="miss" hidden>No venues match.</p>')
+     buttons.forEach(b=>b.onclick=()=>{venue=venues[b.dataset.client][0];query='';preview=false;again();get('[data-client="'+b.dataset.client+'"]').focus({preventScroll:true});play(get('.casebook article'),[{transform:'translateY(14px) rotate(.7deg)',opacity:.4},{transform:'none',opacity:1}])})
+     get('aside').insertAdjacentHTML('beforeend','<p class="miss" role="status" hidden>No venues match. Clear the search to see all venues.</p>')
      if(venue)search.oninput=()=>{query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(query)));get('.miss').hidden=[...buttons].some(b=>!b.hidden)}
      if(venue)search.oninput()
      checkReview()

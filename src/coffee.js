@@ -191,7 +191,16 @@ byId('personalExport').onclick=()=>{
  link.href=URL.createObjectURL(new Blob([JSON.stringify([...saved.values()],null,2)],{type:'application/json'}))
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
+const findOrder=el('input',{type:'search'})
+const searchLabel=el('label',{class:'findRows',text:'Find a saved café or drink'})
+const matchCount=el('span',{role:'status'})
+searchLabel.append(findOrder,matchCount)
+byId('savedCoffee').before(searchLabel)
+findOrder.oninput=renderSaved
 function renderSaved() {
+  searchLabel.hidden=saved.size<2
+  if(searchLabel.hidden)findOrder.value=''
+  const term=findOrder.value.trim().toLowerCase()
   byId('personalExport').disabled=!saved.size
   const box = byId('savedCoffee');
   document.querySelector('[data-tool-page="shortlist"] .activeOrder').textContent=saved.size+' saved'
@@ -200,6 +209,7 @@ function renderSaved() {
     box.textContent='Your saved orders will appear here.';
   }
   for (const [key, item] of saved) {
+    if(term&&![item.drink,item.size,...item.cafes.map(c=>c.name)].some(v=>v?.toLowerCase().includes(term)))continue
     const card = el('article', {});
     card.append(el('h3', {text:item.drink + (item.size?' · '+item.size:'')}));
     for (const cafe of item.cafes) {
@@ -227,6 +237,7 @@ function renderSaved() {
     if(item.cafes.length===2)card.append(open); card.append(remove);
     box.append(card);
   }
+  matchCount.textContent=term?(box.children.length?box.children.length+' matching':'No matches. Clear the search to see all.') : ''
 }
 byId('saveCoffee').onclick = () => {
   if (!current) return;
