@@ -1093,7 +1093,7 @@ function receiving(f){
  const panel=el('details',{},el('summary',{text:d?.pending?'Delivery under review':d?'Delivery checked':'Check delivery'}))
  panel.open=!!d?.pending
  panel.append(bodyLine(l.b.ordered+' invoiced at '+money(l.b.price)+' per pack · '+r.ref))
- for(const e of l.receipts||[])panel.append(bodyLine(e.at.slice(0,10)+' · '+e.actor+' · '+e.evidence+' · '+e.received+' received of '+e.ordered+' ordered'))
+ for(const e of l.receipts||[])panel.append(bodyLine(e.at.slice(0,10)+' · '+e.actor+' · '+e.evidence+' · '+e.received+' received of '+e.ordered+' ordered'+(e.substitution?' · Substitution '+e.substitution:'')))
  if(d&&!d.pending){panel.append(bodyLine('Delivery complete. No credit created.'));return panel}
  if(d)panel.append(bodyLine(deliveryLabel(d)+' · Excluded from recoveries.'))
  const inputs={}
@@ -1104,7 +1104,10 @@ function receiving(f){
    panel.append(el('label',{},label,input))
  }
  const msg=el('p',{role:'status'})
- const button=el('button',{type:'button',text:d?'Record later delivery':'Record delivery check',onclick:async()=>{
+ const pendingSwap=d?.substitution==='pending'
+ inputs.substitution=el('select',{},el('option',{value:pendingSwap?'pending':'',text:pendingSwap?'Still under review':'Matches order'}),el('option',{value:pendingSwap?'resolved':'pending',text:pendingSwap?'Resolved with evidence':'Substitution to review'}))
+ panel.append(el('label',{},'Product received',inputs.substitution))
+ const button=el('button',{type:'button',text:pendingSwap?'Update delivery check':d?'Record later delivery':'Record delivery check',onclick:async()=>{
    button.disabled=true
    try{
      if(!records.includes(r))throw Error('Reopen the latest purchase.')
@@ -1116,7 +1119,7 @@ function receiving(f){
  return panel
 }
 function deliveryLabel(d){
- return d.missing?d.missing+' missing · '+amount(d.held)+' under review':'Order and invoice differ · under review'
+ return d.substitution==='pending'?'Substitution under review'+(d.missing?' · '+d.missing+' missing':''):d.missing?d.missing+' missing · '+amount(d.held)+' under review':'Order and invoice differ · under review'
 }
 function expandFinding(card,f){
  const receiptPanel=receiving(f)
@@ -1572,7 +1575,7 @@ function refreshTools(){
  if(eligible().length)addIngredient();
  else $('recipe').textContent='Confirm a product in Review first.';
 }
-function drawPrices(){
+function drawPrices(editing=false){
  const items=rankedRises(state.result.rows,state.decisions,state.usage,state.byCost);
  const measured=items.filter(r=>weeklyImpact(r,state.usage)!==null).length;
  $('sortCosts').hidden=!items.length;
@@ -1582,6 +1585,32 @@ function drawPrices(){
  $('byRise').onclick=()=>{state.byCost=false;drawPrices()};
  $('targetHint').textContent=(state.byCost?'Weekly estimates for '+measured+' of '+items.length+' rises. ':'Largest percentage first. ')+'Targets match the previous rate per current pack.';
  
+ const form=$('missingForm'),add=$('addMissing'),fields=$('missingFields');
+ const missing=items.filter(r=>weeklyImpact(r,state.usage)===null);
+ if(!state.byCost&&items.length)$('targetHint').textContent+=' Weekly estimates for '+measured+' of '+items.length+' rises.';
+ if(!editing){
+   form.hidden=true;fields.replaceChildren();
+   add.hidden=!missing.length;add.setAttribute('aria-expanded','false');
+   add.onclick=()=>{
+     fields.replaceChildren(...missing.map(r=>{
+       const input=usageInput(r,true);
+       input.addEventListener('input',()=>{
+         drawPrices(true);
+         if($('offerPick').value===rowKey(r)){
+           $('replyUse').value=state.usage[rowKey(r)]??'';
+           $('termsMatch').checked=false;$('replyResult').replaceChildren();
+         }
+       });
+       return el('label',{},r.b.item+' · '+r.displayUnit+' per week',el('small'),input);
+     }));
+     form.hidden=false;add.hidden=true;add.setAttribute('aria-expanded','true');
+     fields.querySelector('input')?.focus();
+   };
+   form.onsubmit=e=>{
+     e.preventDefault();drawPrices();
+     $('targetHint').tabIndex=-1;$('targetHint').focus();
+   };
+ }
  const more=$('morePrices'),box=$('targets');
  box.replaceChildren();
 
@@ -2239,6 +2268,7 @@ function visit(next,restore=false){
  if(!restore&&next!==leaving){
    history.pushState({marginPage:true,previous:true},'','#'+next);
  }else if(!backed)history.replaceState({marginPage:true,previous:false},'','#'+next);
+ if(screenName!==next)document.dispatchEvent(new Event('rescue-context'))
  screenName=next;
  document.title=routes[next]+' · Margin Rescue Lite™';
  document.body.dataset.screen=next;
@@ -2722,9 +2752,36 @@ nebAsk.onclick=async()=>{
  }catch{status.textContent='NEBIUS UNAVAILABLE';say('No cloud answer returned. The local answer above is still available.')}
  finally{delete ask.dataset.busy;nebAsk.disabled=false}
 };
+let helpEpoch=0
+document.addEventListener('rescue-context',()=>{
+ helpEpoch++;model=null;ask.querySelector('input').value=''
+ questions=[];flight?.abort();last=-1;reply.replaceChildren();go.hidden=true;neb.hidden=true
+})
 async function respond(t){
  if(ask.dataset.busy)return;
  ask.dataset.busy='yes';neb.hidden=true;go.hidden=true;say('You · '+t);
+ const myEpoch=helpEpoch
+ const business=['pro','teams','partners'].includes(screenName)
+ if(business&&/compare invoices|upload|enter a purchase|add a bill/i.test(t)){
+   say('Rescue · Open Purchases to upload invoices or enter them manually. Confirm pack sizes and GST before comparing.')
+   const link=document.createElement('a');link.href='#purchases';link.textContent='Open Purchases';link.onclick=()=>chat.close();reply.append(link)
+   status.textContent='LOCAL GUIDE';delete ask.dataset.busy;return
+ }
+ if(business&&/cost|week|price|assumption|evidence|increase|draft|review|compar|invoice|credit|simulat|task|supplier|margin|how much|why|amount|brief|venue|handover|forecast|[0-9$]/i.test(t)){
+   const root=el(screenName),work=root.querySelector('.work')
+   const help=work?.rescueHelp?.()
+   const guide=screenName==='teams'?'Select a venue, then choose a task and check the invoice. Completing a task never posts a credit.':screenName==='partners'?'Choose a venue, review the invoice lines and edit the recommendation before downloading. A draft never posts money.':'Open the detailed Pro review to inspect an invoice and compare actions.'
+   say('Rescue · '+(help?.explanation||guide))
+   const actions=help?.actions||[]
+   const open=work?.querySelector('.openStudio')
+   if(open)actions.push(['Open Pro review',()=>open.click()])
+   for(const [label,run] of actions){
+     const b=document.createElement('button');b.type='button';b.textContent=label
+     b.onclick=()=>{chat.close();if(work.isConnected&&root.id===screenName)run()}
+     reply.append(b)
+   }
+   status.textContent='LOCAL GUIDE';delete ask.dataset.busy;return
+ }
  const prev=last;
  const live=!/where|how do|how can|when|find|open|go to|import|upload/i.test(t)&&/\b(my|current|today|today's|left|remaining|summary|reorder|running low|so far)\b/i.test(t)&&/stock|inventory|summary|sales|profit|margin|reorder|running low|left|waste/i.test(t);
  const sample=/\b(demo|sample|example)\b/i.test(t)&&!stock.length&&!/invoice/i.test(t);
@@ -2759,6 +2816,7 @@ async function respond(t){
  if(!result.trim())throw Error();answer=result;status.textContent='ON-DEVICE GENERATIVE AI'}
  }catch{model=null;status.textContent=external?'AI UNAVAILABLE · LOCAL GUIDE':'LOCAL GUIDE'}
  finally{delete ask.dataset.busy}
+ if(myEpoch!==helpEpoch)return
  say('Rescue · '+answer);if(idx>=0)last=idx;
  if(idx>=0&&hosted){
  neb.hidden=false;neb.dataset.topic=String(idx);nebAsk.hidden=!connected;

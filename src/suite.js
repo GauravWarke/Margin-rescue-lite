@@ -10,20 +10,35 @@ const sample=[
  ['Richmond','Butter','Dairy Lane',9,10,14,'kg'],
  ['Richmond','Full cream milk','Dairy Lane',2,2.12,80,'L'],
  ['Brunswick','Bread flour','Mill House',1.3,1.3,15,'kg']
-].map(([venue,item,vendor,old,price,use,unit],i)=>({venue,item,vendor,old,price,unit,use,date:'2026-12-18',id:'demo'+i,ref:'DEMO-'+(i+1)}))
+].map(([venue,item,vendor,old,price,use,unit],i)=>({tax:"demo",venue,item,vendor,old,price,unit,use,date:'2026-12-18',pack:i===0?{size:900,unit:'g',price:34,count:1}:null,id:'demo'+i,ref:'DEMO-'+(i+1)}))
 
+import {buildProSummary} from './pro-summary.js'
+const basisName=k=>({ex:'Excluding GST',inc:'Including GST',free:'GST-free',demo:'Example'}[k]||'GST unresolved')
+export function separateWeekly(rows){
+ const totals=new Map()
+ for(const row of rows){
+   const n=estimate(row)
+   if(n>0&&['ex','inc','free','demo'].includes(row.tax))totals.set(row.tax,(totals.get(row.tax)||0)+n)
+ }
+ return [...totals].map(([k,v])=>basisName(k)+' '+cash(v)+'/week').join(' · ')
+}
 export function latestRows(records){
+ const scoped=new Map()
  const seen=new Set(),rows=[]
  for(const f of analyse(records.filter(r=>!r.sample))){
    if(seen.has(f.track))continue
    seen.add(f.track)
    const {r,l,m}=f
-   rows.push({venue:r.venue,vendor:r.vendor,item:l.b.item,unit:m.displayUnit,date:r.date,ref:r.ref,
-     posted:f.claim?.posted||0,old:l.a===null?null:m.unitA,price:m.unitB,use:l.usage,id:JSON.stringify([r.id,r.lines.indexOf(l),r.date,m.unitB])})
+   const key=clean(r.venue)
+   if(!scoped.has(key))scoped.set(key,buildProSummary(records,{venue:r.venue,weeks:1}).sections)
+   const match=scoped.get(key)[r.tax]?.items.find(x=>x.id===r.id&&x.row===l.b.row)
+   rows.push({tax:r.tax,hold:!!f.receipt?.pending,verified:f.receipt?.pending?null:match?.weekly??null,venue:r.venue,vendor:r.vendor,item:l.b.item,unit:m.displayUnit,date:r.date,ref:r.ref,
+     balance:f.claim?.balance||0,posted:f.claim?.posted||0,old:l.a===null?null:m.unitA,price:m.unitB,use:l.usage,id:JSON.stringify([r.id,r.lines.indexOf(l),r.date,m.unitB])})
  }
  return rows
 }
 export function estimate(row){
+ if(Object.hasOwn(row,"verified"))return row.verified
  return row.old===null||row.use==null?null:(row.price-row.old)*row.use
 }
 function play(node,frames,duration=235,delay=0){
@@ -40,7 +55,7 @@ export function suite(){
  let legacyTax='ex',reviewHere=false
  let laneFocus=-1,largePrint=false
  let draftTitle=''
- const tasks=new Map(),notes=new Map(),volumes=new Map()
+ const reviewed=new Map(),tasks=new Map(),notes=new Map(),volumes=new Map()
  return function show(root,records){
    const entering=!root.firstElementChild
    const page=root.id,live=latestRows(records)
@@ -51,11 +66,13 @@ export function suite(){
    const local=rows.filter(r=>clean(r.venue)===venue)
    const rises=local.filter(r=>r.old!==null&&r.price>r.old).sort((a,b)=>(estimate(b)??-1)-(estimate(a)??-1))
    const known=rises.filter(r=>estimate(r)!==null)
-   const total=known.reduce((n,r)=>n+estimate(r),0)
+   const weeklyText=separateWeekly(known)
+   const total=new Set(known.map(r=>r.tax)).size===1?known.reduce((n,r)=>n+estimate(r),0):null
    const scope=(example?'demo:':'local:')+venue
    const task=r=>tasks.get(r.id)||{owner:'',stage:0}
    const names=['To review','In progress','Reviewed']
    const get=s=>root.querySelector(s)
+   document.dispatchEvent(new Event('rescue-context'))
    const again=()=>show(root,records)
    const selector='<label>Venue <select class="venue">'+venues.map(([key,name])=>'<option value="'+escape(key)+'" '+(key===venue?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>'
    const brand={pro:'Pro',teams:'Teams',partners:'Partners'}[page]
@@ -71,6 +88,13 @@ export function suite(){
      play(get('.work'),[{opacity:.35,transform:'translateY(10px)'},{opacity:1,transform:'none'}])
    }
    const work=get('.work')
+   if(page==='teams'||page==='partners')work.rescueHelp=()=>({
+     explanation:(example?'Example · ':'Local · ')+(known.length?
+       weeklyText+' across '+known.length+' of '+local.filter(r=>r.old!==null&&r.price>r.old).length+' rises. Latest invoice per product and supplier, using fixed weekly quantities. Excludes missing usage, decreases and credits.':
+       'No weekly estimate available. Check the invoice match and weekly quantity first.')+
+       (page==='teams'?' Reviewing a task never posts money.':' Review the selected brief before export.'),
+     actions:[[page==='teams'?'Review handover':'Review brief',()=>work.querySelector(page==='teams'?'.filter':'.proof')?.focus()]]
+   })
    if(page==='teams')get('nav').insertAdjacentHTML('afterbegin','<small>WORKSPACES</small>')
    if(page==='partners')get('nav').setAttribute('aria-label','Advisory navigation')
    if(page==='pro'&&(reviewHere||(new URLSearchParams(location.search).get('studio')??document.body.dataset.studio)==='1')){
@@ -144,7 +168,18 @@ export function suite(){
      <div class="places">${venues.map(([key,name],i)=>`<button data-place="${i}" aria-pressed="${key===venue}">${escape(name)} · ${all.filter(r=>clean(r.venue)===key&&task(r).stage!==2).length+manualTasks.filter(r=>r.scope===(example?'demo:':'local:')+key&&task(r).stage!==2).length} open</button>`).join('')}</div>
      <form class="newTask"><input required aria-label="New review" maxlength="90" placeholder="What needs checking?"><button>+ Add review</button></form>
      <div class="lanes">${names.map((name,n)=>`<section><h3>${name} · ${rises.filter(r=>task(r).stage===n).length}</h3>${rises.map((r,i)=>task(r).stage!==n?'':`<article data-taskrow="${i}"><b>${escape(r.item)}</b><p>${r.scope?"Manual review":escape(r.vendor)+" · "+pct((r.price/r.old-1)*100)}</p><label>Reviewer<input maxlength="60" value="${escape(task(r).owner)}" placeholder="Name"></label><label>Status<select>${names.map((s,j)=>'<option '+(j===n?'selected':'')+'>'+s+'</option>').join('')}</select></label></article>`).join('')||''}</section>`).join('')}</div>`
-     if(checks.length)get('.newTask').insertAdjacentHTML('beforebegin','<details><summary>Delivery checks · '+checks.length+'</summary>'+checks.map(({l,r,receipt},i)=>'<p>'+escape(l.b.item)+' · '+escape(r.ref)+' · '+(receipt.missing?cash(receipt.held/100)+' under review':'Quantity mismatch')+' <a href="#ledger" data-receipt="'+i+'">Check delivery</a></p>').join('')+'</details>')
+     for(const card of work.querySelectorAll('[data-taskrow]')){
+       const row=rises[Number(card.dataset.taskrow)]
+       if(row.scope)continue
+       const evidence=document.createElement('details')
+       evidence.innerHTML='<summary>Check the figures</summary>'
+       const facts=document.createElement('p')
+       facts.textContent=[row.ref,row.date,basisName(row.tax),'Unit price '+cash(row.old)+' → '+cash(row.price)+' / '+row.unit,
+         estimate(row)===null?'Check evidence and weekly usage':'Weekly increase '+cash(estimate(row))+' at '+row.use+' '+row.unit,
+         'Posted credits '+cash((row.posted||0)/100),'Open credit balance '+cash((row.balance||0)/100)].filter(Boolean).join(' · ')
+       evidence.append(facts);card.append(evidence)
+     }
+     if(checks.length)get('.newTask').insertAdjacentHTML('beforebegin','<details><summary>Delivery checks · '+checks.length+'</summary>'+checks.map(({l,r,receipt},i)=>'<p>'+escape(l.b.item)+' · '+escape(r.ref)+' · '+(receipt.substitution==='pending'?'Substitution under review':receipt.missing?cash(receipt.held/100)+' under review':'Quantity mismatch')+' <a href="#ledger" data-receipt="'+i+'">Check delivery</a></p>').join('')+'</details>')
      root.querySelectorAll('[data-receipt]').forEach(link=>link.onclick=()=>{
        const f=checks[Number(link.dataset.receipt)]
        root.dispatchEvent(new CustomEvent('receipt-review',{detail:{id:f.r.id,index:f.r.lines.indexOf(f.l)}}))
@@ -237,14 +272,31 @@ export function suite(){
      applyFilter()
    }else{
      const name=venue?venues.find(([key])=>key===venue)[1]:draftTitle||'Weekly review'
-     const lines=rises.map(r=>[r.item,r.vendor,r.date,r.ref,estimate(r)===null?'Usage missing':cash(estimate(r))+'/week',names[task(r).stage],task(r).owner,deadlines.get(r.id),r.posted?'Posted credit '+cash(r.posted/100):''].filter(Boolean).join(' · '))
+     const lines=rises.map(r=>[r.item,r.vendor,r.date,r.ref,basisName(r.tax),estimate(r)===null?'Check evidence and usage':cash(estimate(r))+'/week',names[task(r).stage],task(r).owner,deadlines.get(r.id),r.posted?'Posted credit '+cash(r.posted/100):''].filter(Boolean).join(' · '))
      work.innerHTML=`<header><div><small>Partners / Advisory</small><h2>The weekly brief.</h2></div><button class="export">Download brief ↓</button></header>
      <div class="casebook"><aside><label>Find a venue<input class="search" type="search" value="${escape(query)}"></label>${venues.map(([key,n],i)=>`<button data-client="${i}" aria-pressed="${key===venue}">${escape(n)}</button>`).join('')}<p>Local venues only. Client accounts are not connected.</p></aside>
-     <article><small>${example?'EXAMPLE · ':''}CONFIDENTIAL · AUD</small><h2>${escape(name)}</h2><p>${rises.length?rises.length+' increases · '+known.length+' estimated · '+(known.length?cash(total)+'/week':'Usage needed'):''}</p>
+     <article><small>${example?'EXAMPLE · ':''}CONFIDENTIAL · AUD</small><h2>${escape(name)}</h2><p>${rises.length?rises.length+' increases · '+known.length+' estimated · '+(known.length?weeklyText:'Usage needed'):''}</p>
      ${lines.map(l=>'<p class="line">'+escape(l)+'</p>').join('')||'<p>No supplier increases recorded.</p>'}
      <label>Advice and agreed next steps<textarea rows="4" maxlength="2000" placeholder="Record the follow-up for this venue"></textarea></label></article></div>`
      const sheet=get('.casebook article')
-     if(total>0)sheet.querySelector('h2').nextElementSibling.insertAdjacentHTML('afterend',`<div class="breakdown"><small>Share of weekly increase</small>${known.map(r=>'<div><span>'+escape(r.item)+'</span><b>'+cash(estimate(r))+'</b><i style="width:'+100*estimate(r)/total+'%"></i></div>').join('')}</div>`)
+     const stamp=new Date().toLocaleDateString('en-AU')
+     const basis='Prepared '+stamp+' · Latest supplier prices at fixed weekly usage. Missing usage, decreases and posted credits excluded from forecasts.'
+     const basisNode=document.createElement('p')
+     basisNode.textContent=basis
+     sheet.querySelector('h2').after(basisNode)
+     const version=()=>JSON.stringify([stamp,scope,sheet.querySelector('h2').textContent,lines,local,notes.get(scope),notes.get('firm:'+scope)])
+     const warning=document.createElement('p')
+     warning.setAttribute('role','status')
+     get('.export').after(warning)
+     function checkReview(){
+       const valid=reviewed.get(scope)===version()
+       get('.export').disabled=!valid
+       warning.textContent=valid?'':reviewed.has(scope)?'Brief changed. Review again before downloading.':'Preview and review before downloading.'
+       if(get('.print'))get('.print').disabled=!valid
+       return valid
+     }
+     work.oninput=()=>checkReview()
+     if(total>0)basisNode.insertAdjacentHTML('afterend',`<div class="breakdown"><small>Share of weekly increase</small>${known.map(r=>'<div><span>'+escape(r.item)+'</span><b>'+cash(estimate(r))+'</b><i style="width:'+100*estimate(r)/total+'%"></i></div>').join('')}</div>`)
      const side=get('aside')
      if(!venue){
        side.innerHTML='<label>Brief title<input class="search" maxlength="80" placeholder="Business or review name"></label><p>Start with a title or load an example.</p>'
@@ -281,7 +333,11 @@ export function suite(){
        sheet.insertAdjacentHTML('beforeend','<h3>Advice and next steps</h3><p class="written"></p>')
        get('.written').textContent=notes.get(scope)||'No advice recorded.'
        get('.export').insertAdjacentHTML('beforebegin','<button class="print">Print / PDF</button>')
-       get('.print').onclick=()=>window.print()
+       get('.print').onclick=()=>{if(checkReview())window.print()}
+       const approve=document.createElement('button')
+       approve.textContent='Mark brief reviewed'
+       approve.onclick=()=>{reviewed.set(scope,version());checkReview();approve.textContent='Reviewed'}
+       get('.export').before(approve)
      }
      const search=get('.search'),note=get('textarea')
      note.value=notes.get(scope)||''
@@ -292,8 +348,10 @@ export function suite(){
      get('aside').insertAdjacentHTML('beforeend','<p class="miss" hidden>No venues match.</p>')
      if(venue)search.oninput=()=>{query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(query)));get('.miss').hidden=[...buttons].some(b=>!b.hidden)}
      if(venue)search.oninput()
+     checkReview()
      get('.export').onclick=()=>{
-       const content=[get('.credit').textContent,example?'EXAMPLE · Fictional data':'Private venue review',sheet.querySelector('h2').textContent,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?cash(total)+'/week':'No estimate',...lines,'Advice',note.value].join('\n')
+       if(!checkReview())return
+       const content=[basis,get('.credit').textContent,example?'EXAMPLE · Fictional data':'Private venue review',sheet.querySelector('h2').textContent,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?weeklyText:'No estimate',...lines,'Advice',note.value].join('\n')
        const a=document.createElement('a')
        a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.download='venue-review.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
      }

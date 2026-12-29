@@ -2107,3 +2107,24 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
 #pro .proCredits summary::after {content:' +'}
 #pro .proCredits details[open] summary::after {content:' −'}
 #pro .proCredits p {color:#eee1cd;line-height:1.55}
+
+#pro .studio .actionLab{padding:12px 0 26px;overflow-wrap:anywhere}
+#pro .actionLab>summary{color:#a0f6df;font-size:clamp(20px,2.4vw,32px)}
+#pro .actionLab .assume,#pro .actionLab .routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:16px;margin:18px 0}
+#pro .actionLab label{display:block;color:#f5eee5;font:500 15px/1.5 instrument-sans,sans-serif;margin:8px 0}
+#pro .actionLab :is(input:not([type=checkbox]),textarea){display:block;width:100%;min-width:0;margin-top:6px;color:#fff;background:#151410;border:1px solid #928c82;padding:12px;font-size:16px;border-radius:4px}
+#pro .actionLab input[type=checkbox]{width:22px;height:22px;vertical-align:middle}
+#pro .actionLab button{margin:12px 0;min-height:44px}
+#pro .actionLab button[type=submit]{background:#a0f6df;color:#08231f}
+#pro .routes section{min-width:0;border-top:2px solid #75c9b7;padding-top:16px}
+#pro .routes strong{display:block;margin:8px 0;font:600 22px/1.25 instrument-sans,sans-serif;color:#a0f6df}
+#pro .actionLab :focus-visible{outline:3px solid #ffc175;outline-offset:3px}
+@media(min-width:960px){#pro .actionLab .assume{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#pro .actionLab .routes strong{overflow-wrap:anywhere}
+
+#missingForm {padding:1rem 0;border-block:1px solid currentColor}
+#missingForm .fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem;margin-bottom:1rem}
+#missingForm label {min-width:0;overflow-wrap:anywhere}
+#missingForm input {width:100%;min-height:44px;font-size:1rem}
+#missingForm small {display:block}
+#purchaseReport summary {cursor:pointer;font-weight:700;padding-block:.7rem}
