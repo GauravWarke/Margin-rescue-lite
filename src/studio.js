@@ -1,8 +1,9 @@
+import {decisionPanel} from './decisions.js'
 import {buildProSummary,priceLiftCents} from './pro-summary.js'
 const money=n=>n==null?'—':(n<0?'−':'')+'A$'+Math.abs(n).toFixed(2)
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const taxes={ex:'Excluding GST',inc:'Including GST',free:'GST-free'}
-const reasons={missingUsage:'Add weekly usage',missingComparator:'No earlier price',confirmHistory:'Confirm earlier purchase',baselineConflict:'Prices disagree',ambiguousLine:'Check duplicate line',ambiguousSequence:'Check order sequence',unprovenIdentity:'Confirm product equivalence',invalidDate:'Check dates',incompatibleUnits:'Check units',confirmUsage:'Confirm usage',unknownTax:'Check GST'}
+const reasons={deliveryPending:'Review delivery',missingUsage:'Add weekly usage',missingComparator:'No earlier price',confirmHistory:'Confirm earlier purchase',baselineConflict:'Prices disagree',ambiguousLine:'Check duplicate line',ambiguousSequence:'Check order sequence',unprovenIdentity:'Confirm product equivalence',invalidDate:'Check dates',incompatibleUnits:'Check units',confirmUsage:'Confirm usage',unknownTax:'Check GST'}
 export function proView(records,venue,example,local,weeks,tax,choices=new Map()){
    const summary=venue&&!example?buildProSummary(records,{venue,weeks,baselineByEvidence:choices}):null
    const available=Object.keys(taxes).filter(k=>summary?.sections[k].items.length)
@@ -71,6 +72,19 @@ export function studio(){
    <label>Extra cost per week (A$)<input class="manualCost" type="number" min=".01" step=".01" max="10000000" placeholder="e.g. 37.78"></label>
    <label>Sales per week<input class="units" type="number" min="1" max="1000000" step="1" placeholder="e.g. 500"></label>
    <output aria-live="polite"></output><p>Rounded up to a cent before fees or tax adjustments. Assumes steady sales.</p><button class="reset">Reset inputs</button></section></div></div>`
+   const returnLine=()=>{
+     const fresh=proView(records,venue,example,local,weeks,tax,choices).rises.find(r=>id(r)===id(active))
+     if(!fresh||fresh.current!==active.current||fresh.baseline!==active.baseline||fresh.usage!==active.usage){again();q('.studio h3').scrollIntoView();return}
+     const line=q('[data-model="'+ranked.indexOf(active)+'"]').closest('details')
+     line.open=true
+     line.querySelector('summary').focus()
+     line.scrollIntoView({block:'center'})
+   }
+   const lab=decisionPanel(q('.studio'),active,label,returnLine)
+   work.rescueHelp=()=>active?{
+     explanation:label+' · '+active.item+' · '+active.ref+' dated '+active.date+'. '+active.usage+' '+active.unit+'/week × the unrounded change from '+money(active.baseline)+' to '+money(active.current)+' per '+active.unit+' = '+money(active.weekly)+'/week, or '+money(active.weekly*weeks)+' over '+weeks+' week(s). Fixed usage. Excludes delivery, fees and credits.',
+     actions:[['Review invoice line',returnLine],['Compare options',()=>{lab.panel.open=true;lab.summary.focus()}],['Draft enquiry',()=>{lab.panel.open=lab.mail.open=true;lab.mail.querySelector('textarea').focus()}]]
+   }:{explanation:'No confirmed increase is selected. Review the invoice match, earlier price and weekly use before estimating a change.',actions:[]}
    const cost=q('.manualCost'),units=q('.units')
    cost.value=draft.cost??(active?active.weekly.toFixed(2):'')
    units.value=draft.units
@@ -81,6 +95,10 @@ export function studio(){
      const lift=units.validity.valid&&value>0?priceLiftCents(value,units.valueAsNumber):null
      q('output').textContent=lift===null?'Enter both amounts to see the price adjustment.':'Add '+money(lift/100)+' per sale'
    }
+   lab?.panel.addEventListener('toggle',()=>{
+     const sales=lab.panel.querySelector('[name=sales]')
+     if(lab.panel.open&&!sales.value&&draft.cost===null)sales.value=units.value
+   })
    cost.oninput=()=>{draft.cost=cost.value;refresh()}
    units.oninput=()=>{draft.units=units.value;refresh()}
    refresh()

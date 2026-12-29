@@ -72,18 +72,20 @@ export function delivery(line){
    const {ordered,received,actor,evidence,at}=entry
    check(Number.isSafeInteger(ordered)&&ordered>0&&ordered<=999999&&Number.isSafeInteger(received)&&received>=0&&received<=999999,'Enter whole packs ordered and received, including earlier deliveries.')
    check(validText(actor,60)&&validText(evidence,100)&&typeof at==='string'&&Number.isFinite(Date.parse(at)),'Enter the reviewer and delivery reference.')
-   check(!previous||(previous.ordered===ordered&&previous.received<received&&Date.parse(previous.at)<=Date.parse(at)),'Enter the new total received after this delivery.')
+   check(entry.substitution===undefined||['pending','resolved'].includes(entry.substitution),'Invalid substitution status.')
+   check((entry.substitution==='resolved')===(previous?.substitution==='pending'&&entry.substitution!=='pending'),'Confirm the substitution review.')
+   check(!previous||(previous.ordered===ordered&&(previous.received<received||previous.received===received&&entry.substitution==='resolved')&&Date.parse(previous.at)<=Date.parse(at)),'Enter the new total received after this delivery.')
    previous=entry
  }
  const billed=line.b.ordered
  const missing=Math.max(0,billed-previous.received)
- return {...previous,billed,missing,held:missing*Math.round(line.b.price*100),pending:previous.received!==billed||previous.ordered!==billed}
+ return {...previous,billed,missing,held:missing*Math.round(line.b.price*100),pending:previous.substitution==="pending"||previous.received!==billed||previous.ordered!==billed}
 }
 export function receive(records,id,index,fields){
  const next=structuredClone(records),r=next.find(x=>x.id===id),line=r?.lines[index]
  check(r?.intake&&line&&!r.sample&&(!line.receipts||delivery(line).pending),'Choose an unchecked or pending purchase.')
  check(/^[1-9]\d{0,5}$/.test(fields.ordered)&&/^(0|[1-9]\d{0,5})$/.test(fields.received),'Enter whole pack counts, including zero if nothing arrived.')
- ;(line.receipts??=[]).push({ordered:Number(fields.ordered),received:Number(fields.received),actor:fields.actor.trim(),evidence:fields.evidence.trim(),at:new Date().toISOString()})
+ ;(line.receipts??=[]).push({...(fields.substitution?{substitution:fields.substitution}:{}),ordered:Number(fields.ordered),received:Number(fields.received),actor:fields.actor.trim(),evidence:fields.evidence.trim(),at:new Date().toISOString()})
  return validate(next)
 }
 export function validate(records){
@@ -214,7 +216,7 @@ export function analyse(records){
    if(receipt?.pending)severity.push('Delivery under review')
    const entry={receipt,track:prior[0]?.track??findings.length,r,l,m,date:r.date,initial,previous,change,cumulative,consecutive,agreement,over,points,
      tags:severity,status,recovery,claim,open:receipt?.pending?true:claim?claim.balance>0:!!severity.length&&!closed.includes(status)&&!recovery,
-     weekly:l.usage===null?null:(m.unitB-m.unitA)*l.usage}
+     weekly:receipt?.pending||l.usage===null?null:(m.unitB-m.unitA)*l.usage}
    prior.push(entry)
    for(const s of [l.b,l.a??l.b])tracks.set(name(s),prior)
    findings.push(entry)

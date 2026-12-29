@@ -246,7 +246,7 @@
   <button class="btn" id="editUsage" aria-expanded="false" aria-controls="usageEditor">Use my actual quantities</button>
   <button class="btn ghost" data-pane="reviewPane">Review items ↗</button>
 </section>
-<section class="impactPanel" id="purchaseReport"><h3>Purchase impact</h3><div id="purchaseEvidence"></div></section>
+<details class="impactPanel" id="purchaseReport"><summary>Purchase impact and supporting figures</summary><div id="purchaseEvidence"></div></details>
 <section hidden id="usageEditor" class="panel inner">
   <h3>Weekly quantities</h3><p id="usageHelp"></p>
   <div id="usageFields"></div>
@@ -275,11 +275,17 @@
 <div class="fields"><label>Dish name (for comparison)<input id="dishName" maxlength="60"></label><label>Target contribution margin (%)<input id="dishTarget" inputmode="decimal"></label></div>
 <button id="calculate" class="btn primary">Calculate contribution</button><div id="recipe" role="status"></div><button type="button" id="dishSave" class="btn ghost">Add to menu comparison</button><div class="desk" id="dishBoard" aria-live="polite"></div></section>
 <button class="btn primary" data-pane="actions">Plan next steps →</button></div>
-<div class="pane" id="actions"><a class="btn ghost" href="#ledger">Track a recovery ↗</a>
+<div class="pane" id="actions"><details><summary>Supplier history and alternatives</summary><nav class="invoiceLinks"><a href="#ledger">Review price history and recoveries</a><a href="#quotes">Compare supplier quotes</a></nav></details>
  <div class="panel inner" id="actionCard">
   <div class="targetHead"><h2>Price targets</h2><span id="sampleChip">Demo</span></div>
   <div id="sortCosts" role="group" aria-label="Rank price rises"><button id="byCost">Weekly cost</button><button id="byRise">Price rise %</button></div>
   <p id="targetHint" aria-live="polite">Top unit price rises. Targets use your previous rate for today’s pack size.</p>
+  <button type="button" class="btn primary" id="addMissing" aria-expanded="false" aria-controls="missingForm" hidden>Add weekly usage</button>
+  <form id="missingForm" hidden>
+    <p>Enter what you use in a typical week. Changes apply as you type. Leave unknown quantities blank.</p>
+    <div class="fields" id="missingFields"></div>
+    <button class="btn primary">Done</button>
+  </form>
   <div id="targets"></div>
   <button id="morePrices" type="button" aria-controls="targetRows" aria-expanded="false" hidden></button>
   <a href="#study" id="taskLink" hidden>Answer challenge questions</a>

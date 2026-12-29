@@ -37,7 +37,10 @@
     <label>Serving size<input name="size" list="sizeOptions" required maxlength="40" placeholder="Choose or type a size"></label>
     <datalist id="sizeOptions"><option>Small</option><option>Regular</option><option>Large</option><option>250 mL</option><option>350 mL</option><option>450 mL</option></datalist>
   </div>
-  <div class="coffeePair"><fieldset>
+  <details><summary>Match extras and weigh taste</summary>
+<label>Same extras at both cafés, included in both prices<input name="extras" maxlength="45" placeholder="e.g. oat milk, extra shot"></label>
+<label>Taste weight (%) · leave blank for price comparison<input name="weight" inputmode="numeric" maxlength="3" placeholder="0 to 100"></label></details>
+<div class="coffeePair"><fieldset>
   <legend>First café</legend>
   <div class="coffeeFields">
     <label>Café name (optional)<input name="nameA" maxlength="80" placeholder="First café"></label>
@@ -86,9 +89,9 @@
 <section class="wrap panel companion" data-tool-page="rewards" hidden>
   <div class="cupStory">
     <div><small>Loyalty cards</small><h2>Which card pays off?</h2>
-    <p>Start with an empty card. See how many free drinks you’ll get and what you’ll save. Free drinks earn no stamps.</p><div class="activeOrder"></div>
+    <p>Start with an empty card. See how many free drinks you’ll get and what you’ll save. Only eligible drinks count. Redeem each reward immediately for the entire drink. Free drinks earn no stamps.</p><div class="activeOrder"></div>
     <div class="cupInputs"><label>Price per drink (AUD)<input id="rewardsPrice" inputmode="decimal" placeholder="e.g. 5.50" maxlength="9" required></label>
-  <label>Paid drinks per free drink<input id="soloPaid" maxlength="3" inputmode="numeric" placeholder="e.g. 9"></label><label>Total drinks, including free ones<input id="visits" inputmode="numeric" maxlength="4" placeholder="e.g. 20"></label>
+  <label>Paid drinks per free drink (0 for none)<input id="soloPaid" maxlength="3" inputmode="numeric" placeholder="e.g. 9"></label><label>Total drinks, including free ones<input id="visits" inputmode="numeric" maxlength="4" placeholder="e.g. 20"></label>
   <div class="coffeePair order">
     <label><span id="rewardNameA">First café</span><input id="stampsA" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
     <label><span id="rewardNameB">Second café</span><input id="stampsB" inputmode="numeric" maxlength="3" placeholder="Paid drinks per reward"></label>
@@ -107,7 +110,7 @@
 </div></div>
     <div class="saucer" aria-hidden="true"></div>
   </div>
-  <div id="savedCoffee"></div>
+  <button id="personalExport" class="btn ghost">Download shortlist</button><div id="savedCoffee"></div>
 </section>
 </main>
 <script type="module" src="coffee.js"></script>

@@ -55,7 +55,11 @@ if (coffeeForm) {
     values.nameA = values.nameA.trim() || 'First café';
     values.nameB = values.nameB.trim() || 'Second café';
     try {
-      current = compareCafeCoffee(values);
+      const weight=values.weight.trim()
+      if(weight&&(!/^\d{1,3}$/.test(weight)||+weight>100))throw Error('Use a taste weight from 0 to 100.')
+      const result=compareCafeCoffee(values)
+      if(+weight&&result.cafes.some(c=>!c.score))throw Error('Rate both drinks to include taste.')
+      current={...result,weight,extras:values.extras.trim()};
       byId('nextCoffee').hidden = false;
       const {drink, size, cafes, cheaper, difference} = current;
       const summary = cheaper === null ? 'Both cafés charge the same price.' :
@@ -63,6 +67,12 @@ if (coffeeForm) {
       output.replaceChildren(el('small', {text: drink + ' · ' + size}), el('h3', {text: summary}),
         ...cafes.map(cafe => el('p', {text: cafe.name + ' · ' + money(cafe.cents / 100) +
           (cafe.score === null ? ' · Unrated' : ' · Your rating ' + cafe.score + '/5')})));
+      if(current.extras)output.append(el('p',{text:'Both prices include '+current.extras}))
+      if(weight){
+        const low=Math.min(...cafes.map(c=>c.cents))
+        output.append(el('p',{text:'Score out of 100 = '+(100-weight)+' × lowest price ÷ café price + '+weight+' × taste ÷ 5.'}))
+        for(const c of cafes)output.append(el('p',{text:c.name+' · '+((100-weight)*low/c.cents+weight*(c.score||0)/5).toFixed(1)+'/100'}))
+      }
     } catch (error) {
       output.textContent = error.message;
     }
@@ -151,9 +161,9 @@ function rewards() {
   const box = byId('rewardOutput');
 
   if(single('rewards')){
-    const paid=whole('soloPaid'), visits=whole('visits'), cents=price('rewards')
-    if(!paid||!visits||!cents){box.textContent='Enter a positive price, total drinks and paid drinks per reward.';return}
-    const free=Math.floor(visits/(paid+1))
+    const paid=whole('soloPaid',true), visits=whole('visits'), cents=price('rewards')
+    if(paid===null||!visits||!cents){box.textContent='Enter a positive price, total drinks and paid drinks per reward.';return}
+    const free=paid?Math.floor(visits/(paid+1)):0
     return report(box,cash((visits-free)*cents)+' total',free+' free · '+cash(free*cents)+' saved · '+cash(Math.round((visits-free)*cents/visits))+' per drink on average')
   }
   const pair = JSON.stringify(current.cafes.map(cafe => [cafe.name, cafe.cents]));
@@ -176,7 +186,13 @@ function rewards() {
   showCosts(box, totals, free.map((count, i) => count + ' free · ' + (visits - count) + ' paid · ' +
     cash(Math.round(totals[i] / visits)) + ' average per drink'));
 }
+byId('personalExport').onclick=()=>{
+ const link=el('a',{download:'coffee-shortlist.json'})
+ link.href=URL.createObjectURL(new Blob([JSON.stringify([...saved.values()],null,2)],{type:'application/json'}))
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
 function renderSaved() {
+  byId('personalExport').disabled=!saved.size
   const box = byId('savedCoffee');
   document.querySelector('[data-tool-page="shortlist"] .activeOrder').textContent=saved.size+' saved'
   box.replaceChildren();
@@ -195,6 +211,8 @@ function renderSaved() {
       fields.drink.value = item.drink;
       drinkField.dispatchEvent(new Event("input"));
       fields.size.value = item.size;
+      fields.extras.value=item.extras||''
+      fields.weight.value=item.weight||''
       item.cafes.forEach((cafe,i) => {
         const side = i ? 'B' : 'A';
         fields['name'+side].value = cafe.name;

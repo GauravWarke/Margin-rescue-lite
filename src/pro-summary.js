@@ -76,7 +76,7 @@ export function buildProSummary(records,{venue,mode='owner',weeks=1,baselineByEv
    const [latest,prior,older]=track
    const {r,l,m}=latest
    const s=sections[r.tax]
-   const item={id:r.id,row:l.b.row,item:l.b.item,supplier:r.vendor,date:r.date,ref:r.ref,
+   const item={pack:{size:l.b.size,count:l.b.count,unit:l.b.unit,price:l.b.price},id:r.id,row:l.b.row,item:l.b.item,supplier:r.vendor,date:r.date,ref:r.ref,
      unit:m.displayUnit,current:m.unitB,comparison:l.a?m.unitA:null,
      history:prior?.m.unitB??null,historyRef:prior?.r.ref??null,historyDate:prior?.date??null,
      comparisonDate:l.priorDate||l.a?.invoiceDate||null,scenarios:null,
@@ -95,6 +95,7 @@ export function buildProSummary(records,{venue,mode='owner',weeks=1,baselineByEv
      count(excluded,reason)
      review.push({id:r.id,row:l.b.row,reason})
    }
+   if(latest.receipt?.pending||prior?.receipt?.pending){exclude('deliveryPending');continue}
    if(prior&&(sameTime(latest,prior)||(older&&sameTime(prior,older)))){
      exclude('ambiguousSequence');continue
    }
