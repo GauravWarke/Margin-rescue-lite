@@ -2228,3 +2228,18 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
 .findRows input[type=search]{width:100%;min-width:0;min-height:44px;font:inherit;padding:8px 12px}
 .findRows span:empty,.coffeeApp .findRows[hidden],#pro .rank[hidden],#teams [data-taskrow][hidden],#partners [data-client][hidden]{display:none}
 #missingFields .usageResult:not(:empty){display:block;margin-top:6px;font-weight:700;font-size:15px}
+
+.suite .workspaceFigure{margin:0 0 12px;max-width:740px;width:100%;padding:0;border:0;background:transparent}
+.suite .workspaceFigure summary{padding:10px 0;min-height:44px;text-align:left;font:inherit;color:var(--text);overflow-wrap:anywhere}
+.suite .workspaceFigure p{font-size:16px;line-height:1.55}
+.suite .workspaceFigure button[hidden]{display:none}
+@media print{.workspaceFigure{display:none!important}}
+#pro .offerScenario{border-block:1px solid var(--edge);margin:20px 0;padding:12px 0}
+#pro .offerScenario summary{cursor:pointer;line-height:1.5;padding-block:10px;font-weight:700}
+#pro .offerInputs{display:grid;gap:14px;grid-template-columns:2fr 2fr 1fr}
+#pro .offerInputs [name]{display:block;width:100%;min-width:0;margin-top:6px;min-height:44px}
+#pro .offerScenario label{min-width:0;font-size:16px}
+#pro .offerScenario .offerConfirm{display:flex;align-items:center;gap:10px;margin:16px 0}
+#pro .offerConfirm input{width:24px;height:24px;min-height:24px;accent-color:var(--accent)}
+#pro .offerScenario [role=status]{color:var(--accent);margin-bottom:14px}
+@media(max-width:600px){#pro .offerInputs{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}#pro .offerInputs label:first-child{grid-column:1/-1}}

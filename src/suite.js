@@ -1,3 +1,44 @@
+import {checkQuote} from './core.js'
+
+// A what-if never updates purchase history or a posted credit.
+function compareOffer(work,row,model,example){
+ const units={kg:['kg','g'],L:['L','ml'],each:['each']}[row.unit]
+ if(!units||!(row.use>0&&row.price>0&&row.weekly>0))return
+ const panel=document.createElement('details')
+ panel.className='offerScenario'
+ panel.innerHTML=`<summary>Compare a supplier offer</summary>
+   <p></p><div class="offerInputs">
+   <label>Delivered pack price (A$)<input inputmode="decimal" name="price"></label>
+   <label>Amount in one pack<input inputmode="decimal" name="size"></label>
+   <label>Unit<select name="unit">${units.map(unit=>'<option>'+unit+'</option>').join('')}</select></label></div>
+   <label class="offerConfirm"><input type="checkbox"> Same product and GST basis</label>
+   <div role="status"></div><button type="button">Clear offer</button>`
+ work.append(panel)
+ const fields=panel.querySelectorAll('[name]'),confirm=panel.querySelector('[type=checkbox]')
+ const result=panel.querySelector('[role=status]')
+ panel.querySelector('p').textContent=(example?'Example · ':'')+row.item+' · '+row.vendor+' · '+cash(row.price)+'/'+row.unit+' · '+row.use+' '+row.unit+' per week. Assumes the same usage. Excludes whole-pack rounding.'
+ const draft=model.offer??={unit:units[0]}
+ function show(){
+   const {price,size,unit}=draft
+   if(!price||!size){result.textContent='Enter a price and pack amount to see the weekly difference.';return}
+   const quote=checkQuote({reliable:row.weekly>0,unitB:row.price,displayUnit:row.unit,dimension:({kg:'mass',L:'volume',each:'count'})[row.unit]},
+     {price,size,unit,count:1,usage:row.use,verified:confirm.checked})
+   if(quote.error){result.textContent=quote.error;return}
+   const change=Math.round(quote.weekly*100)
+   result.textContent='Offer '+cash(quote.rate)+'/'+row.unit+' · '+(change===0?'No change to the nearest cent':cash(Math.abs(change)/100)+(change<0?' less':' more')+' per week')+'. Estimate only.'
+ }
+ for(const field of fields){
+   field.value=draft[field.name]||''
+   field.oninput=()=>{draft[field.name]=field.value.trim();show()}
+ }
+ confirm.onchange=show
+ panel.querySelector('button').onclick=()=>{
+   for(const field of fields)draft[field.name]=field.value=field.name==='unit'?units[0]:''
+   confirm.checked=false;show();fields[0].focus()
+ }
+ show()
+}
+
 import {priceLiftCents} from './pro-summary.js'
 import {studio,proView,priorRates} from './studio.js'
 import {creditHistory,creditTimeline,analyse,clean} from './monitor.js'
@@ -47,6 +88,29 @@ function play(node,frames,duration=235,delay=0){
  node.animate(frames,{id:'suiteEntry',duration,delay,fill:'backwards',easing:'cubic-bezier(.19,.76,.26,1)'})
 }
 
+// Only mount on demand. Keep the existing forecast and evidence as the source of truth.
+function visualReview(work,page,example,title,rows){
+ const host=document.createElement('details')
+ host.className='mrModel workspaceFigure'
+ const summary=document.createElement('summary')
+ summary.textContent=title+' · 3D'
+ host.append(summary)
+ work.querySelector('header').after(host)
+ host.ontoggle=async()=>{
+   if(!host.open||host.dataset.started)return
+   host.dataset.started='1'
+   const description=document.createElement('p')
+   description.textContent=(example?'Example · ':'')+rows.map(([label,,text])=>label+' — '+text).join('  ·  ')
+   host.append(description)
+   try{
+     const {mount}=await import('./models.js')
+     if(!host.isConnected)return
+     mount(host,page,()=>!document.documentElement.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches,
+       {title,rows,accent:{teams:'ff8748',partners:'883458',pro:'c87835'}[page]})
+   }catch{description.append(' Illustration unavailable.')}
+ }
+}
+
 export function suite(){
  const dashboard=studio()
  const lastVenue=new Map()
@@ -69,6 +133,7 @@ export function suite(){
  let draftTitle=''
  const reviewed=new Map(),tasks=new Map(),notes=new Map(),volumes=new Map()
  return function show(root,records){
+   root.querySelector('.workspaceFigure')?.dispose?.()
    const entering=!root.firstElementChild
    const page=root.id,live=latestRows(records)
    const rows=example?sample:live
@@ -143,6 +208,12 @@ export function suite(){
      <article class="signals"><h3>Supplier increases</h3><p>${rises.length?'Choose an item to calculate its price adjustment.':'Compare two purchases of the same item to see its price change.'}</p>
      ${rises.map((r,i)=>`<button class="rank" data-pick="${i}" aria-pressed="${active===r}"><b>${escape(r.item)}</b><span>${escape(r.vendor)}</span><span>${pct((r.price/r.old-1)*100)}</span><b>${estimate(r)===null?'Usage needed':cash(estimate(r))+'/wk'}</b></button>`).join('')||'<a href="#purchase">Record purchases ↗</a> · '}
      ${active?`<p>${cash(active.old)} → ${cash(active.price)} per ${escape(active.unit)} · ${escape(active.date)} · ${escape(active.ref)}</p>`:''}<a href="#ledger">Cost history ↗</a></article></div>`
+     if(active)visualReview(work,page,example,'Unit cost · '+active.item,[
+       ['Before',active.old,cash(active.old)+' / '+active.unit],
+       ['Now',active.price,cash(active.price)+' / '+active.unit],
+       ['Rise',active.price-active.old,pct((active.price/active.old-1)*100)+' per unit']
+     ])
+     if(active)compareOffer(work,active,model,example)
      const cost=get('.manualCost'),units=get('.units')
      get('.total').insertAdjacentHTML('afterbegin',`<svg class="dial" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="71" fill="none" stroke="#ffda954d" stroke-dasharray="1 3.289" stroke-width="6"/><circle cx="80" cy="80" r="71" fill="none" stroke="#f6cf92" stroke-width="6" pathLength="52" stroke-dasharray="${weeks} 52" transform="rotate(-90 80 80)"/><circle cx="80" cy="80" r="60" fill="#100905aa" stroke="#f6cf9266"/><text x="80" y="84" font-size="38">${weeks}</text><text x="80" y="105" font-size="11">WEEK${weeks===1?'':'S'}</text></svg>`)
      if(view.available.length>1){
@@ -181,7 +252,7 @@ export function suite(){
          plot.innerHTML=weeks===1?'<div class="annual">52 weeks at this rate <b>'+cash(forecast*52)+'</b></div>':'<div class="columns" aria-hidden="true">'+bars+'</div><div><span>Week 1 · '+cash(forecast)+'</span><span>Week '+weeks+'</span></div>'
        }
        root.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed',!manual&&rises[b.dataset.pick]===active))
-       get('output').textContent=!cost.value&&!cost.validity.badInput?'Your price adjustment per sale will appear here.':!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(priceLiftCents(value,units.valueAsNumber)/100)+' per sale':'Enter how many sales you make per week.'
+       get('.model output').textContent=!cost.value&&!cost.validity.badInput?'Your price adjustment per sale will appear here.':!(value>0)?'Enter a positive weekly cost.':units.valueAsNumber>0&&units.validity.valid?'Add '+cash(priceLiftCents(value,units.valueAsNumber)/100)+' per sale':'Enter how many sales you make per week.'
      }
      cost.oninput=()=>{model.cost=cost.value;update()}
      units.oninput=()=>{volumes.set(key,units.value);update()}
@@ -229,6 +300,10 @@ export function suite(){
      get('.places').insertAdjacentHTML('beforebegin','<small>VENUES</small>')
      const done=rises.filter(r=>task(r).stage===2).length
      get('.lanes').insertAdjacentHTML('beforebegin',`<div class="queue"><label>Show <select class="filter"><option value="all">All tasks</option><option value="open">Open only</option><option value="free">Unassigned</option><option value="due">Overdue</option></select></label><span>${done} / ${rises.length} reviewed</span><div class="flowTrack" aria-hidden="true">${names.map((_,i)=>'<i style="width:'+100*rises.filter(r=>task(r).stage===i).length/(rises.length||1)+'%"></i>').join('')}</div></div>`)
+     if(rises.length)visualReview(work,page,example,'All reviews at this venue',names.map((label,i)=>{
+       const count=rises.filter(row=>task(row).stage===i).length
+       return [label,count,count+' of '+rises.length]
+     }))
      const board=get('.lanes')
      if(!rises.length){
        get('.newTask').insertAdjacentHTML('beforebegin','<p class="firstReview">Add a review for this venue, then assign a reviewer and a due date.</p>')
@@ -321,6 +396,11 @@ export function suite(){
      <article><small>${example?'EXAMPLE · ':''}CONFIDENTIAL · AUD</small><h2>${escape(name)}</h2><p>${rises.length?rises.length+' increases · '+known.length+' estimated · '+(known.length?weeklyText:'Usage needed'):''}</p>
      ${lines.map(l=>'<p class="line">'+escape(l)+'</p>').join('')||'<p>No supplier increases recorded.</p>'}
      <label>Advice and agreed next steps<textarea rows="4" maxlength="2000" placeholder="Record the follow-up for this venue"></textarea></label></article></div>`
+     if(!preview&&rises.length)visualReview(work,page,example,'Weekly estimate coverage',[
+       ['Rises',rises.length,rises.length+' price increases'],
+       ['Estimated',known.length,known.length+' with weekly estimates'],
+       ['Check',rises.length-known.length,(rises.length-known.length)+' need evidence or usage']
+     ])
      const sheet=get('.casebook article')
      const stamp=new Date().toLocaleDateString('en-AU')
      const basis='Prepared '+stamp+' · Latest supplier prices at fixed weekly usage. Missing usage, decreases and posted credits excluded from forecasts.'
