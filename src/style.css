@@ -2243,3 +2243,18 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
 #pro .offerConfirm input{width:24px;height:24px;min-height:24px;accent-color:var(--accent)}
 #pro .offerScenario [role=status]{color:var(--accent);margin-bottom:14px}
 @media(max-width:600px){#pro .offerInputs{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}#pro .offerInputs label:first-child{grid-column:1/-1}}
+
+.reviewLog{margin:1rem 0;padding:.75rem 0;border-block:1px solid currentColor;overflow-wrap:anywhere}
+.reviewLog summary{cursor:pointer;line-height:1.45;padding:.75rem 0;font-weight:600}
+.reviewLog label{display:block;margin:.7rem 0}
+.reviewLog input:not([type=checkbox]),.actionLab .routes input{display:block;width:100%;min-width:0;min-height:44px;box-sizing:border-box;font:inherit}
+.reviewLog button,.actionLab .routes button{min-height:44px;margin:.25rem .5rem .25rem 0}
+.reviewLog li{padding:.6rem 0}
+#cupLog form{max-width:42rem}
+.actionLab .routes section{overflow-wrap:anywhere;min-width:0}
+@media print{.reviewLog{display:none!important}}
+.reviewLog label:has(input[type=checkbox]){display:flex;align-items:center;gap:.6rem;min-height:44px}
+.reviewLog label input[type=checkbox]{width:24px;min-height:24px;height:24px;margin:0;flex:none}
+.reviewLog>small{display:block;margin-top:.4rem}
+.reviewLog summary,.reviewLog button,.actionLab .routes button{cursor:pointer}
+.actionLab .routes section button+button{margin-left:.5rem}

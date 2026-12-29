@@ -85,6 +85,17 @@
     <div class="saucer" aria-hidden="true"></div>
   </div>
   <div id="budgetOutput" role="status"></div>
+  <details class="reviewLog" id="cupLog"><summary>Track actual spending</summary>
+    <p>One entry per drink. This log clears on refresh. Compare this week’s spending with the weekly limit above.</p>
+    <form class="cupInputs">
+      <div class="coffeePair order"><label>Café<input name="cafe" required maxlength="60" pattern=".*\S.*"></label>
+      <label>Drink<input name="drink" required maxlength="60" pattern=".*\S.*"></label></div>
+      <div class="coffeePair order"><label>Date<input type="date" name="day" required></label>
+      <label>Paid (AUD)<input name="price" required inputmode="decimal" pattern="[0-9]{1,6}([.][0-9]{1,2})?" title="Enter dollars and up to two decimal places"></label></div>
+      <button class="btn primary">Log drink</button>
+    </form>
+    <p role="status"></p><ol></ol>
+  </details>
 </section>
 <section class="wrap panel companion" data-tool-page="rewards" hidden>
   <div class="cupStory">

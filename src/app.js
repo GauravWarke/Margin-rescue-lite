@@ -959,6 +959,12 @@ function historyView(){
  const held=all.filter(f=>f.receipt?.pending)
  if(held.length&&['trends','alerts'].includes(watchTab))$('watchHint').textContent=held.length+' delivery checks open · '+amount(held.reduce((n,f)=>n+f.receipt.held,0))+' in missing packs at invoice prices before discounts. Separate from credits and weekly changes.'
  const cases=all.filter(f=>f.claim)
+ const pending=cases.filter(f=>f.claim.balance>0)
+ const next=held.length?['trends','Check deliveries',held.length]:pending.length?['claims','Review outstanding claims',pending.length]:issues.length?['alerts','Review findings',issues.length]:paid.length?['benefits','Check verified savings',paid.length]:null
+ if(next&&watchTab!==next[0])panel.append(el('button',{class:'btn ghost',text:next[1]+' ('+next[2]+') →',onclick:()=>{
+   watchTab=next[0];historyView()
+   $('watchTabs').querySelector('[aria-pressed=true]')?.focus()
+ }}))
  if(watchTab==='claims'){
    if(cases.length)list.append(importCredits(cases[0].r))
    const due=cases.reduce((sum,f)=>sum+f.claim.balance,0)
