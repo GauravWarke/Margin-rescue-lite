@@ -1,3 +1,4 @@
+import {downloadNote} from './report.js'
 import {recipeCost,orderCheck,normaliseQuantity} from './core.js'
 import {priceLiftCents} from './pro-summary.js'
 const measure={kg:['mass','g',1000],L:['volume','mL',1000],each:['count','items',1]}
@@ -83,7 +84,15 @@ export function decisionPanel(root,active,caption,back,book=[]){
      card.append(node('h4',entry.name),node('strong',money(r.contribution)+'/wk'),node('p',v.sales+' sales × '+money(Number(v.sale))+' · '+money(r.cost)+' cost per sale'),field,delta,restore,remove)
      grid.append(card)
    }
-   shelf.append(grid)
+   const save=node('button','Download scenarios (.txt)')
+   save.onclick=()=>downloadNote('scenarios.txt',[active.item,evidence,
+     'Estimates in AUD before overheads and delivery. No changes posted.',
+     ...book.flatMap(({name,v,r,actual})=>['',name,
+       v.qty+' '+unit+'/sale · '+v.sales+' sales/week · '+money(Number(v.sale))+'/sale',
+       'Other costs '+money(Number(v.other))+'/sale · Waste '+v.waste+'% · Fees '+v.fee+'%',
+       'Weekly contribution '+money(r.contribution),
+       /^-?\d{1,10}(?:\.\d{1,2})?$/.test(actual)?'Actual '+money(Number(actual))+' · Difference '+change(Number(actual)-r.contribution):'Actual not recorded'])])
+   shelf.append(grid,save)
  }
  draw()
  form.oninput=form.onreset=()=>results.replaceChildren()

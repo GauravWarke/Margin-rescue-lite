@@ -1,3 +1,4 @@
+import {downloadNote} from './report.js'
 import {clean} from './monitor.js'
 
 // Index is part of v3 shift backups. Append only.
@@ -104,6 +105,17 @@ export function renderHandover({shiftLog,example,analyse,records,rows,rises,manu
     log.querySelector('ol').replaceChildren(...shift.history.map(text=>{const li=document.createElement('li');li.textContent=text;return li}))
     return report
   }
+  const saveLog=document.createElement('button')
+  saveLog.textContent='Download shift handover (.txt)'
+  saveLog.onclick=()=>{
+    const venueName=venues.find(([key])=>key===state.venue)?.[1]||'My workspace'
+    const lines=rises.filter(r=>task(r).stage!==2).map(r=>[
+      r.item,task(r).owner||'Unassigned',deadlines.get(r.id)||'No due date'
+    ].join(' · '))
+    downloadNote('shift-handover.txt',[example?'EXAMPLE · Fictional data':'Private handover',venueName,new Date().toLocaleString(),
+      refresh(),'Open reviews',...lines,'Recorded handovers',...shift.history])
+  }
+  log.append(saveLog)
   log.oninput=refresh;log.ontoggle=refresh
   work.onchange=refresh
   log.querySelector('button').onclick=()=>{
