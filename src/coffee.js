@@ -191,7 +191,16 @@ byId('personalExport').onclick=()=>{
  link.href=URL.createObjectURL(new Blob([JSON.stringify([...saved.values()],null,2)],{type:'application/json'}))
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
+const findOrder=el('input',{type:'search'})
+const searchLabel=el('label',{class:'findRows',text:'Find a saved café or drink'})
+const matchCount=el('span',{role:'status'})
+searchLabel.append(findOrder,matchCount)
+byId('savedCoffee').before(searchLabel)
+findOrder.oninput=renderSaved
 function renderSaved() {
+  searchLabel.hidden=saved.size<2
+  if(searchLabel.hidden)findOrder.value=''
+  const term=findOrder.value.trim().toLowerCase()
   byId('personalExport').disabled=!saved.size
   const box = byId('savedCoffee');
   document.querySelector('[data-tool-page="shortlist"] .activeOrder').textContent=saved.size+' saved'
@@ -200,6 +209,7 @@ function renderSaved() {
     box.textContent='Your saved orders will appear here.';
   }
   for (const [key, item] of saved) {
+    if(term&&![item.drink,item.size,...item.cafes.map(c=>c.name)].some(v=>v?.toLowerCase().includes(term)))continue
     const card = el('article', {});
     card.append(el('h3', {text:item.drink + (item.size?' · '+item.size:'')}));
     for (const cafe of item.cafes) {
@@ -227,6 +237,7 @@ function renderSaved() {
     if(item.cafes.length===2)card.append(open); card.append(remove);
     box.append(card);
   }
+  matchCount.textContent=term?(box.children.length?box.children.length+' matching':'No matches. Clear the search to see all.') : ''
 }
 byId('saveCoffee').onclick = () => {
   if (!current) return;
@@ -369,4 +380,42 @@ if(new URLSearchParams(location.search).get('start')==='example'){
   exit.onclick=()=>{coffeeForm.reset();location.reload()}
   for(const [key,val] of Object.entries({drink:'Iced latte',size:'Regular',priceA:'5.00',priceB:'5.50'}))coffeeForm.elements[key].value=val
   coffeeForm.requestSubmit()
+}
+
+const diary=byId('cupLog')
+if(diary){
+ const entries=[],form=diary.querySelector('form'),fields=form.elements
+ const day=d=>d.toLocaleDateString('sv-SE')
+ const date=fields.namedItem('day')
+ date.max=date.value=day(new Date())
+ function renderLog(){
+   const monday=new Date()
+   monday.setDate(monday.getDate()-(monday.getDay()+6)%7)
+   const month=day(new Date()).slice(0,7)
+   let week=0,total=0
+   const list=diary.querySelector('ol')
+   list.replaceChildren()
+   for(const row of entries){
+     if(row.day>=day(monday))week+=row.cents
+     if(row.day.startsWith(month))total+=row.cents
+     const li=el('li',{text:row.day+' · '+row.cafe+' · '+row.drink+' · '+cash(row.cents)+' '})
+     const remove=el('button',{class:'btn ghost',text:'Remove'})
+     remove.onclick=()=>{entries.splice(entries.indexOf(row),1);renderLog();form.querySelector('button').focus()}
+     li.append(remove);list.append(li)
+   }
+   const limit=byId('limit').value.trim()
+   const gap=/^\d{1,6}(\.\d{1,2})?$/.test(limit)?Math.round(Number(limit)*100)-week:null
+   diary.querySelector('p[role]').textContent='Since Monday '+cash(week)+(gap===null?'':' · '+cash(Math.abs(gap))+(gap<0?' over budget':' left'))+' · This month '+cash(total)
+ }
+ form.onsubmit=e=>{
+   e.preventDefault()
+   const row=Object.fromEntries(new FormData(form))
+   entries.unshift({...row,cents:Math.round(Number(row.price)*100)})
+   entries.sort((a,b)=>b.day.localeCompare(a.day))
+   renderLog()
+   fields.namedItem('price').value=''
+ }
+ byId('limit').addEventListener('input',renderLog)
+ diary.ontoggle=renderLog
+ renderLog()
 }

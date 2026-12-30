@@ -1,5 +1,5 @@
 // Small orthographic renderer. Build faces only on interaction or a short entrance.
-export function mount(host,page,motion){
+export function mount(host,page,motion,view=null){
  const canvas=document.createElement('canvas')
  canvas.width=1080;canvas.height=540
  canvas.setAttribute('aria-hidden','true')
@@ -9,7 +9,7 @@ export function mount(host,page,motion){
  angle.type='range';angle.min=-160;angle.max=160;angle.value=-12
  label.append('Rotate',angle)
  const note=document.createElement('output')
- const [title,parts]={
+ const [title,parts]=view?[view.title,view.rows.map(([label,value,description],i)=>[label,[(i-1)*91,0,0],description])]:{
    pro:['Where did 100 g go?',[
      ['Previous',[-80,12,28],'At A$34 for 1 kg the original unit price was A$34/kg.'],
      ['Current',[80,8,28],'A$34 now buys 900 g. The price per kilogram rose 11.11%.'],
@@ -60,7 +60,7 @@ export function mount(host,page,motion){
    const labels=[]
    keys.forEach((key,i)=>key.setAttribute('aria-pressed',String(current===i)))
    timeline.value=Math.floor(theta)
-   const task=page==='teams'?document.querySelectorAll('#shift label')[current]:null
+   const task=!view&&page==='teams'?document.querySelectorAll('#shift label')[current]:null
    const explanation=task?Array.from(task.childNodes,n=>n.textContent.trim()).filter(Boolean).join(' · ')+' · '+(task.querySelector('input').checked?'Complete':'Open'):part[2]
    one('.inkRead').textContent=sheet.classList.contains('expanded')?explanation:''
    function project([x,y,z]){
@@ -99,7 +99,38 @@ export function mount(host,page,motion){
    box(0,-60,0,292,4,101,cream)
    for(const x of [-116,116])box(x,-76,0,28,11,68,dark)
    for(let i=-12;i<=12;i++)box(i*11,-57,45,1,1,i%3?4:9,dark)
-   if(page==='teams'){
+   if(view){
+     const max=Math.max(...view.rows.map(row=>row[1]))||1
+     view.rows.forEach(([,value],i)=>{
+       const x=(i-1)*91,h=112*(value/max)
+       box(x,-56,0,76,4,48,dark)
+       const tint=i===current?view.accent:dark
+       if(h>0&&page==='partners'){
+         // Document stacks show the proportion of increases with evidence.
+         const layers=Math.min(10,Math.ceil(h/9))
+         for(let k=0;k<layers;k++){
+           box(x,-54+(k+.5)*h/layers,0,67,h/layers,50,k===layers-1?tint:paper)
+         }
+       }else if(h>0){
+         box(x,-54+h/2,0,66,h,40,tint)
+         if(page==='pro'&&h>44){
+           box(x,h-56,0,69,4,41,cream)
+           box(x,-54+h/2,21,42,31,2,paper)
+           for(const dx of [-8,0,8])box(x+dx,-54+h/2,23,4,12,2,bean)
+         }
+         if(page==='teams'&&h>30){
+           for(let k=0;k<Math.min(3,Math.floor(h/25));k++){
+             box(x,h-69-k*25,21,54,18,2,paper)
+             box(x-18,h-69-k*25,23,6,6,2,tint)
+             box(x+6,h-69-k*25,23,25,2,2,dark)
+           }
+         }
+       }
+       parts[i][1]=[x,h-54,21]
+       tag(x,h-41,0,String(i+1))
+     })
+     if(note.textContent!==part[2])note.textContent=part[2]
+   }else if(page==='teams'){
      const tasks=[...document.querySelectorAll('#shift label')]
      const open=tasks.filter(t=>!t.querySelector('input').checked).length
      const venue=q('.map [aria-pressed=true]')?.textContent.replace(/\d+ open.*/,'').trim()
@@ -196,7 +227,7 @@ export function mount(host,page,motion){
      }
      note.textContent=rated?(current===2?result.querySelector('h3').textContent:rows[current].textContent):'Compare two cafés below to see the price markers and your ratings.'
    }
-   if(page==='pro'&&current===2)note.textContent='100 g less per bag · 10% less weight · 11.11% more per kg.'
+   if(!view&&page==='pro'&&current===2)note.textContent='100 g less per bag · 10% less weight · 11.11% more per kg.'
    for(const {pts,fill,edge} of faces.sort((a,b)=>a.z-b.z)){
      ctx.fillStyle=ctx.strokeStyle=fill;ctx.beginPath()
      for(const p of pts)ctx.lineTo(p[0],p[1])
@@ -257,6 +288,16 @@ export function mount(host,page,motion){
  }
  function preference(){play.hidden=!motion();if(play.hidden)stop()}
  preference()
+ if(view){
+   mode.hidden=true
+   host.addEventListener('toggle',()=>{preference();redraw()})
+   host.onfocusin=preference
+   const observer=new IntersectionObserver(entries=>{if(!entries[0].isIntersecting)stop()})
+   observer.observe(canvas)
+   host.dispose=()=>{observer.disconnect();stop()}
+   redraw()
+   return
+ }
  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',preference)
  document.addEventListener('visibilitychange',stop)
  host.addEventListener('toggle',()=>{preference();redraw()})

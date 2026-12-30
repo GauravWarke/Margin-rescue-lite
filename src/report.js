@@ -170,3 +170,119 @@ export function overview(root,records,action,download){
  controls.onchange=update
  update()
 }
+
+export function renderBrief({followUps,venues,rises,basisName,estimate,cash,names,task,deadlines,work,escape,example,known,weeklyText,visualReview,page,get,scope,local,notes,reviewed,total,again,play,root,state}){
+  const name=state.venue?venues.find(([key])=>key===state.venue)[1]:state.draftTitle||'Weekly review'
+  const lines=rises.map(r=>[r.item,r.vendor,r.date,r.ref,basisName(r.tax),estimate(r)===null?'Check evidence and usage':cash(estimate(r))+'/week',names[task(r).stage],task(r).owner,deadlines.get(r.id),r.posted?'Posted credit '+cash(r.posted/100):''].filter(Boolean).join(' · '))
+  work.innerHTML=`<header><div><small>Partners / Advisory</small><h2>The weekly brief.</h2></div><button class="export">Download brief ↓</button></header>
+  <div class="casebook"><aside><label>Find a venue<input class="search" type="search" value="${escape(state.query)}"></label>${venues.map(([key,n],i)=>`<button data-client="${i}" aria-pressed="${key===state.venue}">${escape(n)}</button>`).join('')}<p>Local venues only. Client accounts are not connected.</p></aside>
+  <article><small>${example?'EXAMPLE · ':''}CONFIDENTIAL · AUD</small><h2>${escape(name)}</h2><p>${rises.length?rises.length+' increases · '+known.length+' estimated · '+(known.length?weeklyText:'Usage needed'):''}</p>
+  ${lines.map(l=>'<p class="line">'+escape(l)+'</p>').join('')||'<p>No supplier increases recorded.</p>'}
+  <label>Advice and agreed next steps<textarea rows="4" maxlength="2000" placeholder="Record the follow-up for this venue"></textarea></label></article></div>`
+  if(!state.preview&&rises.length)visualReview(work,page,example,'Weekly estimate coverage',[
+    ['Rises',rises.length,rises.length+' price increases'],
+    ['Estimated',known.length,known.length+' with weekly estimates'],
+    ['Check',rises.length-known.length,(rises.length-known.length)+' need evidence or usage']
+  ])
+  const follow=followUps.get(scope)||{due:'',action:'',done:false,archive:[]}
+  followUps.set(scope,follow)
+  const diary=document.createElement('details')
+  diary.className='reviewLog'
+  diary.innerHTML='<summary></summary><label>Next action<input maxlength="200"></label><label>Follow up on<input type="date"></label><label><input type="checkbox"> Completed</label><p>Private working notes for this venue · this tab only · excluded from export</p><div></div>'
+  get('.casebook').after(diary)
+  const [action,due,done]=diary.querySelectorAll('input')
+  action.value=follow.action;due.value=follow.due;done.checked=follow.done
+  function updateDiary(){
+    Object.assign(follow,{action:action.value,due:due.value,done:done.checked})
+    const status=done.checked?'Completed':due.value?(due.value<new Date().toLocaleDateString('sv-SE')?'Overdue · ':'Due ')+due.value:'Set a follow-up'
+    diary.querySelector('summary').textContent=status+' · '+follow.archive.length+' reviewed versions'
+    diary.querySelector('div').replaceChildren(...follow.archive.map(entry=>{
+      const item=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('p')
+      title.textContent=entry.title;body.textContent=entry.text;body.style.whiteSpace='pre-line';item.append(title,body);return item
+    }))
+  }
+  diary.oninput=updateDiary;updateDiary()
+  const sheet=get('.casebook article')
+  const stamp=new Date().toLocaleDateString('en-AU')
+  const basis='Prepared '+stamp+' · Latest supplier prices at fixed weekly usage. Missing usage, decreases and posted credits excluded from forecasts.'
+  const basisNode=document.createElement('p')
+  basisNode.textContent=basis
+  sheet.querySelector('h2').after(basisNode)
+  const version=()=>JSON.stringify([stamp,scope,sheet.querySelector('h2').textContent,lines,local,notes.get(scope),notes.get('firm:'+scope)])
+  const warning=document.createElement('p')
+  warning.setAttribute('role','status')
+  get('.export').after(warning)
+  function checkReview(){
+    const valid=reviewed.get(scope)===version()
+    get('.export').disabled=!valid
+    warning.textContent=valid?'':reviewed.has(scope)?'Brief changed. Review again before downloading.':'Preview and review before downloading.'
+    if(get('.print'))get('.print').disabled=!valid
+    return valid
+  }
+  work.oninput=()=>checkReview()
+  if(total>0)basisNode.insertAdjacentHTML('afterend',`<div class="breakdown"><small>Share of weekly increase</small>${known.map(r=>'<div><span>'+escape(r.item)+'</span><b>'+cash(estimate(r))+'</b><i style="width:'+100*estimate(r)/total+'%"></i></div>').join('')}</div>`)
+  const side=get('aside')
+  if(!state.venue){
+    side.innerHTML='<label>Brief title<input class="search" maxlength="80" placeholder="Business or review name"></label><p>Start with a title or load an example.</p>'
+    get('.search').value=state.draftTitle
+    get('.search').oninput=e=>{state.draftTitle=e.target.value;sheet.querySelector('h2').textContent=state.draftTitle||'Weekly review'}
+  }
+  if(!state.preview){
+    side.insertAdjacentHTML('beforeend','<label>Prepared by<input class="firm" maxlength="72" placeholder="Adviser or firm"></label>')
+    get('.firm').value=notes.get('firm:'+scope)||''
+    get('.firm').oninput=e=>{notes.set('firm:'+scope,e.target.value);get('.credit').textContent=e.target.value}
+  }
+  sheet.insertAdjacentHTML('afterbegin','<strong class="credit"></strong>')
+  get('.credit').textContent=notes.get('firm:'+scope)||''
+  const editor=sheet.querySelector('label')
+  if(!state.preview)side.append(editor)
+  side.insertAdjacentHTML('afterbegin','<h3>Edit brief</h3>')
+  if(!state.preview)sheet.insertAdjacentHTML('beforeend','<h3>Recommendations</h3><p class="written"></p>')
+  get('.export').insertAdjacentHTML('beforebegin',`<button class="proof">${state.preview?'Edit brief':'Preview brief'}</button>`)
+  get('.proof').onclick=()=>{state.preview=!state.preview;again();get('.proof').focus({preventScroll:true})
+    play(get('.casebook article'),[{transform:'perspective(1250px) rotateY(-6deg) translateY(6px)',opacity:.55},{transform:'none',opacity:1}],300)}
+  sheet.classList.toggle('proofing',state.preview)
+  if(state.preview){
+    get('.proof').insertAdjacentHTML('afterend','<button class="typeSize" aria-label="Larger reading text">Aa +</button>')
+    const resize=()=>{
+      sheet.classList.toggle('largePrint',state.largePrint)
+      get('.typeSize').setAttribute('aria-pressed',state.largePrint)
+      get('.typeSize').textContent=state.largePrint?'Aa −':'Aa +'
+    }
+    get('.typeSize').onclick=()=>{state.largePrint=!state.largePrint;resize()}
+    resize()
+  }
+  if(state.preview){
+    sheet.querySelector('label').hidden=true
+    sheet.insertAdjacentHTML('beforeend','<h3>Advice and next steps</h3><p class="written"></p>')
+    get('.written').textContent=notes.get(scope)||'No advice recorded.'
+    get('.export').insertAdjacentHTML('beforebegin','<button class="print">Print / PDF</button>')
+    get('.print').onclick=()=>{if(checkReview())window.print()}
+    const approve=document.createElement('button')
+    approve.textContent='Mark brief reviewed'
+    approve.onclick=()=>{
+      if(reviewed.get(scope)!==version()){
+        follow.archive.unshift({title:new Date().toLocaleString()+' · '+sheet.querySelector('h2').textContent,text:sheet.innerText})
+        updateDiary()
+      }
+      reviewed.set(scope,version());checkReview();approve.textContent='Reviewed'
+    }
+    get('.export').before(approve)
+  }
+  const search=get('.search'),note=get('textarea')
+  note.value=notes.get(scope)||''
+  if(!state.preview)get('.written').textContent=note.value||'Add a recommendation in the editor.'
+  note.oninput=()=>{notes.set(scope,note.value);get('.written').textContent=note.value||'Add a recommendation in the editor.'}
+  const buttons=root.querySelectorAll('[data-client]')
+  buttons.forEach(b=>b.onclick=()=>{state.venue=venues[b.dataset.client][0];state.query='';state.preview=false;again();get('[data-client="'+b.dataset.client+'"]').focus({preventScroll:true});play(get('.casebook article'),[{transform:'translateY(14px) rotate(.7deg)',opacity:.4},{transform:'none',opacity:1}])})
+  get('aside').insertAdjacentHTML('beforeend','<p class="miss" role="status" hidden>No venues match. Clear the search to see all venues.</p>')
+  if(state.venue)search.oninput=()=>{state.query=search.value;buttons.forEach(b=>b.hidden=!clean(b.textContent).includes(clean(state.query)));get('.miss').hidden=[...buttons].some(b=>!b.hidden)}
+  if(state.venue)search.oninput()
+  checkReview()
+  get('.export').onclick=()=>{
+    if(!checkReview())return
+    const content=[basis,get('.credit').textContent,example?'EXAMPLE · Fictional data':'Private venue review',sheet.querySelector('h2').textContent,'AUD · Weekly increases only · '+known.length+' of '+rises.length+' estimated',known.length?weeklyText:'No estimate',...lines,'Advice',note.value].join('\n')
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.download='venue-review.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  }
+}

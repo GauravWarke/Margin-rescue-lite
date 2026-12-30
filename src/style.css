@@ -2222,3 +2222,39 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
 .format summary,#watchSave summary,.inspectRise{min-height:44px;line-height:1.5;padding-block:10px}
 #shift a[href="#purchase"]{display:inline-flex;align-items:center;min-height:44px}
 :is(#auditOK,#basketOK,#orderMode,#qVerify,#wasteOn){min-width:24px;min-height:24px}
+
+/* Search stays local to the list and does not change totals. */
+.suite .findRows,.coffeeApp .findRows{display:grid;gap:6px;margin:14px 0;font-size:16px}
+.findRows input[type=search]{width:100%;min-width:0;min-height:44px;font:inherit;padding:8px 12px}
+.findRows span:empty,.coffeeApp .findRows[hidden],#pro .rank[hidden],#teams [data-taskrow][hidden],#partners [data-client][hidden]{display:none}
+#missingFields .usageResult:not(:empty){display:block;margin-top:6px;font-weight:700;font-size:15px}
+
+.suite .workspaceFigure{margin:0 0 12px;max-width:740px;width:100%;padding:0;border:0;background:transparent}
+.suite .workspaceFigure summary{padding:10px 0;min-height:44px;text-align:left;font:inherit;color:var(--text);overflow-wrap:anywhere}
+.suite .workspaceFigure p{font-size:16px;line-height:1.55}
+.suite .workspaceFigure button[hidden]{display:none}
+@media print{.workspaceFigure{display:none!important}}
+#pro .offerScenario{border-block:1px solid var(--edge);margin:20px 0;padding:12px 0}
+#pro .offerScenario summary{cursor:pointer;line-height:1.5;padding-block:10px;font-weight:700}
+#pro .offerInputs{display:grid;gap:14px;grid-template-columns:2fr 2fr 1fr}
+#pro .offerInputs [name]{display:block;width:100%;min-width:0;margin-top:6px;min-height:44px}
+#pro .offerScenario label{min-width:0;font-size:16px}
+#pro .offerScenario .offerConfirm{display:flex;align-items:center;gap:10px;margin:16px 0}
+#pro .offerConfirm input{width:24px;height:24px;min-height:24px;accent-color:var(--accent)}
+#pro .offerScenario [role=status]{color:var(--accent);margin-bottom:14px}
+@media(max-width:600px){#pro .offerInputs{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}#pro .offerInputs label:first-child{grid-column:1/-1}}
+
+.reviewLog{margin:1rem 0;padding:.75rem 0;border-block:1px solid currentColor;overflow-wrap:anywhere}
+.reviewLog summary{cursor:pointer;line-height:1.45;padding:.75rem 0;font-weight:600}
+.reviewLog label{display:block;margin:.7rem 0}
+.reviewLog input:not([type=checkbox]),.actionLab .routes input{display:block;width:100%;min-width:0;min-height:44px;box-sizing:border-box;font:inherit}
+.reviewLog button,.actionLab .routes button{min-height:44px;margin:.25rem .5rem .25rem 0}
+.reviewLog li{padding:.6rem 0}
+#cupLog form{max-width:42rem}
+.actionLab .routes section{overflow-wrap:anywhere;min-width:0}
+@media print{.reviewLog{display:none!important}}
+.reviewLog label:has(input[type=checkbox]){display:flex;align-items:center;gap:.6rem;min-height:44px}
+.reviewLog label input[type=checkbox]{width:24px;min-height:24px;height:24px;margin:0;flex:none}
+.reviewLog>small{display:block;margin-top:.4rem}
+.reviewLog summary,.reviewLog button,.actionLab .routes button{cursor:pointer}
+.actionLab .routes section button+button{margin-left:.5rem}

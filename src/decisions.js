@@ -31,7 +31,7 @@ export function compareActions(item,v){
  return {...result,order,error:order.error}
 }
 
-export function decisionPanel(root,active,caption,back){
+export function decisionPanel(root,active,caption,back,book=[]){
  const panel=document.createElement('details')
  panel.className='actionLab'
  const node=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e}
@@ -56,6 +56,36 @@ export function decisionPanel(root,active,caption,back){
  fields(1,{size:'Quoted pack ('+unit+')',price:'Quoted price (A$)',delivery:'Current delivery (A$)',minimum:'Current minimum (A$)',shipping:'New delivery (A$)',limit:'New minimum (A$)'})
  const results=document.createElement('div')
  results.setAttribute('role','status')
+ const shelf=document.createElement('div')
+ function draw(){
+   shelf.replaceChildren()
+   if(!book.length)return
+   shelf.append(node('h3','Scenario comparison · this tab only'),node('p','Weekly contribution after listed costs and sales fees, before overheads and delivery.'))
+   const grid=node('div','');grid.className='routes'
+   for(const entry of book){
+     const {v,r}=entry,card=node('section','')
+     const restore=node('button','Edit a copy'),remove=node('button','Remove')
+     restore.onclick=()=>{
+       form.reset()
+       for(const field of form.elements)if(field.name&&field.type!=='checkbox')field.value=v[field.name]||''
+       form.querySelector('details').open=!!r.order
+       form.querySelector('input').focus()
+     }
+     remove.onclick=()=>{book.splice(book.indexOf(entry),1);draw();summary.focus()}
+     const field=node('label','Actual weekly contribution (AUD)'),amount=document.createElement('input'),delta=node('p','')
+     amount.value=entry.actual
+     amount.maxLength=14
+     amount.oninput=()=>{
+       entry.actual=amount.value.trim()
+       delta.textContent=!entry.actual?'':/^-?\d{1,10}(?:\.\d{1,2})?$/.test(entry.actual)?change(Number(entry.actual)-r.contribution)+' vs forecast':'Enter dollars with up to two decimal places.'
+     }
+     amount.oninput();field.append(amount)
+     card.append(node('h4',entry.name),node('strong',money(r.contribution)+'/wk'),node('p',v.sales+' sales × '+money(Number(v.sale))+' · '+money(r.cost)+' cost per sale'),field,delta,restore,remove)
+     grid.append(card)
+   }
+   shelf.append(grid)
+ }
+ draw()
  form.oninput=form.onreset=()=>results.replaceChildren()
  form.onsubmit=e=>{
   e.preventDefault()
@@ -79,6 +109,16 @@ export function decisionPanel(root,active,caption,back){
     route('Switch',o.difference===null?'Minimum unmet':change(-o.difference/100)+' cash/order','Current '+describe(o.current)+'. New '+describe(o.quote)+'. Whole packs include leftover stock. This is a cash comparison only.')
    }
    results.append(list,node('p','Estimates only. No credits or price changes have been recorded.'))
+   if(!r.error){
+     const keep=node('button','Keep scenario'),name=document.createElement('input')
+     name.placeholder='Scenario name';name.maxLength=40;name.setAttribute('aria-label',name.placeholder)
+     keep.onclick=()=>{
+       if(book.length>=3){keep.textContent='Remove a scenario first';return}
+       book.push({v,r,name:name.value.trim()||v.sales+' sales at '+money(Number(v.sale)),actual:''})
+       draw();keep.remove();name.remove();shelf.querySelector('input:last-of-type')?.focus()
+     }
+     results.append(name,keep)
+   }
   }catch(err){results.textContent=err.message}
  }
  const mail=document.createElement('details'),label=node('label','Edit your message · draft only'),text=document.createElement('textarea')
@@ -87,6 +127,6 @@ export function decisionPanel(root,active,caption,back){
  label.append(text);mail.append(node('summary','Draft supplier enquiry'),label)
  const returnButton=node('button','Back to this invoice line')
  returnButton.onclick=back
- panel.append(form,results,mail,returnButton)
+ panel.append(form,results,shelf,mail,returnButton)
  return {panel,mail,summary,evidence}
 }
