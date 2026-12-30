@@ -81,7 +81,10 @@ export function decisionPanel(root,active,caption,back,book=[]){
        delta.textContent=!entry.actual?'':/^-?\d{1,10}(?:\.\d{1,2})?$/.test(entry.actual)?change(Number(entry.actual)-r.contribution)+' vs forecast':'Enter dollars with up to two decimal places.'
      }
      amount.oninput();field.append(amount)
-     card.append(node('h4',entry.name),node('strong',money(r.contribution)+'/wk'),node('p',v.sales+' sales × '+money(Number(v.sale))+' · '+money(r.cost)+' cost per sale'),field,delta,restore,remove)
+     const ask=node('button','Request team approval')
+     ask.onclick=()=>ask.dispatchEvent(new CustomEvent('requestReview',{bubbles:true,detail:
+       active.item+' · '+entry.name+' · '+v.sales+' sales at '+money(Number(v.sale))+' · forecast '+money(r.contribution)+'/week'}))
+     card.append(node('h4',entry.name),node('strong',money(r.contribution)+'/wk'),node('p',v.sales+' sales × '+money(Number(v.sale))+' · '+money(r.cost)+' cost per sale'),field,delta,restore,remove,ask)
      grid.append(card)
    }
    const save=node('button','Download scenarios (.txt)')
