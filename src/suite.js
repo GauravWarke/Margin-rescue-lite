@@ -136,6 +136,7 @@ export function suite(){
    <div class="source">
      <strong>${example?'Example · Fictional venues':'My records'}</strong>
      <button class="toggle">${example?'Use my records':'Load example'}</button>
+     <!--team-preview-->
      <details class="workOptions"><summary>Options</summary>
        <div><a href="#purchase">Add purchase ↗</a><a href="${page}.html" target="_blank" rel="noopener">Tour ↗</a>
        <span class="workPrivacy">Preview · Unsaved workspace edits clear on reload. <a href="#settings">Purchase storage and backups</a></span></div>

@@ -1,0 +1,51 @@
+begin;
+insert into auth.users(id,email,email_confirmed_at)
+select ('00000000-0000-4000-8000-00000000000'||i)::uuid,'test'||i||'@example.invalid',now() from generate_series(1,4) i;
+set local role authenticated;
+do $$
+declare
+ a text:='00000000-0000-4000-8000-000000000001';
+ b text:='00000000-0000-4000-8000-000000000002';
+ c text:='00000000-0000-4000-8000-000000000003';
+ r jsonb; token jsonb; task jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',a,true);
+ r:=public.mr_team_action('create','{"text":"Example venue"}');
+ token:=public.mr_team_action('invite',r||'{"text":"test2@example.invalid","role":"Manager"}');
+ perform set_config('request.jwt.claim.sub',c,true);
+ begin perform public.mr_team_action('join',jsonb_build_object('text',token->>'code'));raise exception 'wrong identity';exception when others then if sqlerrm<>'Invalid or expired invitation' then raise;end if;end;
+ if exists(select from public.mr_team_signal where room=(r->>'room')::uuid) then raise exception 'signal exposed';end if;
+ begin perform public.mr_team_action('read',r);raise exception 'cross venue';exception when others then if sqlerrm<>'Venue unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',b,true);
+ perform public.mr_team_action('join',jsonb_build_object('text',token->>'code'));
+ begin perform public.mr_team_action('join',jsonb_build_object('text',token->>'code'));raise exception 'replay';exception when others then if sqlerrm<>'Invalid or expired invitation' then raise;end if;end;
+ perform public.mr_team_action('add',r||'{"text":"Review example quote"}');
+ task:=r||jsonb_build_object('review',public.mr_team_action('read',r)#>>'{reviews,0,id}','version',1,'person',b);
+ begin perform public.mr_team_action('Approved',task);raise exception 'self approval';exception when others then if sqlerrm<>'Action not permitted' then raise;end if;end;
+ begin perform public.mr_team_action('invite',task);raise exception 'manager invited';exception when others then if sqlerrm<>'Owner access required' then raise;end if;end;
+ perform public.mr_team_action('assign',task);
+ perform set_config('request.jwt.claim.sub',a,true);
+ begin perform public.mr_team_action('Approved',task);raise exception 'stale write';exception when others then if sqlerrm not like 'Review changed%' then raise;end if;end;
+ perform public.mr_team_action('Approved',task||'{"version":2}');
+ perform public.mr_team_action('revoke',task);
+ perform set_config('request.jwt.claim.sub',b,true);
+ begin perform public.mr_team_action('read',r);raise exception 'revocation failed';exception when others then if sqlerrm<>'Venue unavailable' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',a,true);
+ token:=public.mr_team_action('invite',r||'{"text":"test3@example.invalid","role":"Adviser"}');
+ perform set_config('request.jwt.claim.sub',c,true);
+ perform public.mr_team_action('join',jsonb_build_object('text',token->>'code'));
+ perform public.mr_team_action('comment',task||'{"text":"Example note"}');
+ begin perform public.mr_team_action('add',r||'{"text":"Denied"}');raise exception 'adviser wrote';exception when others then if sqlerrm not like 'Check access%' then raise;end if;end;
+ begin update public.mr_team_signal set revision=0;raise exception 'direct update';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',a,true);
+ token:=public.mr_team_action('invite',r||'{"text":"test2@example.invalid","role":"Staff"}');
+ perform set_config('request.jwt.claim.sub',b,true);
+ perform public.mr_team_action('join',jsonb_build_object('text',token->>'code'));
+ perform set_config('request.jwt.claim.sub',a,true);
+ perform public.mr_team_action('add',r||'{"text":"Second quote"}');
+ select r||jsonb_build_object('review',entry->>'id','version',1) into task from jsonb_array_elements(public.mr_team_action('read',r)->'reviews') entry where entry->>'title'='Second quote';
+ perform set_config('request.jwt.claim.sub',b,true);
+ begin perform public.mr_team_action('Approved',task);raise exception 'staff approval';exception when others then if sqlerrm<>'Action not permitted' then raise;end if;end;
+end $$;
+select 'Team access checks passed' as result;
+rollback;

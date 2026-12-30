@@ -54,3 +54,10 @@ for(const name of ['index','coffee','products','lite','pro','teams','partners','
  const html=readFileSync(path,'utf8')
  writeFileSync(path,html.replace('</head>','<link rel="stylesheet" href="walk.css"><script type="module" src="walk.js"></script></head>'))
 }
+
+// Keep shared venues out of production until hosted account tests pass.
+if(process.env.VERCEL_ENV==='preview'||(!process.env.VERCEL_ENV&&process.env.MR_TEAM_PREVIEW==='1')){
+ for(const ext of ['js','html'])cpSync('src/shared.'+ext,'public/shared.'+ext)
+ const file='public/suite.js'
+ writeFileSync(file,readFileSync(file,'utf8').replace('<!--team-preview-->','${page==="teams"&&!example?\'<a href="/shared.html">Shared venues ↗</a>\':""}'))
+}

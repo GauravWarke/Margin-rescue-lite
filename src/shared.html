@@ -1,0 +1,24 @@
+<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared venues · Margin Rescue Teams</title>
+<style>
+*{box-sizing:border-box}body{color:#f7f9ff;background:#0c1a2e;font:16px/1.5 system-ui;margin:auto;padding:24px;max-width:1050px;overflow-wrap:anywhere}header,form,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #405773;padding-bottom:16px}a,small{color:#ffb276}button,input,select{font:inherit;min-height:44px;padding:8px 12px;border-radius:5px;border:1px solid #7187a1;background:#142c49;color:inherit;max-width:100%;min-width:0}button{font-weight:650;cursor:pointer}button:first-of-type{background:#ffad66;color:#102139;border-color:transparent}button:hover{outline:1px solid white}button:disabled{opacity:.6;cursor:wait}input{flex:1 1 190px}summary{cursor:pointer;padding:12px 0;font-weight:bold}article,details{border-top:1px solid #405773;margin-top:16px;padding:12px 0}article{background:#142741;padding:18px}h1{font-size:clamp(28px,5vw,46px);margin:24px 0 8px}h2{margin:0;font-size:20px}p{color:#ceddf1}#msg{color:#ffcb98}#auth{max-width:540px}#auth input{flex-basis:100%}form{margin:12px 0}#code{user-select:all}#board{display:grid;grid-template-columns:2fr 1fr;gap:26px}#board>*{min-width:0} [hidden]{display:none!important}:focus-visible{outline:3px solid #ffc283;outline-offset:4px}@media(max-width:720px){#board{display:block}body{padding:16px}}
+</style>
+<header><a href="/#teams">← Local Teams</a><strong>Margin Rescue / Teams</strong><button id="exit" hidden>Sign out</button></header>
+<main><h1>Shared venues</h1><small>STAGING · SAMPLE DATA ONLY</small>
+<p>Signed-in venue members share review titles, comments and activity. Members see the part of your email before @. Local purchases and files stay separate.</p>
+<p id="msg" role="status"></p>
+<form id="auth" method="post"><input id="email" aria-label="Email" type="email" autocomplete="email" placeholder="Email" required>
+<input id="password" aria-label="Password" type="password" placeholder="Password" autocomplete="current-password">
+<button value="login">Sign in</button><button value="signup">Create account</button><button value="recover">Reset password</button></form>
+<section id="desk" hidden>
+<div class="row"><select id="venues" aria-label="Choose venue"></select><small id="sync"></small></div>
+<details id="setup"><summary>Create or join a venue</summary>
+<form id="create"><input required maxlength="80" aria-label="Venue name" placeholder="Venue name"><button>Create venue</button></form>
+<form id="join"><input required aria-label="Invitation code" placeholder="Invitation code"><button>Join venue</button></form></details>
+<section id="room" hidden>
+<details id="members"><summary>Venue members</summary><div id="people"></div>
+<form id="invite"><input required type="email" placeholder="Member email" aria-label="Member email"><select aria-label="Role"><option>Staff</option><option>Shift lead</option><option>Manager</option><option>Adviser</option></select><button>Get invite code</button><button value="cancel">Cancel invite</button></form>
+<p id="code"></p></details>
+<div id="board"><section><form id="add"><input required maxlength="160" placeholder="What needs review?" aria-label="Review title"><button>Add review</button></form><div id="tasks"></div></section>
+<aside><h2>Recent activity</h2><div id="history"></div></aside></div></section></section></main>
+<script type="module" src="shared.js"></script></html>
