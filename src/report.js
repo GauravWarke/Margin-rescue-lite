@@ -2,6 +2,13 @@ import {impact,recipe,evidenceCSV} from './impact.js'
 import {money,unitMoney} from './core.js'
 import {analyse,clean} from './monitor.js'
 
+export function downloadNote(file,lines){
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}))
+ link.download=file
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),1500)
+}
 const dollars=c=>c==null?'—':money(c/100)
 const pack=p=>p?p.count+' × '+p.size+' '+p.unit:'—'
 const name=p=>[p.item,p.grade].filter(Boolean).join(' · ')
@@ -202,6 +209,13 @@ export function renderBrief({followUps,venues,rises,basisName,estimate,cash,name
     }))
   }
   diary.oninput=updateDiary;updateDiary()
+  const reminder=document.createElement('button')
+  reminder.textContent='Save private follow-up (.txt)'
+  reminder.onclick=()=>downloadNote('private-follow-up.txt',[
+    example?'EXAMPLE · Fictional data':'Private follow-up',name,
+    'Action: '+(follow.action||'Unspecified'),'Due: '+(follow.due||'Unscheduled'),follow.done?'Completed':'Open'
+  ])
+  diary.append(reminder)
   const sheet=get('.casebook article')
   const stamp=new Date().toLocaleDateString('en-AU')
   const basis='Prepared '+stamp+' · Latest supplier prices at fixed weekly usage. Missing usage, decreases and posted credits excluded from forecasts.'

@@ -388,7 +388,40 @@ if(diary){
  const day=d=>d.toLocaleDateString('sv-SE')
  const date=fields.namedItem('day')
  date.max=date.value=day(new Date())
+ const save=el('button',{type:'button',class:'btn ghost',text:'Save spending log'})
+ const restore=el('input',{type:'file',accept:'.json,application/json'})
+ const label=el('label',{text:'Restore a spending log (.json)'})
+ label.append(restore)
+ const status=el('p',{role:'status'})
+ diary.append(save,label,status)
+ save.onclick=()=>{
+   const payload={format:'coffee-log-v1',entries}
+   const href=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}))
+   el('a',{download:'coffee-log.json',href}).click()
+   setTimeout(()=>URL.revokeObjectURL(href),1500)
+ }
+ restore.onchange=async()=>{
+   const file=restore.files[0]
+   if(!file)return
+   try{
+     if(file.size>4000000)throw Error()
+     const data=JSON.parse(await file.text())
+     const valid=s=>typeof s==='string'&&s.trim()&&s.length<=60
+     if(data.format!=='coffee-log-v1'||!Array.isArray(data.entries)||!data.entries.length||data.entries.length>5000)throw Error()
+     const rows=data.entries.map(({cafe,drink,day:when,cents})=>{
+       if(!valid(cafe)||!valid(drink)||typeof when!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(when)||
+          new Date(when+'T00:00:00Z').toISOString().slice(0,10)!==when||when>day(new Date())||
+          !Number.isSafeInteger(cents)||cents<0||cents>99999999)throw Error()
+       return {cafe,drink,day:when,cents}
+     })
+     if(entries.length&&!confirm('Replace '+entries.length+' drinks in this tab with '+rows.length+' drinks from this file?'))return
+     entries.splice(0,entries.length,...rows.sort((a,b)=>b.day.localeCompare(a.day)))
+     renderLog();status.textContent=rows.length===1?'1 drink restored.':rows.length+' drinks restored.'
+   }catch{status.textContent='Invalid spending log. Your drinks are unchanged.'}
+   finally{restore.value=''}
+ }
  function renderLog(){
+   save.disabled=!entries.length
    const monday=new Date()
    monday.setDate(monday.getDate()-(monday.getDay()+6)%7)
    const month=day(new Date()).slice(0,7)
@@ -410,7 +443,8 @@ if(diary){
  form.onsubmit=e=>{
    e.preventDefault()
    const row=Object.fromEntries(new FormData(form))
-   entries.unshift({...row,cents:Math.round(Number(row.price)*100)})
+   if(entries.length>=5000){status.textContent='Log full. Save a copy before starting a new tab.';return}
+   entries.unshift({cafe:row.cafe,drink:row.drink,day:row.day,cents:Math.round(Number(row.price)*100)})
    entries.sort((a,b)=>b.day.localeCompare(a.day))
    renderLog()
    fields.namedItem('price').value=''
