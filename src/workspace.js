@@ -64,7 +64,7 @@ export function reviewSchedule(records,days,today){
  }).sort((a,b)=>a.due.localeCompare(b.due))
 }
 
-export function renderHandover({shiftLog,example,analyse,records,rows,rises,manualTasks,scope,work,selector,venues,escape,task,names,pct,basisName,cash,estimate,get,root,filters,again,visualReview,page,play,finder,deadlines,tasks,state}){
+export function renderHandover({rooms,extraVenues,shiftLog,example,analyse,records,rows,rises,manualTasks,scope,work,selector,venues,escape,task,names,pct,basisName,cash,estimate,get,root,filters,again,visualReview,page,play,finder,deadlines,tasks,state}){
   const checks=example?[]:analyse(records.filter(r=>!r.sample&&clean(r.venue)===state.venue)).filter(f=>f.receipt?.pending)
   const all=rows.filter(r=>r.old!==null&&r.price>r.old)
   rises.push(...manualTasks.filter(r=>r.scope===scope))
@@ -121,15 +121,19 @@ export function renderHandover({shiftLog,example,analyse,records,rows,rises,manu
   log.querySelector('button').onclick=()=>{
     const report=refresh()
     shift.history.unshift(new Date().toLocaleString()+' · '+shift.lead+' · '+report+' — '+shift.note)
+    collab.handover(shift.history[0])
     note.value='';lead.value='';refresh();note.focus()
   }
   refresh()
+  const collab=crewPanel({rooms,extraVenues,work,scope,example,rises,task,deadlines,tasks,manualTasks,again,state,venues,shift,names,filters})
   get('.newTask').onsubmit=e=>{
     e.preventDefault()
     const item=get('.newTask input').value.trim()
     if(!item)return
     filters.delete('teams:'+scope);state.laneFocus=-1
-    manualTasks.push({item,scope,id:'custom-'+manualTasks.length})
+    const row={item,scope,id:crypto.randomUUID()}
+    manualTasks.push(row)
+    collab.add(row)
     state.filter='all';again();get('.newTask input').focus()
   }
   get('header label').hidden=true
@@ -208,12 +212,14 @@ export function renderHandover({shiftLog,example,analyse,records,rows,rises,manu
     const row=rises[card.dataset.taskrow],name=card.querySelector('input'),status=card.querySelector('select')
     if(row.posted)card.insertAdjacentHTML('beforeend','<p>Posted credit '+cash(row.posted/100)+'</p>')
     card.insertAdjacentHTML('beforeend',`<label>Due date<input type="date" value="${deadlines.get(row.id)||''}"></label>`)
-    card.querySelector('[type=date]').onchange=e=>{deadlines.set(row.id,e.target.value);applyFilter()}
-    name.onchange=()=>{if(state.filter!=='free')applyFilter()}
+    collab.card(card,row,name)
+    card.querySelector('[type=date]').onchange=e=>{deadlines.set(row.id,e.target.value);collab.change(row,'Due date',e.target.value);applyFilter()}
+    name.onchange=()=>{collab.change(row,'Reviewer',name.value);if(state.filter!=='free')applyFilter()}
     name.oninput=()=>tasks.set(row.id,{owner:name.value,stage:status.selectedIndex})
     status.onchange=()=>{
       const from=card.getBoundingClientRect()
-      name.oninput();again()
+      if(status.selectedIndex===2&&!collab.canFinish(row)){status.selectedIndex=task(row).stage;return}
+      name.oninput();collab.change(row,'Status',names[status.selectedIndex]);again()
       const next=get('[data-taskrow="'+card.dataset.taskrow+'"]')
       if(next.hidden){get('.filter').focus();return}
       const to=next.getBoundingClientRect()
@@ -224,4 +230,271 @@ export function renderHandover({shiftLog,example,analyse,records,rows,rises,manu
     }
   })
   applyFilter()
+}
+
+// A file carries one venue's reviews, never purchase rows or login credentials.
+const roles=['Owner','Manager','Shift lead','Staff','Adviser']
+const urgency=['Normal','High','Urgent']
+const decisions=['No request','Pending','Approved','Rejected','Escalated']
+const uuid=()=>crypto.randomUUID()
+function checkBoard(data,scope){
+ const valid=(s,n)=>typeof s==='string'&&s.length<=n
+ const id=s=>valid(s,36)&&/^[a-f0-9-]{36}$/.test(s)
+ const demand=value=>{if(!value)throw Error('Invalid team file. Nothing was changed.')}
+ demand(data?.format==='mr-crew-1'&&data.scope===scope)
+ for(const [rows,max] of [[data.members,200],[data.cards,500],[data.history,5000]])demand(Array.isArray(rows)&&rows.length<=max)
+ const members=new Set(),cards=new Map(),events=new Set()
+ for(const m of data.members){
+   demand(valid(m.name,60)&&m.name.trim()&&!members.has(clean(m.name))&&roles.includes(m.role))
+   members.add(clean(m.name))
+ }
+ for(const r of data.cards){
+   demand(id(r.key)&&!cards.has(r.key)&&valid(r.item,512)&&r.item.trim()&&valid(r.owner,60)&&[0,1,2].includes(r.stage))
+   demand(valid(r.due,10)&&(!r.due||(/^\d{4}-\d\d-\d\d$/.test(r.due)&&new Date(r.due).toISOString().slice(0,10)===r.due)))
+   demand(urgency.includes(r.priority)&&decisions.includes(r.decision)&&valid(r.by,60)&&(!r.wait||id(r.wait))&&typeof r.wait==='string')
+   cards.set(r.key,r)
+ }
+ for(const row of cards.values()){
+   const seen=new Set([row.key])
+   let parent=row.wait
+   while(parent){
+     demand(cards.has(parent)&&!seen.has(parent))
+     seen.add(parent);parent=cards.get(parent).wait
+   }
+ }
+ for(const event of data.history){
+   demand(id(event.id)&&!events.has(event.id)&&valid(event.who,60)&&valid(event.text,1500)&&valid(event.at,30)&&Number.isFinite(Date.parse(event.at))&&(!event.key||id(event.key))&&typeof event.key==='string')
+   events.add(event.id)
+ }
+ return data
+}
+
+function crewPanel({rooms,extraVenues,work,scope,example,rises,task,deadlines,tasks,manualTasks,again,state,venues,shift,names,filters}){
+ const room=rooms.get(scope)||{members:[],actor:'',meta:new Map(),history:[],open:false}
+ rooms.set(scope,room)
+ const venue=venues.find(v=>v[0]===state.venue)?.[1]||'My workspace'
+ const meta=row=>{
+   if(!room.meta.has(row.id))room.meta.set(row.id,{key:example&&!row.scope?'00000000-0000-4000-8000-'+row.id.slice(4).padStart(12,'0'):uuid(),priority:'Normal',decision:'No request',by:'',wait:''})
+   return room.meta.get(row.id)
+ }
+ const rows=()=>rises.map(r=>({...meta(r),item:r.item,owner:task(r).owner,stage:task(r).stage,due:deadlines.get(r.id)||''}))
+ const snapshot=()=>({format:'mr-crew-1',scope,members:room.members,cards:rows(),history:room.history})
+ const el=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n}
+ function button(text,fn){
+   const b=el('button',text);b.type='button';b.onclick=fn;return b
+ }
+ function field(host,title,control){
+   const label=el('label',title);label.append(control);host.append(label);return control
+ }
+ function input(host,title,max=60){
+   const i=el('input');i.maxLength=max;return field(host,title,i)
+ }
+ function choices(host,title,options,value){
+   const select=el('select')
+   for(const [k,v] of options)select.add(new Option(v,k))
+   select.value=value
+   return field(host,title,select)
+ }
+ const dock=el('details');dock.className='crew crewDock'
+ const heading=el('summary'),info=el('p','This tab only. Names, roles and decisions are self-reported. Nobody is notified. Save a team file before refreshing.')
+ const message=el('p');message.setAttribute('role','status')
+ dock.append(heading,info);dock.open=room.open
+ dock.ontoggle=()=>{room.open=dock.open}
+ work.querySelector('.reviewLog').before(dock)
+ const people=el('div');people.className='crewGrid';dock.append(people)
+ const actor=choices(people,'Working as',[['','Choose a member'],...room.members.map(m=>[m.name,m.name+' · '+m.role])],room.actor)
+ actor.onchange=()=>{room.actor=actor.value}
+ const roster=el('datalist');roster.id='teamRoster'
+ for(const m of room.members)roster.append(new Option(m.name))
+ dock.append(roster)
+ const member=input(people,'Member name')
+ const role=choices(people,'Role at this venue',roles.map(v=>[v,v]),'Staff')
+ const activity=el('details'),timeline=el('ol')
+ activity.append(el('summary','Activity history'),timeline)
+ function paint(){
+   heading.textContent='Team & files · '+venue+' · '+room.members.length+' members'
+   timeline.replaceChildren(...room.history.slice().reverse().map(e=>{
+     const row=rises.find(r=>meta(r).key===e.key)
+     return el('li',new Date(e.at).toLocaleString()+' · '+e.who+' · '+(row?row.item+' — ':'')+e.text)
+   }))
+ }
+ function record(text,key=''){
+   room.history.push({id:uuid(),at:new Date().toISOString(),who:room.actor||'Unidentified',text,key})
+   paint()
+ }
+ function reload(){
+   room.open=dock.open;state.filter='all';state.laneFocus=-1;filters.delete('teams:'+scope)
+   again()
+ }
+ people.append(button('Add member',()=>{
+   const name=member.value.trim()
+   if(!name||room.members.some(m=>clean(m.name)===clean(name))){message.textContent='Enter a unique name.';member.focus();return}
+   if(room.members.length>=200){message.textContent='Member limit reached.';return}
+   room.members.push({name,role:role.value})
+   if(!room.actor)room.actor=name
+   record('Added '+name+' · '+role.value)
+   reload()
+ }))
+ if(!example){
+   const box=el('div');box.className='crewGrid'
+   const place=input(box,'New venue')
+   box.append(button('Open venue',()=>{
+     const k=clean(place.value)
+     if(!k){place.focus();return}
+     extraVenues.set(k,place.value.trim());state.venue=k;reload()
+   }))
+   dock.append(box)
+ }
+ const file=el('input');file.type='file';file.accept='.json'
+ const review=el('div')
+ dock.append(el('p','Team files contain names, task titles, comments and handovers in plain text. Share privately. Original invoice files stay out.'))
+ dock.append(button('Save team file',()=>{
+   try{
+     const data=JSON.stringify(checkBoard(snapshot(),scope))
+     if(new Blob([data]).size>4000000)throw Error()
+     downloadNote(example?'example-team.json':'team.json',[data])
+     message.textContent='Download requested. Keep the file private.'
+   }catch{message.textContent='Cannot export. Check task dependencies, dates and file limits (500 reviews, 5,000 events).'}
+ }))
+ field(dock,'Review a team file',file)
+ dock.append(message,review,activity)
+ paint()
+ file.onchange=async()=>{
+   const source=file.files[0];file.value='';review.replaceChildren();message.textContent=''
+   if(!source)return
+   try{
+     if(source.size>4000000)throw Error()
+     const data=JSON.parse(await source.text())
+     if(data.scope!==scope){message.textContent='Different venue or example mode. Open the matching venue first.';return}
+     checkBoard(data,scope)
+     const before=JSON.stringify(snapshot())
+     const merged=JSON.parse(before),conflicts=[]
+     const combine=(group,key,describe)=>{
+       const map=new Map(merged[group].map((m,i)=>[key(m),i]))
+       for(const entry of data[group]){
+         const i=map.get(key(entry))
+         if(i===undefined){merged[group].push(entry);continue}
+         const old=merged[group][i]
+         if(JSON.stringify(old)===JSON.stringify(entry))continue
+         if(group==='history'||group==='cards'&&old.item!==entry.item)throw Error()
+         const block=el('div');block.className='crewConflict'
+         block.append(el('p','Here · '+describe(old)),el('p','File · '+describe(entry)))
+         const choice=choices(block,'Resolve difference',[['','Choose a version'],['here','Keep here'],['file','Use file']],'')
+         conflicts.push(()=>{if(!choice.value)return false;merged[group][i]=choice.value==='file'?entry:old;return true})
+         review.append(block)
+       }
+     }
+     combine('members',m=>clean(m.name),m=>m.name+' · '+m.role)
+     combine('cards',r=>r.key,r=>[r.item,r.owner||'Unassigned',r.due||'No date',names[r.stage],r.priority,r.decision,r.by,r.wait?'Wait for '+[...merged.cards,...data.cards].find(x=>x.key===r.wait)?.item:'No dependency'].filter(Boolean).join(' · '))
+     combine('history',e=>e.id)
+     message.textContent=venue+' · '+(merged.cards.length-rises.length)+' new reviews · '+(merged.members.length-room.members.length)+' new members · '+(merged.history.length-room.history.length)+' new events · '+conflicts.length+' differences'
+     const inspect=el('details')
+     inspect.append(el('summary','Inspect incoming records'),el('pre',JSON.stringify(data,null,2)))
+     review.prepend(inspect)
+     review.append(button('Apply reviewed changes',()=>{
+       if(before!==JSON.stringify(snapshot())){message.textContent='Your board changed. Reopen the file first.';return}
+       if(!conflicts.every(resolve=>resolve())){message.textContent='Choose a version for every difference.';return}
+       try{checkBoard(merged,scope)}catch{message.textContent='Conflicting dependencies or file limit. Nothing applied.';return}
+       for(const entry of merged.cards){
+         let row=rises.find(r=>meta(r).key===entry.key)
+         if(!row){row={id:uuid(),scope,item:entry.item};manualTasks.push(row)}
+         const {key,priority,decision,by,wait,owner,stage,due}=entry
+         room.meta.set(row.id,{key,priority,decision,by,wait})
+         tasks.set(row.id,{owner,stage});deadlines.set(row.id,due)
+       }
+       room.members=merged.members;room.history=merged.history
+       if(!room.members.some(m=>m.name===room.actor))room.actor=''
+       shift.history=room.history.filter(e=>e.text.startsWith('Handover · ')).map(e=>e.text.slice(11)).reverse()
+       reload()
+       const next=document.querySelector('#teams .crewDock')
+       if(next){next.querySelector('[role=status]').textContent='Team file applied.';next.querySelector('summary').focus()}
+     }),button('Cancel',()=>{review.replaceChildren();message.textContent='Cancelled.'}))
+   }catch{review.replaceChildren();message.textContent='Invalid or incompatible team file. No changes applied.'}
+ }
+ const hand=work.querySelector('.reviewLog:not(.crew)')
+ const checklist=el('div');checklist.className='crew'
+ hand.querySelector('button').before(checklist)
+ const ticks=['Opening · check deliveries','Closing · review outstanding tasks'].map(text=>{
+   const tick=el('input');tick.type='checkbox';field(checklist,text,tick);return tick
+ })
+ const ack=el('div');hand.append(ack)
+ function showAck(){
+   const latest=room.history.filter(e=>e.text.startsWith('Handover · ')).at(-1)
+   ack.replaceChildren()
+   if(!latest)return
+   const read=room.history.find(e=>e.key===latest.id&&e.text==='Acknowledged handover')
+   if(read)ack.append(el('p','Acknowledged by '+read.who+' · '+new Date(read.at).toLocaleString()))
+   else ack.append(button('Acknowledge handover',()=>{
+     if(!room.actor){dock.open=true;message.textContent='Choose who is acknowledging this handover.';actor.focus();return}
+     record('Acknowledged handover',latest.id);showAck()
+   }))
+ }
+ showAck()
+ const blocks=r=>r.wait&&rows().find(x=>x.key===r.wait)?.stage!==2
+ const redraw=(row)=>{
+   const i=rises.indexOf(row),root=work.parentNode
+   reload()
+   const details=root.querySelector('[data-taskrow="'+i+'"] .crew')
+   if(details){details.open=true;details.querySelector('summary').focus()}
+ }
+ return {
+   add(row){record('Created review: '+row.item,meta(row).key)},
+   handover(text){
+     const full=text+' · Opening '+(ticks[0].checked?'checked':'unchecked')+' · Closing '+(ticks[1].checked?'checked':'unchecked')
+     shift.history[0]=full;record('Handover · '+full)
+     ticks.forEach(t=>t.checked=false);showAck()
+   },
+   canFinish(row){
+     const r=meta(row)
+     if(!blocks(r)&&['No request','Approved'].includes(r.decision))return true
+     const host=work.querySelector('[data-taskrow="'+rises.indexOf(row)+'"] .crew')
+     host.open=true;host.querySelector('[role=status]').textContent='Complete the prerequisite and resolve any approval first.'
+     return false
+   },
+   change(row,label,value){
+     const r=meta(row)
+     record(label+' → '+(value||'Cleared'),r.key)
+   },
+   card(card,row,reviewer){
+     const r=meta(row)
+     reviewer.setAttribute('list',roster.id)
+     const detail=el('details');detail.className='crew'
+     const summary=el('summary'),status=el('p');status.setAttribute('role','status')
+     detail.append(summary,status);card.append(detail)
+     const priority=choices(detail,'Priority',urgency.map(v=>[v,v]),r.priority)
+     const wait=choices(detail,'Wait for',[['','No prerequisite'],...rows().filter(x=>x.key!==r.key).map(x=>[x.key,x.item])],r.wait)
+     const list=el('ol'),comment=input(detail,'Comment or reason',400)
+     function display(){
+       summary.textContent=r.priority+' · '+(r.decision==='No request'?'Discuss & approve':r.decision)+(blocks(r)?' · Blocked':'')
+       card.classList.toggle('crewUrgent',r.priority==='Urgent'||r.decision==='Escalated')
+       list.replaceChildren(...room.history.filter(e=>e.key===r.key).map(e=>el('li',e.who+' · '+new Date(e.at).toLocaleString()+' · '+e.text)))
+     }
+     priority.onchange=()=>{r.priority=priority.value;record('Priority → '+r.priority,r.key);display()}
+     wait.onchange=()=>{
+       const old=r.wait;r.wait=wait.value
+       try{checkBoard(snapshot(),scope);if(task(row).stage===2&&blocks(r))throw Error()}
+       catch{r.wait=wait.value=old;status.textContent='Choose a non-circular prerequisite. Reopen completed tasks first.';return}
+       status.textContent='';record('Prerequisite → '+wait.selectedOptions[0].textContent,r.key);display()
+     }
+     function act(value){
+       if(!room.actor){dock.open=true;message.textContent='Add or select a member first.';actor.focus();return}
+       const note=comment.value.trim()
+       if(['Comment','Rejected','Escalated'].includes(value)&&!note){status.textContent='Add a comment or reason.';comment.focus();return}
+       if(value!=='Comment'){
+         if(value==='Approved'&&room.actor===r.by){status.textContent='A different member should review this request.';return}
+         if(value==='Approved'&&blocks(r)){status.textContent='Complete the prerequisite first.';return}
+         r.decision=value;if(value!=='Escalated')r.by=room.actor
+         if(task(row).stage===2)tasks.set(row.id,{...task(row),stage:1})
+       }
+       record(value+(note?' · '+note:''),r.key);comment.value=''
+       if(value==='Comment'){status.textContent='Comment added.';display()}else redraw(row)
+     }
+     detail.append(button('Add comment',()=>act('Comment')))
+     if(['Pending','Escalated'].includes(r.decision)){
+       detail.append(button('Approve',()=>act('Approved')),button('Reject',()=>act('Rejected')))
+       if(r.decision==='Pending')detail.append(button('Escalate',()=>act('Escalated')))
+     }else detail.append(button('Request approval',()=>act('Pending')))
+     detail.append(el('small','Recorded here only. No order is placed.'),list);display()
+   }
+ }
 }

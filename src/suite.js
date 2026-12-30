@@ -75,6 +75,18 @@ function visualReview(work,page,example,title,rows){
 
 export function suite(){
  const dashboard=studio()
+ const rooms=new Map(),extraVenues=new Map()
+ function requestReview(item,origin,target=venue,sampleMode=example){
+   const key=clean(target||'')
+   if(!sampleMode)extraVenues.set(key,target||'My workspace')
+   const room=(sampleMode?'demo:':'local:')+key
+   const title=(origin+' · '+item).slice(0,180)
+   if(!manualTasks.some(r=>r.scope===room&&r.item===title&&tasks.get(r.id)?.stage!==2))
+     manualTasks.push({item:title,scope:room,id:crypto.randomUUID()})
+   example=sampleMode;venue=key;filter='all';laneFocus=-1;preview=false
+   filters.delete('teams:'+room)
+   location.hash='teams'
+ }
  const shiftLog=new Map(),followUps=new Map()
  const lastVenue=new Map()
  let example=false,venue='',chosen='',query='',weeks=1,filter='all',preview=false
@@ -95,12 +107,16 @@ export function suite(){
  let laneFocus=-1,largePrint=false
  let draftTitle=''
  const reviewed=new Map(),tasks=new Map(),notes=new Map(),volumes=new Map()
- return function show(root,records){
+ function show(root,records){
    root.querySelector('.workspaceFigure')?.dispose?.()
    const entering=!root.firstElementChild
    const page=root.id,live=latestRows(records)
    const rows=example?sample:live
    const venues=[...new Map(rows.map(r=>[clean(r.venue),r.venue])).entries()]
+   if(!example&&page==='teams'){
+     for(const pair of extraVenues)if(!venues.some(([key])=>key===pair[0]))venues.push(pair)
+     if(manualTasks.some(t=>t.scope==='local:')&&!venues.some(([k])=>!k))venues.push(['','My workspace'])
+   }
    if(!venues.length)venues.push(['','My workspace'])
    if(!venues.some(([key])=>key===venue))venue=venues[0]?.[0]||''
    const local=rows.filter(r=>clean(r.venue)===venue)
@@ -158,7 +174,7 @@ export function suite(){
        get chosen(){return chosen},set chosen(value){chosen=value}
      }})
    }else if(page==='teams'){
-     renderHandover({shiftLog,example,analyse,records,rows,rises,manualTasks,scope,work,selector,venues,escape,task,names,pct,basisName,cash,estimate,get,root,filters,again,visualReview,page,play,finder,deadlines,tasks,state:{
+     renderHandover({rooms,extraVenues,shiftLog,example,analyse,records,rows,rises,manualTasks,scope,work,selector,venues,escape,task,names,pct,basisName,cash,estimate,get,root,filters,again,visualReview,page,play,finder,deadlines,tasks,state:{
        get laneFocus(){return laneFocus},set laneFocus(value){laneFocus=value},
        get filter(){return filter},set filter(value){filter=value},
        get venue(){return venue},set venue(value){venue=value}
@@ -171,6 +187,15 @@ export function suite(){
        get venue(){return venue},set venue(value){venue=value},
        get query(){return query},set query(value){query=value}
      }})
+   }
+   if(page==='partners'||page==='pro'){
+     work.addEventListener('requestReview',event=>requestReview(event.detail,'Pro'))
+     if(page==='partners'&&venue){
+       const ask=document.createElement('button')
+       ask.textContent='Request team sign-off'
+       ask.onclick=()=>requestReview('Review the weekly brief for '+venues.find(v=>v[0]===venue)[1],'Partners')
+       get('.reviewLog').append(ask)
+     }
    }
    if(entering){
      const target={pro:'.terminal article',teams:'.lanes>section',partners:'.casebook article'}[page]
@@ -211,4 +236,6 @@ export function suite(){
      }
    }
  }
+ show.requestReview=requestReview
+ return show
 }

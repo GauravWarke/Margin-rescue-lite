@@ -950,6 +950,10 @@ function historyView(){
    'Credits '+amount(credits)+' · Price corrections '+amount(corrected)+' · Unverified credits '+amount(unlinked)+'. Estimates are excluded.':
    watchTab==='alerts'?'Agreed price exceptions first, then the largest estimated weekly increases.':'Each entry shows the previous invoice and earlier saved purchases. Open a product to set an agreed rate.'
  if(empty){list.append(el('a',{href:'#purchase',class:'btn ghost',text:'Enter one purchase'}));return}
+ if(!all[0].r.sample)panel.append(el('button',{class:'btn ghost',text:'Request team review',onclick:()=>{
+   const r=all[0].r
+   drawSuite.requestReview('Review '+r.vendor+' purchase dated '+r.date,'Lite',r.venue,false)
+ }}))
  if(all[0]?.r.intake){
    const bill=all[0].r
    panel.append(el('a',{href:'#shift',class:'btn ghost',text:'View purchase impact →'}))
