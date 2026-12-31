@@ -1,13 +1,13 @@
 const key='sb_publishable_7G-IU_uneUF_uGFCjBsQCA_3Sr0iK4X',host='kvdaudtwjkzfppnvvxmz.supabase.co'
 const $=id=>document.getElementById(id)
-let session,me,room,version,socket,beat,poll,epoch=0,requestNo=0,open=false
+let lastEvent=null,session,me,room,version,socket,beat,poll,epoch=0,requestNo=0,open=false
 const say=t=>$('msg').textContent=t
 const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e}
 async function api(path,body,token){
  const r=await fetch('https://'+host+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
- const data=await r.json()
+ const data=r.status===204?{}:await r.json()
  if(!r.ok){
-   if(r.status===401&&session)end()
+   if(r.status===401&&token&&token===session?.access_token)end()
    throw Error(data.msg||data.message||data.error_description||'Request failed. Try again.')
  }
  return data
@@ -24,6 +24,7 @@ function run(fn){return async e=>{
 }}
 function stop(){
  epoch++;requestNo++;clearInterval(beat);clearInterval(poll);socket?.close();socket=null;open=false
+ lastEvent=null;$('notice').hidden=true;$('notice').replaceChildren()
  room=null;version=null;$('room').hidden=true;$('sync').textContent=''
  for(const id of ['code','tasks','history','people'])$(id).replaceChildren()
  for(const id of ['invite','add','join','create'])$(id).reset()
@@ -35,7 +36,8 @@ function end(){
  $('desk').hidden=$('exit').hidden=true;$('auth').hidden=false;$('auth').reset()
  say('Signed out. Sign in to continue.')
 }
-$('exit').onclick=run(async()=>{const token=session.access_token;end();await api('/auth/v1/logout?scope=local',{},token).catch(()=>{})})
+$('exit').onclick=run(async()=>{const token=session.access_token;end()
+ await api('/auth/v1/logout?scope=local',{},token).catch(()=>{if(!session)say('Signed out here. The server could not confirm sign-out.')})})
 function start(data){
  session=data;expiry=setTimeout(end,Math.max(0,data.expires_in*1000-5000))
  $('auth').reset();$('auth').hidden=true;$('exit').hidden=$('desk').hidden=false
@@ -73,7 +75,9 @@ if(code)run(async()=>{
  $('auth').querySelector('button').textContent='Save new password';say('Choose a new password.')
 })()
 async function list(chosen){
- stop();const current=epoch,data=await rpc('list')
+ stop();const current=epoch
+ let data
+ try{data=await rpc('list')}catch(err){if(current===epoch)end();throw err}
  if(current!==epoch)return
  me=data.me;$('venues').replaceChildren(...data.rooms.map(r=>new Option(r.title+' · '+r.role,r.id)))
  $('venues').hidden=!data.rooms.length;$('setup').open=!data.rooms.length
@@ -91,15 +95,38 @@ async function read(){
    const data=await rpc('read')
    if(current!==epoch||n!==requestNo)return
    $('sync').textContent=open?'Live updates':'Checks every 12 seconds'
-   if(data.revision!==version){draw(data);version=data.revision}
+   if(data.revision!==version){
+     draw(data)
+     const latest=data.events[0]?.seq
+     if(version!==null){
+       const fresh=data.events.filter(e=>e.seq>lastEvent&&e.actor!==me)
+       if(fresh.length){
+         const notice=$('notice')
+         notice.hidden=false
+         const label={assign:'Assignment changed',comment:'New comment',add:'New review',Approved:'Review approved',Rejected:'Review rejected'}
+         const title=data.reviews.find(t=>t.id===fresh[0].review)?.title
+         const dismiss=el('button','Dismiss')
+         dismiss.onclick=()=>{notice.hidden=true}
+         notice.replaceChildren((label[fresh[0].action]||'Team updated')+(title?' · '+title:'')+' ',dismiss)
+       }
+     }
+     lastEvent=latest||0
+     version=data.revision
+   }
  }catch(err){
    if(current!==epoch||n!==requestNo)return
    if(err.message==='Venue unavailable'){stop();$('venues').replaceChildren();$('setup').open=true;say('Access ended. Sign in again to refresh your venues.');return}
    $('sync').textContent='Connection interrupted. Retrying…'
  }
 }
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&room&&session)read()
+})
 function subscribe(current){
- const ws=socket=new WebSocket('wss://'+host+'/realtime/v1/websocket?apikey='+key+'&vsn=1.0.0')
+ let ws
+ try{ws=new WebSocket('wss://'+host+'/realtime/v1/websocket?apikey='+key+'&vsn=1.0.0')}
+ catch{return}
+ socket=ws
  const topic='realtime:room-'+room.id
  let ref=0,last=Date.now()
  const send=(event,payload,t=topic)=>ws.send(JSON.stringify({topic:t,event,payload,ref:String(++ref)}))
@@ -111,7 +138,7 @@ function subscribe(current){
  ws.onmessage=e=>{
    if(ws!==socket)return
    last=Date.now()
-   const {event,payload}=JSON.parse(e.data)
+   const {event,payload={}}=JSON.parse(e.data)
    if(event==='system'&&payload.extension==='postgres_changes'){open=payload.status==='ok';read()}
    if(event==='postgres_changes')read()
    if(event==='phx_error'||event==='phx_close'||payload.status==='error')ws.close()
