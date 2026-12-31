@@ -70,7 +70,7 @@ export function renderHandover({rooms,extraVenues,shiftLog,example,analyse,recor
   rises.push(...manualTasks.filter(r=>r.scope===scope))
   work.innerHTML=`<header><div><small>Teams / Shift control</small><h2>Venue handover</h2></div>${selector}</header>
   <div class="places">${venues.map(([key,name],i)=>`<button data-place="${i}" aria-pressed="${key===state.venue}">${escape(name)} · ${all.filter(r=>clean(r.venue)===key&&task(r).stage!==2).length+manualTasks.filter(r=>r.scope===(example?'demo:':'local:')+key&&task(r).stage!==2).length} open</button>`).join('')}</div>
-  <form class="newTask"><input required aria-label="New review" maxlength="90" placeholder="What needs checking?"><button>+ Add review</button></form>
+  <form class="newTask"><input required aria-label="New review" maxlength="90" placeholder="e.g. Check the coffee delivery"><button>+ Add review</button></form>
   <div class="lanes">${names.map((name,n)=>`<section><h3>${name} · ${rises.filter(r=>task(r).stage===n).length}</h3>${rises.map((r,i)=>task(r).stage!==n?'':`<article data-taskrow="${i}"><b>${escape(r.item)}</b><p>${r.scope?"Manual review":escape(r.vendor)+" · "+pct((r.price/r.old-1)*100)}</p><label>Reviewer<input maxlength="60" value="${escape(task(r).owner)}" placeholder="Name"></label><label>Status<select>${names.map((s,j)=>'<option '+(j===n?'selected':'')+'>'+s+'</option>').join('')}</select></label></article>`).join('')||''}</section>`).join('')}</div>`
   for(const card of work.querySelectorAll('[data-taskrow]')){
     const row=rises[Number(card.dataset.taskrow)]
@@ -137,7 +137,10 @@ export function renderHandover({rooms,extraVenues,shiftLog,example,analyse,recor
     state.filter='all';again();get('.newTask input').focus()
   }
   get('header label').hidden=true
-  get('.places').insertAdjacentHTML('beforebegin','<small>VENUES</small>')
+  const entry=get('.newTask')
+  get('.places').after(entry)
+  get('.places').hidden=venues.length===1
+  if(venues.length>1)get('.places').insertAdjacentHTML('beforebegin','<small>VENUES</small>')
   const done=rises.filter(r=>task(r).stage===2).length
   get('.lanes').insertAdjacentHTML('beforebegin',`<div class="queue"><label>Show <select class="filter"><option value="all">All tasks</option><option value="open">Open only</option><option value="free">Unassigned</option><option value="due">Overdue</option></select></label><span>${done} / ${rises.length} reviewed</span><div class="flowTrack" aria-hidden="true">${names.map((_,i)=>'<i style="width:'+100*rises.filter(r=>task(r).stage===i).length/(rises.length||1)+'%"></i>').join('')}</div></div>`)
   if(rises.length)visualReview(work,page,example,'All reviews at this venue',names.map((label,i)=>{
@@ -146,7 +149,7 @@ export function renderHandover({rooms,extraVenues,shiftLog,example,analyse,recor
   }))
   const board=get('.lanes')
   if(!rises.length){
-    get('.newTask').insertAdjacentHTML('beforebegin','<p class="firstReview">Add a review for this venue, then assign a reviewer and a due date.</p>')
+    get('.newTask').insertAdjacentHTML('beforebegin','<p class="firstReview">What should the next shift check?</p>')
     board.hidden=get('.queue').hidden=true
   }
   board.insertAdjacentHTML('beforebegin','<div class="switchLane" role="group" aria-label="Focus on a review stage"></div>')

@@ -2,13 +2,43 @@
 <title>Shared venues · Margin Rescue Teams</title>
 <style>
 *{box-sizing:border-box}body{color:#f7f9ff;background:#0c1a2e;font:16px/1.5 system-ui;margin:auto;padding:24px;max-width:1050px;overflow-wrap:anywhere}header,form,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #405773;padding-bottom:16px}a,small{color:#ffb276}button,input,select{font:inherit;min-height:44px;padding:8px 12px;border-radius:5px;border:1px solid #7187a1;background:#142c49;color:inherit;max-width:100%;min-width:0}button{font-weight:650;cursor:pointer}button:first-of-type{background:#ffad66;color:#102139;border-color:transparent}button:hover{outline:1px solid white}button:disabled{opacity:.6;cursor:wait}input{flex:1 1 190px}summary{cursor:pointer;padding:12px 0;font-weight:bold}article,details{border-top:1px solid #405773;margin-top:16px;padding:12px 0}article{background:#142741;padding:18px}h1{font-size:clamp(28px,5vw,46px);margin:24px 0 8px}h2{margin:0;font-size:20px}p{color:#ceddf1}#msg{color:#ffcb98}#auth{max-width:540px}#auth input{flex-basis:100%}form{margin:12px 0}#code{user-select:all}#board{display:grid;grid-template-columns:2fr 1fr;gap:26px}#board>*{min-width:0} [hidden]{display:none!important}:focus-visible{outline:3px solid #ffc283;outline-offset:4px}@media(max-width:720px){#board{display:block}body{padding:16px}}
+@font-face{font-family:Manrope;src:url(manrope-latin-400-normal.woff2)}@font-face{font-family:Manrope;font-weight:700;src:url(manrope-latin-700-normal.woff2)}
+body{font-family:Manrope,system-ui,sans-serif;max-width:1180px}
+header a{display:inline-flex;min-height:44px;align-items:center}
+h1,h2{letter-spacing:-.04em}
+small{font-size:13px;letter-spacing:.05em}
+main>p{max-width:66ch}
+#auth{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;align-content:center}
+#auth label,#auth input,#auth button[value=login]{grid-column:1/-1}
+#auth input{width:100%;min-height:50px;margin-bottom:8px}
+#auth label{font-weight:700}
+#auth label:has(+input[hidden]){display:none}
+#auth button[value=recover]{background:transparent;border-color:transparent;text-decoration:underline}
+#auth input::placeholder{color:#bed1e4}
+#auth button{min-height:48px}
+main:has(#auth:not([hidden])){display:grid;grid-template-columns:1fr 1fr;column-gap:8%;margin-top:clamp(32px,9vh,90px)}
+main:has(#auth:not([hidden])) h1{margin-top:0}
+main:has(#auth:not([hidden]))>*:not(#auth){grid-column:1}
+#auth{grid-column:2;grid-row:1/6}
+#scene{margin:22px 0 0;height:190px;background:url(teams-scene.webp) center 60%/cover;border-bottom:3px solid #ffad66}
+main:has(#auth[hidden]) #scene{display:none}
+#notice{border-left:3px solid #ffad66;padding-left:12px}
+#sync{color:#f7f9ff}
+#msg:empty{margin:0}
+@media(max-width:760px){
+ main:has(#auth:not([hidden])){display:block;margin-top:22px}
+ #scene{height:100px;margin:12px 0 20px}
+ #auth{gap:7px}
+ header{padding-bottom:6px}
+ header strong{font-size:14px}
+}
 </style>
 <header><a href="/#teams">← Local Teams</a><strong>Margin Rescue / Teams</strong><button id="exit" hidden>Sign out</button></header>
 <main><h1>Shared venues</h1><small>STAGING · SAMPLE DATA ONLY</small>
 <p>Signed-in venue members share review titles, comments and activity. Members see the part of your email before @. Local purchases and files stay separate.</p>
-<p id="msg" role="status"></p>
-<form id="auth" method="post"><input id="email" aria-label="Email" type="email" autocomplete="email" placeholder="Email" required>
-<input id="password" aria-label="Password" type="password" placeholder="Password" autocomplete="current-password">
+<div id="scene" aria-hidden="true"></div><p id="msg" role="status"></p>
+<form id="auth" method="post"><label for="email">Email</label><input id="email" aria-label="Email" type="email" autocomplete="email" placeholder="you@business.com" required>
+<label for="password">Password</label><input id="password" aria-label="Password" type="password" placeholder="Password" autocomplete="current-password">
 <button value="login">Sign in</button><button value="signup">Create account</button><button value="recover">Reset password</button></form>
 <section id="desk" hidden>
 <div class="row"><select id="venues" aria-label="Choose venue"></select><small id="sync"></small></div>

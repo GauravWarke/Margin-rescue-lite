@@ -2273,3 +2273,78 @@ html:not(.still) #home #btn-sample:hover{background:#702c18}
 #teams .crew :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media print{.crew{display:none!important}}
 @media (pointer:fine){#teams .lanes article > label:nth-of-type(2){padding-top:22px;display:block}}
+
+/* Lite directory: one visual rhythm for all five destinations. */
+#shelf #businessHub a:nth-child(n){
+  position:relative;border-radius:12px;background:#fffaf1;border-color:#e4ceba;
+  padding:22px 48px 22px 20px;gap:6px 14px;align-content:center;
+  grid-template-columns:auto minmax(0,1fr);transition:background .18s,border-color .18s
+}
+#shelf #businessHub a::after{content:"→";font:22px/1.2 "DM Sans",sans-serif;top:50%;right:17px;transform:translateY(-50%)}
+#shelf #businessHub a svg{display:block;grid-row:1/3;align-self:start;width:22px;height:22px;padding:10px;margin:0;color:#935333}
+#shelf #businessHub a strong,#shelf #businessHub a span{grid-column:2}
+#shelf #businessHub a strong{font-size:clamp(19px,1.6vw,25px);line-height:1.2}
+#shelf #businessHub a span{font-size:16px;line-height:1.4}
+#shelf #businessHub a:is(:hover,:focus-visible){background:#ffefdc;border-color:#a26342}
+#shelf .suiteLinks{border-top:1px solid #e4ceba;padding-top:18px;margin-top:24px}
+#shelf .suiteLinks a{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+@media(max-width:700px){
+ #shelf #businessHub{gap:9px}
+ #shelf #businessHub a:nth-child(n){padding:15px 32px 15px 12px;gap:4px 10px}
+ #shelf #businessHub a::after{right:10px}
+ #shelf #businessHub a svg{width:19px;height:19px;padding:6px}
+ #shelf .suiteLinks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+ #shelf .suiteLinks strong{grid-column:1/-1}
+ #shelf .suiteLinks a{padding:6px;text-align:center;font-size:14px}
+}
+/* Keep venue tasks ahead of setup controls. */
+#teams .work .places[hidden]{display:none}
+#teams .work .firstReview{font-weight:650;font-size:18px;color:inherit;margin:22px 0 8px}
+#teams .work .newTask{margin:12px 0 20px;gap:10px}
+#teams .work .newTask :is(input,button){min-height:46px;font-size:16px}
+#teams .work .newTask input{min-width:0}
+#teams .work .newTask button{white-space:nowrap}
+#teams .work .newTask input::placeholder{color:#c5d8f4}
+#teams .work .crewDock,#teams .work .reviewLog{margin:0;padding:0;border-bottom:0;border-top:1px solid #314867}
+#teams .work :is(.crewDock,.reviewLog)>summary{font-size:16px;line-height:1.45;padding:14px 0;color:#c5d8f4}
+#teams .source a[href="/shared.html"]{display:inline-flex;align-items:center;font-weight:650;color:#ffad66;min-height:44px}
+#teams .source .venue{max-width:min(40vw,240px)}
+#pro .studio.firstForecast .decision{grid-template-columns:1fr 1fr}
+#pro .studio.firstForecast .price{border-top:2px solid var(--accent);padding:20px}
+#pro .studio .forecastCopy p{line-height:1.48;max-width:38ch}
+#pro .studio .terms button{min-height:44px;min-width:44px}
+#pro .studio .decision a{display:inline-flex;align-items:center;min-height:44px}
+#pro .studio .toolbar{padding-block:14px}
+#pro .studio .price output{display:block;line-height:1.35}
+@media(max-width:700px){
+ :is(#teams,#pro) .source{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-block:10px}
+ :is(#teams,#pro) .source>strong{font-size:14px}
+ :is(#teams,#pro) .source>label{order:2}
+ :is(#teams,#pro) .source>.workOptions{margin-left:auto}
+ #teams .source>a[href="/shared.html"]{order:3;margin-left:auto;font-size:14px}
+ #teams .work header{min-height:130px}
+ #teams .work .newTask{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ #teams .work .newTask button{padding-inline:10px;font-size:14px}
+ #pro .studio.firstForecast .panorama{padding:18px;min-height:0}
+ #pro .studio.firstForecast .forecastCopy h2{font-size:clamp(34px,10vw,46px)}
+ #pro .studio.firstForecast .forecastCopy p{margin:10px 0}
+ #pro .studio.firstForecast .terms{margin-top:12px}
+ #pro .studio.firstForecast .decision{padding-top:14px}
+}
+@media(max-width:700px){
+ #teams .source>label{flex-basis:auto!important;display:flex;gap:6px;align-items:center}
+ #teams .source .venue{max-width:32vw}
+ #teams .source>a[href="/shared.html"]{font-size:14px}
+ #teams .source{gap:5px 9px}
+}
+#teams .source>a,#pro .decision a,#pro .signals a{font-variant-emoji:text}
+#pro .signals a{margin-inline-end:14px}
+#purchases .paths a{background:#fffaf1;padding:20px;border-radius:12px;font-size:16px;line-height:1.45}
+#purchases .paths a:is(:hover,:focus-visible){background:#ffefdc;border-color:#a26342}
+#purchases .paths svg{color:#935333;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#purchases .paths b{margin:6px 0}
+@media(max-width:700px){
+ #purchases .paths a{position:relative;padding:12px 12px 12px 50px}
+ #purchases .paths svg{position:absolute;left:14px;top:14px}
+ #purchases .paths b{margin:0 0 3px}
+}

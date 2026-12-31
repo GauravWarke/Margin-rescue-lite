@@ -74,22 +74,22 @@ export function studio(){
    const id=r=>r.evidenceKey||r.id
    const active=rises.find(r=>id(r)===draft.selected)||rises[0]
    if(draft.item!==id(active||{})){draft.units='';draft.cost=null;draft.item=id(active||{})}
-   const label=example?'Fictional example · GST unspecified':available.length?taxes[tax]:'No venue estimate'
+   const label=example?'Fictional example · GST unspecified':available.length?taxes[tax]:'Cost forecast'
    const again=()=>{const host=work.parentElement;rerender();work=host.querySelector(".work");q(".studio").classList.add("revisit")}
    const warning=summary?.excluded.unknownTax||0
    const net=confirmed.length?(gross-falls)*weeks:null
-   work.innerHTML=`<div class="terminal studio">
+   work.innerHTML=`<div class="terminal studio${!items.length?' firstForecast':''}">
    <div class="panorama total">
    <div class="forecastCopy"><small>${label} &nbsp; / &nbsp; AUD</small>
-   <h2>${net===null?'Know your<br><em>costs.</em>':money(net)}</h2>
-   <p>${net===null?'Load the example or enter a weekly cost below.':'Net cost change over '+weeks+(weeks===1?' week':' weeks')+' at unchanged usage'}</p>
-   <div class="terms">${[1,4,13,52].map(w=>`<button data-term="${w}" aria-pressed="${weeks===w}">${w}w</button>`).join('')}</div></div>
+   <h2>${net===null?'Forecast your<br><em>costs.</em>':money(net)}</h2>
+   <p>${net===null?'Load the example to see how supplier price changes add up over time.':'Net cost change over '+weeks+(weeks===1?' week':' weeks')+' at unchanged usage'}</p>
+   <div class="terms">${[1,4,13,52].map(w=>`<button data-term="${w}" aria-pressed="${weeks===w}" aria-label="${w} ${w===1?'week':'weeks'}">${w}w</button>`).join('')}</div></div>
    <div class="horizonDial">
    <svg viewBox="0 0 240 240" aria-hidden="true">
    <circle cx="120" cy="120" r="108" pathLength="52" stroke-dasharray=".13 .87" stroke-width="12"/>
    <circle cx="120" cy="120" r="91" stroke-width="1"/>
    <circle class="elapsed" cx="120" cy="120" r="91" pathLength="52" stroke-width="6" stroke-dasharray="${weeks} 52" transform="rotate(-90 120 120)"/>
-   <text x="120" y="128">${weeks}</text><text x="120" y="155">WEEKS</text></svg>
+   <text x="120" y="128">${weeks}</text><text x="120" y="155">${weeks===1?'WEEK':'WEEKS'}</text></svg>
    <label>Forecast period<input type="range" min="1" max="52" value="${weeks}" aria-label="Forecast period in weeks"></label></div></div>
    <div class="toolbar">${venue?selector:''}${available.length>1?'<label>GST basis<select class="tax">'+available.map(k=>'<option value="'+k+'" '+(tax===k?'selected':'')+'>'+taxes[k]+'</option>').join('')+'</select></label>':''}<span>${confirmed.length} of ${items.length} items estimated · ${items.length-confirmed.length} excluded${warning?' · '+warning+' excluded for unknown GST':''}</span></div>
    ${confirmed.length?`<dl>${[['Weekly increases',gross],['Weekly decreases',falls],['Net per week',gross-falls]].map(([title,n])=>'<div><dt>'+title+'</dt><dd>'+money(n)+'</dd><i style="width:'+Math.abs(n)/(Math.max(gross,falls)||1)*100+'%"></i></div>').join('')}</dl>`:''}
@@ -112,6 +112,12 @@ export function studio(){
    <label>Extra cost per week (A$)<input class="manualCost" type="number" min=".01" step=".01" max="10000000" placeholder="e.g. 37.78"></label>
    <label>Sales per week<input class="units" type="number" min="1" max="1000000" step="1" placeholder="e.g. 500"></label>
    <output aria-live="polite"></output><p>Rounded up to a cent before fees or tax adjustments. Assumes steady sales.</p><button class="reset">Reset inputs</button></section></div></div>`
+   if(!items.length){
+     const price=q('.price')
+     q('.decision').prepend(price)
+     price.querySelector('small').textContent='01 / Manual pricing'
+     if(!q('.toolbar select'))q('.toolbar').remove()
+   }
    const returnLine=()=>{
      const fresh=proView(records,venue,example,local,weeks,tax,choices).rises.find(r=>id(r)===id(active))
      if(!fresh||fresh.current!==active.current||fresh.baseline!==active.baseline||fresh.usage!==active.usage){again();q('.studio h3').scrollIntoView();return}
@@ -135,7 +141,7 @@ export function studio(){
    function refresh(){
      const manual=draft.cost!==null
      const value=manual?(cost.validity.valid?cost.valueAsNumber:null):active?.weekly
-     q('.scenario').textContent=manual?'Manual scenario · Separate from venue totals':active?'Selected · '+active.item+' · '+label:'Enter your own scenario'
+     q('.scenario').textContent=manual?'Manual scenario · Separate from venue totals':active?'Selected · '+active.item+' · '+label:'Enter your weekly increase and sales to see how much to add per sale.'
      const lift=units.validity.valid&&value>0?priceLiftCents(value,units.valueAsNumber):null
      q('output').textContent=lift===null?'Enter both amounts to see the price adjustment.':'Add '+money(lift/100)+' per sale'
    }
@@ -236,7 +242,7 @@ export function renderForecast({records,venue,example,local,scope,models,get,wor
     get('.total').classList.toggle('awaiting',forecast===null)
     get('.total h2').textContent=forecast===null?(view.items.length?'Review your purchases to see the forecast':'See how supplier prices change your costs'):(forecast<0?'−':'')+cash(Math.abs(forecast*state.weeks))
     const basis=example?'Example · GST unspecified':({ex:'Excluding GST',inc:'Including GST',free:'GST-free'})[state.legacyTax]
-    get('.basis').textContent=basis+' · '+view.confirmed.length+' of '+view.items.length+' estimated · '+(view.items.length-view.confirmed.length+(view.summary?.excluded.unknownTax||0))+' excluded.'+(forecast===null?'':' Weekly rises '+cash(view.gross)+' · falls '+cash(view.falls)+' at constant usage.')
+    get('.basis').textContent=!view.items.length&&!view.summary?.excluded.unknownTax?basis+' · Load the example or compare two purchases.':basis+' · '+view.confirmed.length+' of '+view.items.length+' estimated · '+(view.items.length-view.confirmed.length+(view.summary?.excluded.unknownTax||0))+' excluded.'+(forecast===null?'':' Weekly rises '+cash(view.gross)+' · falls '+cash(view.falls)+' at constant usage.')
     const plot=get('.plot')
     plot.hidden=!(forecast>0)
     if(forecast>0&&plotted!==forecast){
